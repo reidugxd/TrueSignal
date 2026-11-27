@@ -22,7 +22,7 @@ Octeții 0–8 sunt la fel ca în exemplul organizatorilor, deci convertorul ABC
 ## Înainte de ora cu kitul (fără hardware)
 
 1. Instalează [Arduino IDE](https://www.arduino.cc/en/software) și, din Library Manager, „Grove Temperature And Humidity Sensor” și „Grove - Barometer Sensor BMP280” (Seeed Studio).
-2. Adu biblioteca KIM1 de la organizatori: `./firmware/get_kim_library.sh`.
+2. Adu biblioteca KIM1 de la organizatori: `./firmware/get_kim_library.sh`. Scriptul e fixat la un commit și verifică SHA-256 înainte să copieze fișierele.
 3. Creează cheia: `python3 bridge/make_key.py`. Scrie `KINEIS_HMAC_KEY` în `.env` și `firmware/TrueSignal/secrets.h`. Ambele sunt ignorate de git.
 4. Deschide `firmware/TrueSignal/TrueSignal.ino`, alege placa **Arduino Uno** și apasă Verify (compilare fără placă).
 5. Rulează testele: `python3 -m unittest bridge/test_bridge.py -v`. Ele compilează pe Mac același cod C de semnare și verifică că dă exact aceiași octeți ca Python-ul.
@@ -34,12 +34,17 @@ Octeții 0–8 sunt la fel ca în exemplul organizatorilor, deci convertorul ABC
 3. Test pe serial, fără satelit: închide Serial Monitor din IDE și rulează `python3 bridge/decoder.py serial /dev/cu.usbserial-XXXX`. La fiecare 60 s, sau la apăsarea butonului, trebuie să apară `OK HMAC valid, contor nou`.
 4. Pe platformă: dispozitiv nou, Connectivity → Kineis Satellite, ID-ul KIM1, convertorul ABCL din repo-ul organizatorilor.
 5. Afară, la trecerea satelitului. Ia `RAW_DATA` din platformă și verifică: `python3 bridge/decoder.py hex <RAW_DATA>`.
-6. La final: **Device Settings → Connectivity → Disconnect** pe platformă, înainte să predai kitul.
+6. **Înainte să predai kitul**, în ordinea asta:
+   1. Încarcă `firmware/Wipe/Wipe.ino`. Umple tot flash-ul aplicației cu zerouri și șterge EEPROM-ul. Un sketch gol nu ajunge: bootloader-ul rescrie doar paginile pe care le folosește. Arduino IDE trebuie să arate peste 31 000 de octeți folosiți, iar Serial Monitor „Wipe gata”.
+   2. Pe platformă: **Device Settings → Connectivity → Disconnect**.
+   3. Pe Mac: `python3 bridge/make_key.py --rotate`. Cheia care a fost pe placă nu mai e folosită.
 
 ## Limite
 
 - Codul de pe placă nu a fost compilat încă pentru AVR (lipsește Arduino IDE / arduino-cli pe Mac). Partea de semnare e testată doar compilată nativ pe Mac.
 - Nu a fost rulat pe hardware și nu a trecut prin satelit.
-- Cheia e în flash-ul plăcii. Cine are placa fizic o poate citi. Protejăm drumul mesajului, nu dispozitivul.
+- Cheia e în flash-ul plăcii (PROGMEM). E copiată în RAM doar cât durează semnarea, apoi e ștearsă. Cine are placa în timp ce rulează firmware-ul nostru poate citi flash-ul prin USB. De aceea avem pașii de la predare. Pentru un produs: cheie separată pe fiecare dispozitiv și biți de blocare a citirii, setați prin ISP.
 - HMAC-ul trunchiat la 64 de biți e suficient pentru demo; un atacator are o șansă de 1 la 2⁶⁴ per încercare.
-- Dacă EEPROM-ul plăcii e șters, contorul pornește iar de la 0 și decodorul respinge mesajele ca repetate. Atunci: `python3 bridge/decoder.py stdin --reset-state < /dev/null`.
+- Dacă EEPROM-ul plăcii e șters, contorul pornește iar de la 0 și decodorul respinge mesajele ca repetate. Atunci rotești cheia (`make_key.py --rotate`), reprogramezi placa și ștergi `data/bridge-state.json`. Nu repornim contorul cu aceeași cheie, pentru că s-ar putea repeta mesajele capturate înainte.
+- Un senzor de temperatură sau umiditate care nu răspunde trimite valoarea-santinelă `-32768`. Decodorul o arată ca lipsă și dă `warning`.
+- `Wipe.ino` nu e compilat încă. Mărimea sketch-ului trebuie verificată în Arduino IDE.

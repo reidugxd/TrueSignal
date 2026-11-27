@@ -8,7 +8,13 @@ Intrări:
   python bridge/decoder.py stdin                   câte un mesaj pe linie: hex sau JSON {"raw": "...", "time": "...", "simulated": true}
   python bridge/decoder.py serial /dev/cu.usbserial-XXXX   citește ce tipărește placa pe USB (test fără satelit)
 
-Opțiuni: --events FIȘIER, --state FIȘIER, --reset-state (uită contorul văzut, de exemplu după o placă nouă).
+Opțiuni: --events FIȘIER, --state FIȘIER.
+Mesajele simulate folosesc o stare separată: --state data/bridge-state-sim.json.
+
+Starea (ultimul contor acceptat) e legată de cheie. Cu o cheie nouă (make_key.py --rotate),
+decodorul pornește singur de la zero, iar mesajele vechi sunt respinse oricum, pentru că au HMAC-ul cheii vechi.
+Nu există resetare manuală: ar redeschide repetarea mesajelor capturate.
+
 Cheia: KINEIS_HMAC_KEY (hex) din mediu sau din .env din rădăcina repo-ului.
 Locul: DEVICE_LAT și DEVICE_LON, la fel.
 """
@@ -16,10 +22,12 @@ Locul: DEVICE_LAT și DEVICE_LON, la fel.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
 import sys
+import time as _time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -30,6 +38,14 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_EVENTS = ROOT / "data" / "events" / "kineis.jsonl"
 DEFAULT_STATE = ROOT / "data" / "bridge-state.json"
 SERIAL_LINE = re.compile(r"payload:\s*([0-9A-Fa-f]{46})\b")
+
+DUPLICATE_WINDOW_S = 600      # același mesaj, primit din nou în 10 minute: duplicat de rețea, nu atac
+FAILURE_WINDOW_S = 3600       # fereastra pentru numărarea eșecurilor HMAC
+FAILURE_THRESHOLD = 5         # de la atâtea eșecuri pe oră, motivul spune „posibilă sondare”
+
+
+class DecoderError(Exception):
+    """Problemă de configurare sau stare: decodorul nu poate decide în siguranță."""
 
 
 def load_env(path: Path = ROOT / ".env") -> None:
@@ -44,17 +60,29 @@ def load_env(path: Path = ROOT / ".env") -> None:
         os.environ.setdefault(name.strip(), value.strip().strip('"').strip("'"))
 
 
+def check_key(key: bytes) -> bytes:
+    if len(key) < 16:
+        raise DecoderError("KINEIS_HMAC_KEY e prea scurtă (minim 16 octeți)")
+    if len(set(key)) == 1:
+        raise DecoderError("KINEIS_HMAC_KEY are toți octeții la fel (de exemplu zerouri din model); rulează bridge/make_key.py")
+    return key
+
+
 def get_key() -> bytes:
     raw = os.environ.get("KINEIS_HMAC_KEY", "")
     if not raw:
         sys.exit("EROARE: lipsește KINEIS_HMAC_KEY în .env (rulează bridge/make_key.py)")
     try:
-        key = bytes.fromhex(raw)
+        return check_key(bytes.fromhex(raw))
     except ValueError:
         sys.exit("EROARE: KINEIS_HMAC_KEY nu e hex valid")
-    if len(key) < 16:
-        sys.exit("EROARE: KINEIS_HMAC_KEY e prea scurtă (minim 16 octeți)")
-    return key
+    except DecoderError as exc:
+        sys.exit(f"EROARE: {exc}")
+
+
+def key_id(key: bytes) -> str:
+    """Amprenta publică a cheii: leagă starea de cheie fără să dezvăluie cheia."""
+    return hashlib.sha256(b"truesignal-key-id" + key).hexdigest()[:16]
 
 
 def get_location() -> tuple[float | None, float | None]:
@@ -69,29 +97,70 @@ def now_utc() -> str:
 
 
 class Decoder:
-    def __init__(self, key: bytes, state_path: Path, events_path: Path):
-        self.key = key
+    def __init__(self, key: bytes, state_path: Path, events_path: Path, clock=_time.time):
+        self.key = check_key(key)
+        self.key_id = key_id(key)
         self.state_path = state_path
         self.events_path = events_path
+        self.clock = clock
         self.lat, self.lon = get_location()
         self.last_counter = -1
-        if state_path.exists():
-            try:
-                self.last_counter = int(json.loads(state_path.read_text())["last_counter"])
-            except (ValueError, KeyError, TypeError):
-                print("ATENȚIE: starea decodorului e coruptă, pornesc de la zero", file=sys.stderr)
+        self.last_raw = ""
+        self.last_accepted_at = 0.0
+        self.failures: list[float] = []
+        self.notice = ""
+        self._load_state()
+
+    def _load_state(self) -> None:
+        if not self.state_path.exists():
+            return
+        try:
+            state = json.loads(self.state_path.read_text())
+            if not isinstance(state, dict):
+                raise TypeError("nu e obiect JSON")
+            stored_key = state.get("key_id")
+            if stored_key != self.key_id:
+                # Cheie nouă: mesajele semnate cu cheia veche nu mai trec HMAC, deci contorul poate reporni.
+                self.notice = "Cheie nouă față de starea salvată: contorul pornește de la zero."
+                return
+            self.last_counter = int(state["last_counter"])
+            self.last_raw = str(state.get("last_raw", ""))
+            self.last_accepted_at = float(state.get("last_accepted_at", 0))
+        except (ValueError, KeyError, TypeError) as exc:
+            raise DecoderError(
+                f"starea decodorului ({self.state_path}) e coruptă: {exc}. "
+                "Nu pornesc, ca să nu accept iar mesaje vechi. Rotește cheia (make_key.py --rotate) "
+                "și reprogramează placa, apoi șterge fișierul de stare."
+            ) from None
 
     def _save_state(self) -> None:
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.state_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"last_counter": self.last_counter}))
+        tmp.write_text(json.dumps({
+            "key_id": self.key_id,
+            "last_counter": self.last_counter,
+            "last_raw": self.last_raw,
+            "last_accepted_at": self.last_accepted_at,
+        }))
         tmp.replace(self.state_path)
 
-    def check(self, raw_hex: str, time: str | None = None, simulated: bool = False) -> dict:
-        """Verifică un mesaj și întoarce evenimentul (fără să-l scrie)."""
-        details: dict = {"raw": raw_hex.strip().upper()}
+    def _reject(self, event: dict, details: dict, reason: str, hmac_failure: bool = False) -> dict:
+        if hmac_failure:
+            now = self.clock()
+            self.failures = [t for t in self.failures if now - t < FAILURE_WINDOW_S] + [now]
+            if len(self.failures) >= FAILURE_THRESHOLD:
+                reason += f"; {len(self.failures)} eșecuri HMAC în ultima oră (posibilă sondare sau cheie greșită)"
+        return {**event, "status": "alert", "reason": reason, "details": {**details, "verified": False}}
+
+    def check(self, raw_hex: str, time: str | None = None, simulated: bool = False) -> dict | None:
+        """Verifică un mesaj și întoarce evenimentul. None pentru un duplicat de rețea, care se ignoră."""
+        raw_norm = raw_hex.strip().upper()
+        details: dict = {"raw": raw_norm}
         if simulated:
             details["simulated"] = True
+        if time:
+            # Ora din intrare nu e semnată: placa nu are ceas. O marcăm.
+            details["time_unsigned"] = True
         event = {"time": time or now_utc(), "source": "kineis"}
         if self.lat is not None:
             event["lat"], event["lon"] = self.lat, self.lon
@@ -100,8 +169,7 @@ class Decoder:
             data = ts_payload.from_hex(raw_hex)
             reading = ts_payload.parse(data)
         except ValueError as exc:
-            return {**event, "status": "alert", "reason": f"Mesaj respins: format invalid ({exc})",
-                    "details": {**details, "verified": False}}
+            return self._reject(event, details, f"Mesaj respins: format invalid ({exc})")
 
         details.update({
             "light": reading.light,
@@ -116,27 +184,41 @@ class Decoder:
         })
 
         if reading.version != ts_payload.VERSION:
-            return {**event, "status": "alert",
-                    "reason": f"Mesaj respins: versiune necunoscută {reading.version}",
-                    "details": {**details, "verified": False}}
+            return self._reject(event, details, f"Mesaj respins: versiune necunoscută {reading.version}")
         if not ts_payload.mac_ok(self.key, data):
-            return {**event, "status": "alert", "reason": "Mesaj respins: HMAC invalid (modificat sau cheie greșită)",
-                    "details": {**details, "verified": False}}
+            return self._reject(event, details, "Mesaj respins: HMAC invalid (modificat sau cheie greșită)",
+                                hmac_failure=True)
         if reading.counter <= self.last_counter:
-            return {**event, "status": "alert",
-                    "reason": f"Mesaj respins: repetat (contor {reading.counter}, ultimul acceptat {self.last_counter})",
-                    "details": {**details, "verified": False}}
+            if raw_norm == self.last_raw and self.clock() - self.last_accepted_at < DUPLICATE_WINDOW_S:
+                return None
+            return self._reject(
+                event, details,
+                f"Mesaj respins: repetat (contor {reading.counter}, ultimul acceptat {self.last_counter})")
 
         self.last_counter = reading.counter
+        self.last_raw = raw_norm
+        self.last_accepted_at = self.clock()
         self._save_state()
-        reason = "HMAC valid, contor nou"
-        if reading.osnma == 2:
-            return {**event, "status": "warning", "reason": reason + "; dispozitivul raportează eșec OSNMA",
-                    "details": {**details, "verified": True}}
-        return {**event, "status": "ok", "reason": reason, "details": {**details, "verified": True}}
 
-    def handle(self, raw_hex: str, time: str | None = None, simulated: bool = False) -> dict:
+        problems = []
+        if reading.temperature_c is None:
+            problems.append("senzorul de temperatură nu a răspuns")
+        if reading.humidity is None:
+            problems.append("senzorul de umiditate nu a răspuns")
+        if reading.osnma == 2:
+            problems.append("dispozitivul raportează eșec OSNMA")
+        reason = "HMAC valid, contor nou"
+        status = "ok"
+        if problems:
+            status = "warning"
+            reason += "; " + "; ".join(problems)
+        return {**event, "status": status, "reason": reason, "details": {**details, "verified": True}}
+
+    def handle(self, raw_hex: str, time: str | None = None, simulated: bool = False) -> dict | None:
         event = self.check(raw_hex, time, simulated)
+        if event is None:
+            print("IGNORAT duplicat identic al ultimului mesaj acceptat", flush=True)
+            return None
         self.events_path.parent.mkdir(parents=True, exist_ok=True)
         with self.events_path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(event, ensure_ascii=False) + "\n")
@@ -177,19 +259,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("value", nargs="?", help="mesajul hex (hex) sau portul (serial)")
     parser.add_argument("--events", type=Path, default=DEFAULT_EVENTS)
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
-    parser.add_argument("--reset-state", action="store_true")
     args = parser.parse_args(argv)
 
     load_env()
-    if args.reset_state and args.state.exists():
-        args.state.unlink()
-    decoder = Decoder(get_key(), args.state, args.events)
+    try:
+        decoder = Decoder(get_key(), args.state, args.events)
+    except DecoderError as exc:
+        sys.exit(f"EROARE: {exc}")
+    if decoder.notice:
+        print(decoder.notice, file=sys.stderr)
 
     if args.mode == "hex":
         if not args.value:
             parser.error("dă mesajul hex")
         event = decoder.handle(args.value)
-        return 0 if event["status"] in ("ok", "warning") else 1
+        return 0 if event is None or event["status"] in ("ok", "warning") else 1
     if args.mode == "serial":
         if not args.value:
             parser.error("dă portul serial, de exemplu /dev/cu.usbserial-XXXX")

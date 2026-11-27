@@ -3,8 +3,8 @@
  * C pur, fără Arduino: același cod se compilează pe placă și pe Mac (teste).
  *
  * Format (little endian):
- *   0-1   temperatură int16, °C * 100
- *   2-3   umiditate int16, %
+ *   0-1   temperatură int16, °C * 100 (TS_MISSING_I16 = lipsă)
+ *   2-3   umiditate int16, % (TS_MISSING_I16 = lipsă)
  *   4-5   presiune int16, mbar
  *   6     lumină 0-255
  *   7     sunet 0-255
@@ -28,6 +28,7 @@ extern "C" {
 #define TS_PAYLOAD_LEN   23
 #define TS_MAC_LEN       8
 #define TS_VERSION       1
+#define TS_MISSING_I16   INT16_MIN  /* senzorul nu a răspuns */
 
 #define TS_OSNMA_UNKNOWN 0
 #define TS_OSNMA_OK      1

@@ -24,12 +24,13 @@ PAYLOAD_LEN = 23
 MAC_LEN = 8
 VERSION = 1
 OSNMA_NAMES = {0: "unknown", 1: "ok", 2: "fail"}
+MISSING_I16 = -32768  # santinelă: senzorul nu a răspuns (TS_MISSING_I16 în firmware)
 
 
 @dataclass
 class Reading:
-    temperature_c: float
-    humidity: int
+    temperature_c: float | None
+    humidity: int | None
     pressure_mbar: int
     light: int
     sound: int
@@ -47,13 +48,15 @@ def compute_mac(key: bytes, data: bytes) -> bytes:
     return hmac.new(key, _signed_part(data), hashlib.sha256).digest()[:MAC_LEN]
 
 
-def build(key: bytes, *, temperature_c: float, humidity: int, pressure_mbar: int,
+def build(key: bytes, *, temperature_c: float | None, humidity: int | None, pressure_mbar: int,
           light: int, sound: int, potentiometer: int, counter: int,
           osnma: int = 0, version: int = VERSION) -> bytes:
     """Construiește un payload semnat, la fel ca firmware-ul."""
     head = struct.pack(
         "<hhhBBBI",
-        round(temperature_c * 100), humidity, pressure_mbar,
+        MISSING_I16 if temperature_c is None else round(temperature_c * 100),
+        MISSING_I16 if humidity is None else humidity,
+        pressure_mbar,
         light, sound, potentiometer, counter,
     )
     tail = bytes([osnma, version])
@@ -66,7 +69,9 @@ def parse(data: bytes) -> Reading:
     if len(data) != PAYLOAD_LEN:
         raise ValueError(f"payload de {len(data)} octeți, trebuie {PAYLOAD_LEN}")
     t, hum, pres, light, sound, pot, counter = struct.unpack("<hhhBBBI", data[0:13])
-    return Reading(t / 100, hum, pres, light, sound, pot, counter, data[21], data[22])
+    return Reading(None if t == MISSING_I16 else t / 100,
+                   None if hum == MISSING_I16 else hum,
+                   pres, light, sound, pot, counter, data[21], data[22])
 
 
 def mac_ok(key: bytes, data: bytes) -> bool:

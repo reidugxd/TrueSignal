@@ -5,9 +5,10 @@
 | Mesaj | Rezultat |
 | --- | --- |
 | semnătură corectă, contor nou | `ok`, „HMAC valid, contor nou” |
-| semnătură corectă, dispozitivul raportează eșec OSNMA | `warning` |
-| orice octet modificat sau cheie greșită | `alert`, „HMAC invalid” |
+| semnătură corectă, dar senzor care nu răspunde sau eșec OSNMA raportat | `warning` |
+| orice octet modificat sau cheie greșită | `alert`, „HMAC invalid”; de la 5 pe oră, și „posibilă sondare” |
 | contor deja văzut sau mai mic | `alert`, „repetat” |
+| exact ultimul mesaj acceptat, primit iar în 10 minute (de exemplu prin doi sateliți) | ignorat, fără eveniment |
 | lungime sau hex greșit, versiune necunoscută | `alert` |
 
 Un mesaj respins nu avansează contorul. Evenimentele respinse au `"verified": false` în `details`, iar valorile din ele nu sunt de încredere. **CAMS trebuie să folosească doar evenimentele `kineis` cu `status` `ok`.**
@@ -29,8 +30,17 @@ Doar biblioteca standard Python. Pentru citirea de pe USB: `uv pip install -r br
 ```bash
 python3 bridge/decoder.py hex 0A0B...                     # un mesaj
 python3 bridge/decoder.py serial /dev/cu.usbserial-XXXX   # ce trimite placa pe USB
-python3 bridge/simulate.py demo | python3 bridge/decoder.py stdin --reset-state
+python3 bridge/simulate.py demo | python3 bridge/decoder.py stdin --state data/bridge-state-sim.json
 ```
+
+Simulările au starea lor (`bridge-state-sim.json`), ca să nu atingă contorul plăcii reale.
+
+## Starea și cheia
+
+- Starea (`data/bridge-state.json`) ține ultimul contor acceptat și amprenta cheii, nu cheia.
+- **Stare coruptă: decodorul se oprește cu eroare.** Nu pornește de la zero, pentru că ar accepta din nou mesaje vechi.
+- Nu există resetare manuală. Dacă trebuie repornit contorul (EEPROM șters, stare coruptă, kit predat): `python3 bridge/make_key.py --rotate`, reprogramezi placa, ștergi fișierul de stare. Decodorul vede cheia nouă, iar mesajele capturate cu cheia veche sunt respinse de HMAC.
+- Ora din intrarea JSON nu e semnată (placa nu are ceas). Evenimentul are atunci `"time_unsigned": true`. Un mesaj reținut și livrat mai târziu e acceptat dacă niciun mesaj mai nou nu a ajuns înaintea lui. E o limită cunoscută.
 
 `simulate.py demo` dă 3 mesaje bune, unul modificat, unul repetat și încă unul bun: 4 `ok` și 2 `alert`, toate marcate `simulated`.
 `simulate.py day --covered 11:00-13:00` dă o zi de mesaje cu senzorul acoperit la prânz, pentru testul CAMS.

@@ -43,5 +43,11 @@ int main(void) {
     ts_build_payload(payload, &m, 4000000000UL, TS_OSNMA_FAIL, key, sizeof(key));
     ts_to_hex(payload, hex);
     printf("payload_b %s\n", hex);
+
+    m.temperature_c100 = TS_MISSING_I16; m.humidity = TS_MISSING_I16; m.pressure_mbar = 0;
+    m.light = 7; m.sound = 8; m.potentiometer = 9;
+    ts_build_payload(payload, &m, 1UL, TS_OSNMA_UNKNOWN, key, sizeof(key));
+    ts_to_hex(payload, hex);
+    printf("payload_c %s\n", hex);
     return 0;
 }

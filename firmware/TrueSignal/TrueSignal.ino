@@ -9,7 +9,8 @@
  *
  * Înainte de compilare:
  *  - firmware/get_kim_library.sh aduce KIM_Arduino_Library.cpp/.h din repo-ul organizatorilor;
- *  - python3 bridge/make_key.py creează secrets.h (nu intră în git);
+ *  - python3 bridge/make_key.py creează secrets.h (nu intră în git; cheia stă în flash, PROGMEM);
+ *  - înainte să predai kitul: încarcă firmware/Wipe/Wipe.ino (vezi firmware/README.md).
  *  - bibliotecile Arduino: „Grove Temperature And Humidity Sensor” și „Grove - Barometer Sensor BMP280” (Seeed Studio).
  * Nu folosi pinul 4: pornește și oprește KIM1.
  */
@@ -114,9 +115,13 @@ bool readButton() {
 void readAndSendData() {
   Serial.println(F("System - Reading sensor data..."));
   float temperatureRaw = dht.readTemperature();
+  float humidityRaw = dht.readHumidity();
   ts_measurements m;
-  m.temperature_c100 = (int16_t)(temperatureRaw * 100);
-  m.humidity = (int16_t)dht.readHumidity();
+  // Senzor care nu răspunde: NaN. Trimitem santinela, nu o valoare inventată.
+  m.temperature_c100 = (isnan(temperatureRaw) || temperatureRaw < -300.0 || temperatureRaw > 300.0)
+                       ? TS_MISSING_I16 : (int16_t)(temperatureRaw * 100);
+  m.humidity = (isnan(humidityRaw) || humidityRaw < 0.0 || humidityRaw > 100.0)
+               ? TS_MISSING_I16 : (int16_t)humidityRaw;
   m.pressure_mbar = bmp280initialized ? (int16_t)(bmp280.getPressure() / 100) : 0;
   m.light = readLightSensor();
   m.sound = readSoundSensor();
@@ -133,7 +138,12 @@ void readAndSendData() {
   uint8_t payload[TS_PAYLOAD_LEN];
   char hexPayload[TS_PAYLOAD_LEN * 2 + 1];
   // Placa nu are receptor GNSS, deci starea OSNMA e mereu „necunoscută”.
-  ts_build_payload(payload, &m, counter, TS_OSNMA_UNKNOWN, TS_HMAC_KEY, sizeof(TS_HMAC_KEY));
+  // Cheia stă în flash (PROGMEM). O copiem în RAM doar cât durează semnarea, apoi o ștergem.
+  uint8_t key[sizeof(TS_HMAC_KEY)];
+  memcpy_P(key, TS_HMAC_KEY, sizeof(key));
+  ts_build_payload(payload, &m, counter, TS_OSNMA_UNKNOWN, key, sizeof(key));
+  volatile uint8_t *wipe = key;  // volatile: compilatorul nu poate sări peste ștergere
+  for (uint8_t i = 0; i < sizeof(key); i++) wipe[i] = 0;
   ts_to_hex(payload, hexPayload);
 
   Serial.print(F("Counter: ")); Serial.println(counter);

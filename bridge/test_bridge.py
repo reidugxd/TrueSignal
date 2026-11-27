@@ -73,6 +73,7 @@ class DecoderTest(unittest.TestCase):
     def test_replay_rejected(self):
         msg = sample(7).hex()
         self.assertEqual(self.dec.handle(msg)["status"], "ok")
+        self.assertEqual(self.dec.handle(sample(8).hex())["status"], "ok")
         ev = self.dec.handle(msg)
         self.assertEqual(ev["status"], "alert")
         self.assertIn("repetat", ev["reason"])
@@ -85,6 +86,7 @@ class DecoderTest(unittest.TestCase):
     def test_replay_rejected_after_restart(self):
         msg = sample(3).hex()
         self.dec.handle(msg)
+        self.dec.handle(sample(4).hex())
         again = decoder.Decoder(KEY, self.tmp / "state.json", self.tmp / "kineis.jsonl")
         self.assertEqual(again.handle(msg)["status"], "alert")
 
@@ -109,7 +111,7 @@ class DecoderTest(unittest.TestCase):
         self.assertEqual(self.dec.check(msg.hex())["status"], "warning")
 
     def test_events_follow_contract(self):
-        self.dec.handle(sample(1).hex(), time="2026-11-28T10:00:00Z", simulated=True)
+        self.dec.handle(sample(2).hex(), time="2026-11-28T10:00:00Z", simulated=True)
         self.dec.handle(sample(1).hex())
         lines = (self.tmp / "kineis.jsonl").read_text().splitlines()
         self.assertEqual(len(lines), 2)
@@ -121,6 +123,67 @@ class DecoderTest(unittest.TestCase):
             self.assertIn("light", ev["details"])
             self.assertIn("counter", ev["details"])
         self.assertTrue(json.loads(lines[0])["details"]["simulated"])
+
+    # --- reparații după SEC (security/findings.md) ---
+
+    def test_corrupt_state_stops_decoder(self):  # F2
+        (self.tmp / "bad.json").write_text("{nu e json")
+        with self.assertRaises(decoder.DecoderError):
+            decoder.Decoder(KEY, self.tmp / "bad.json", self.tmp / "k.jsonl")
+
+    def test_state_without_counter_stops_decoder(self):  # F2
+        (self.tmp / "bad.json").write_text(json.dumps({"key_id": decoder.key_id(KEY)}))
+        with self.assertRaises(decoder.DecoderError):
+            decoder.Decoder(KEY, self.tmp / "bad.json", self.tmp / "k.jsonl")
+
+    def test_new_key_restarts_counter_and_old_messages_fail(self):  # F3
+        old = sample(50).hex()
+        self.dec.handle(old)
+        new_key = bytes(range(100, 132))
+        dec2 = decoder.Decoder(new_key, self.tmp / "state.json", self.tmp / "kineis.jsonl")
+        self.assertEqual(dec2.last_counter, -1)
+        self.assertIn("HMAC", dec2.check(old)["reason"])
+        self.assertEqual(dec2.check(sample(1, key=new_key).hex())["status"], "ok")
+
+    def test_duplicate_within_window_ignored(self):  # F4
+        clock = [1000.0]
+        dec = decoder.Decoder(KEY, self.tmp / "d.json", self.tmp / "k.jsonl", clock=lambda: clock[0])
+        msg = sample(3).hex()
+        self.assertEqual(dec.handle(msg)["status"], "ok")
+        clock[0] += 60
+        self.assertIsNone(dec.handle(msg))
+        clock[0] += decoder.DUPLICATE_WINDOW_S
+        self.assertEqual(dec.handle(msg)["status"], "alert")
+
+    def test_older_message_is_never_a_duplicate(self):  # F4
+        self.dec.handle(sample(1).hex())
+        self.dec.handle(sample(2).hex())
+        self.assertEqual(self.dec.handle(sample(1).hex())["status"], "alert")
+
+    def test_input_time_marked_unsigned(self):  # F5
+        ev = self.dec.check(sample(1).hex(), time="2026-11-28T10:00:00Z")
+        self.assertTrue(ev["details"]["time_unsigned"])
+        self.assertNotIn("time_unsigned", self.dec.check(sample(2).hex())["details"])
+
+    def test_constant_key_rejected(self):  # F6
+        for bad in (bytes(32), b"\xff" * 32):
+            with self.assertRaises(decoder.DecoderError):
+                decoder.Decoder(bad, self.tmp / "z.json", self.tmp / "k.jsonl")
+
+    def test_missing_sensor_is_warning(self):  # F8
+        msg = ts_payload.build(KEY, temperature_c=None, humidity=None, pressure_mbar=1000,
+                               light=100, sound=1, potentiometer=1, counter=1)
+        ev = self.dec.check(msg.hex())
+        self.assertEqual(ev["status"], "warning")
+        self.assertIsNone(ev["details"]["temperature"])
+        self.assertIn("nu a răspuns", ev["reason"])
+
+    def test_many_hmac_failures_flagged(self):  # F9
+        forged = bytearray(sample(1))
+        forged[13] ^= 1
+        reasons = [self.dec.check(bytes(forged).hex())["reason"] for _ in range(decoder.FAILURE_THRESHOLD)]
+        self.assertNotIn("sondare", reasons[0])
+        self.assertIn("sondare", reasons[-1])
 
     def test_serial_line_pattern(self):
         hexpay = sample(1).hex().upper()
@@ -164,6 +227,11 @@ class FirmwareMatchTest(unittest.TestCase):
         py = ts_payload.build(KEY, temperature_c=-5.75, humidity=99, pressure_mbar=980,
                               light=0, sound=255, potentiometer=1, counter=4000000000, osnma=2)
         self.assertEqual(self.vectors["payload_b"], py.hex().upper())
+
+    def test_payload_missing_sensor_matches_python(self):
+        py = ts_payload.build(KEY, temperature_c=None, humidity=None, pressure_mbar=0,
+                              light=7, sound=8, potentiometer=9, counter=1, osnma=0)
+        self.assertEqual(self.vectors["payload_c"], py.hex().upper())
 
     def test_python_hmac_is_standard(self):
         mac = hmac.new(b"Jefe", b"what do ya want for nothing?", hashlib.sha256).hexdigest()
