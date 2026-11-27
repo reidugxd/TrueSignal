@@ -41,10 +41,10 @@ Octeții 0–8 sunt la fel ca în exemplul organizatorilor, deci convertorul ABC
 
 ## Limite
 
-- Codul de pe placă nu a fost compilat încă pentru AVR (lipsește Arduino IDE / arduino-cli pe Mac). Partea de semnare e testată doar compilată nativ pe Mac.
+- Compilat pentru Arduino Uno (arduino-cli 1.4.1, arduino:avr 1.8.7), dar nu e rulat pe placă. `TrueSignal.ino`: 20 338 de octeți de flash (63%) și 904 de octeți de RAM (44%), deci rămân 1 144 de octeți pentru stivă. `Wipe.ino`: 31 650 de octeți (98%). Partea de semnare e testată, compilată nativ, pe Mac.
+- Avertismentele de compilare din `TrueSignal.ino` (șirurile `ID`, `TX`, `PWR` fără terminator și șirurile constante trimise ca `char*`) vin din exemplul organizatorilor. Biblioteca KIM1 le folosește exact așa, deci nu le schimbăm.
 - Nu a fost rulat pe hardware și nu a trecut prin satelit.
 - Cheia e în flash-ul plăcii (PROGMEM). E copiată în RAM doar cât durează semnarea, apoi e ștearsă. Cine are placa în timp ce rulează firmware-ul nostru poate citi flash-ul prin USB. De aceea avem pașii de la predare. Pentru un produs: cheie separată pe fiecare dispozitiv și biți de blocare a citirii, setați prin ISP.
 - HMAC-ul trunchiat la 64 de biți e suficient pentru demo; un atacator are o șansă de 1 la 2⁶⁴ per încercare.
 - Dacă EEPROM-ul plăcii e șters, contorul pornește iar de la 0 și decodorul respinge mesajele ca repetate. Atunci rotești cheia (`make_key.py --rotate`), reprogramezi placa și ștergi `data/bridge-state.json`. Nu repornim contorul cu aceeași cheie, pentru că s-ar putea repeta mesajele capturate înainte.
 - Un senzor de temperatură sau umiditate care nu răspunde trimite valoarea-santinelă `-32768`. Decodorul o arată ca lipsă și dă `warning`.
-- `Wipe.ino` nu e compilat încă. Mărimea sketch-ului trebuie verificată în Arduino IDE.

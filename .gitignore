@@ -3,3 +3,5 @@
 secrets.h
 data/
 .venv/
+# biblioteca organizatorilor, adusă de firmware/get_kim_library.sh
+firmware/TrueSignal/KIM_Arduino_Library.*
