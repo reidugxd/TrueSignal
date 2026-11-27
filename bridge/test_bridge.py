@@ -1,0 +1,174 @@
+"""Teste pentru decodor și pentru potrivirea cu firmware-ul.
+
+  python3 -m unittest bridge/test_bridge.py -v
+
+Nu folosesc cheia reală și nu scriu în data/: totul se face în foldere temporare.
+Testul de firmware compilează codul C de pe placă cu clang, pe Mac; fără clang e sărit.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import decoder  # noqa: E402
+import ts_payload  # noqa: E402
+
+FIRMWARE = HERE.parent / "firmware"
+KEY = bytes(range(32))
+
+
+def sample(counter: int, light: int = 200, key: bytes = KEY) -> bytes:
+    return ts_payload.build(key, temperature_c=21.5, humidity=45, pressure_mbar=1013,
+                            light=light, sound=30, potentiometer=128, counter=counter)
+
+
+class DecoderTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        os.environ["DEVICE_LAT"], os.environ["DEVICE_LON"] = "44.43", "26.10"
+        self.dec = decoder.Decoder(KEY, self.tmp / "state.json", self.tmp / "kineis.jsonl")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_length_is_23(self):
+        self.assertEqual(len(sample(1)), 23)
+
+    def test_good_message_accepted(self):
+        ev = self.dec.handle(sample(1).hex())
+        self.assertEqual(ev["status"], "ok")
+        self.assertEqual(ev["details"]["light"], 200)
+        self.assertEqual(ev["details"]["counter"], 1)
+        self.assertTrue(ev["details"]["verified"])
+        self.assertEqual((ev["lat"], ev["lon"]), (44.43, 26.10))
+
+    def test_every_modified_byte_rejected(self):
+        good = sample(5)
+        for i in range(23):
+            if i == 22:
+                continue  # versiunea are propriul test
+            bad = bytearray(good)
+            bad[i] ^= 0x01
+            dec = decoder.Decoder(KEY, self.tmp / f"s{i}.json", self.tmp / "k.jsonl")
+            ev = dec.check(bytes(bad).hex())
+            self.assertEqual(ev["status"], "alert", f"octetul {i} modificat a trecut")
+            self.assertFalse(ev["details"]["verified"])
+
+    def test_wrong_version_rejected(self):
+        bad = bytearray(sample(5))
+        bad[22] = 9
+        self.assertIn("versiune", self.dec.check(bytes(bad).hex())["reason"])
+
+    def test_replay_rejected(self):
+        msg = sample(7).hex()
+        self.assertEqual(self.dec.handle(msg)["status"], "ok")
+        ev = self.dec.handle(msg)
+        self.assertEqual(ev["status"], "alert")
+        self.assertIn("repetat", ev["reason"])
+
+    def test_older_counter_rejected(self):
+        self.dec.handle(sample(10).hex())
+        self.assertEqual(self.dec.handle(sample(9).hex())["status"], "alert")
+        self.assertEqual(self.dec.handle(sample(11).hex())["status"], "ok")
+
+    def test_replay_rejected_after_restart(self):
+        msg = sample(3).hex()
+        self.dec.handle(msg)
+        again = decoder.Decoder(KEY, self.tmp / "state.json", self.tmp / "kineis.jsonl")
+        self.assertEqual(again.handle(msg)["status"], "alert")
+
+    def test_rejected_message_does_not_advance_counter(self):
+        self.dec.handle(sample(1).hex())
+        forged = bytearray(sample(1000))
+        forged[13] ^= 0xFF
+        self.assertEqual(self.dec.handle(bytes(forged).hex())["status"], "alert")
+        self.assertEqual(self.dec.handle(sample(2).hex())["status"], "ok")
+
+    def test_wrong_key_rejected(self):
+        other = sample(1, key=b"\x99" * 32)
+        self.assertIn("HMAC", self.dec.check(other.hex())["reason"])
+
+    def test_bad_format_rejected(self):
+        self.assertEqual(self.dec.check("ABCD")["status"], "alert")
+        self.assertEqual(self.dec.check("ZZ" * 23)["status"], "alert")
+
+    def test_osnma_fail_is_warning(self):
+        msg = ts_payload.build(KEY, temperature_c=1, humidity=1, pressure_mbar=1, light=1,
+                               sound=1, potentiometer=1, counter=1, osnma=2)
+        self.assertEqual(self.dec.check(msg.hex())["status"], "warning")
+
+    def test_events_follow_contract(self):
+        self.dec.handle(sample(1).hex(), time="2026-11-28T10:00:00Z", simulated=True)
+        self.dec.handle(sample(1).hex())
+        lines = (self.tmp / "kineis.jsonl").read_text().splitlines()
+        self.assertEqual(len(lines), 2)
+        for text in lines:
+            ev = json.loads(text)
+            self.assertEqual(ev["source"], "kineis")
+            self.assertIn(ev["status"], {"ok", "warning", "alert", "unknown"})
+            self.assertTrue(ev["time"].endswith("Z"))
+            self.assertIn("light", ev["details"])
+            self.assertIn("counter", ev["details"])
+        self.assertTrue(json.loads(lines[0])["details"]["simulated"])
+
+    def test_serial_line_pattern(self):
+        hexpay = sample(1).hex().upper()
+        text = f"Kineis - Powering on KIM1 and attempting to send payload: {hexpay}"
+        self.assertEqual(decoder.SERIAL_LINE.search(text).group(1), hexpay)
+
+
+@unittest.skipUnless(shutil.which("clang") or shutil.which("cc"), "fără compilator C")
+class FirmwareMatchTest(unittest.TestCase):
+    """Codul C de pe placă și Python-ul trebuie să dea exact aceiași octeți."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp())
+        exe = cls.tmp / "native_vectors"
+        cc = shutil.which("clang") or shutil.which("cc")
+        subprocess.run([cc, "-std=c99", "-Wall", "-Wextra", "-Werror", "-O2", "-o", str(exe),
+                        str(FIRMWARE / "test" / "native_vectors.c"),
+                        str(FIRMWARE / "TrueSignal" / "ts_payload.c")], check=True)
+        out = subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout
+        cls.vectors = dict(line.split(" ", 1) for line in out.strip().splitlines())
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp)
+
+    def test_rfc4231_case2(self):
+        self.assertEqual(self.vectors["rfc4231_2"],
+                         "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843")
+
+    def test_rfc4231_case6(self):
+        self.assertEqual(self.vectors["rfc4231_6"],
+                         "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54")
+
+    def test_payload_a_matches_python(self):
+        py = ts_payload.build(KEY, temperature_c=21.5, humidity=45, pressure_mbar=1013,
+                              light=200, sound=30, potentiometer=128, counter=42, osnma=0)
+        self.assertEqual(self.vectors["payload_a"], py.hex().upper())
+
+    def test_payload_b_matches_python(self):
+        py = ts_payload.build(KEY, temperature_c=-5.75, humidity=99, pressure_mbar=980,
+                              light=0, sound=255, potentiometer=1, counter=4000000000, osnma=2)
+        self.assertEqual(self.vectors["payload_b"], py.hex().upper())
+
+    def test_python_hmac_is_standard(self):
+        mac = hmac.new(b"Jefe", b"what do ya want for nothing?", hashlib.sha256).hexdigest()
+        self.assertEqual(mac, self.vectors["rfc4231_2"])
+
+
+if __name__ == "__main__":
+    unittest.main()

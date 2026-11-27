@@ -1,0 +1,3 @@
+# Decodorul și simulatorul folosesc doar biblioteca standard (Python 3.9+; 3.12 recomandat).
+# pyserial e nevoie doar pentru `decoder.py serial`.
+pyserial>=3.5
