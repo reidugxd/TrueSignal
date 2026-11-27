@@ -130,6 +130,7 @@ table.ts-table .ts-sans { font-family: var(--ts-sans); }
 .ts-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
 table.ts-table td.ts-num { font-family: var(--ts-mono); font-size: 0.78rem; white-space: nowrap; }
 table.ts-table .ts-sub { display: block; font-size: 0.72rem; color: var(--ts-text-2); margin-top: 0.1rem; }
+table.ts-table td.ts-resp { color: var(--ts-accent); font-size: 0.78rem; white-space: nowrap; cursor: help; }
 table.ts-table tbody tr:hover td { background: rgba(108, 180, 217, 0.04); }
 /* st.html pune tabelul intr-un container cu margini proprii */
 [data-testid="stHtml"] { width: 100%; }
@@ -152,6 +153,10 @@ table.ts-table tbody tr:hover td { background: rgba(108, 180, 217, 0.04); }
 .ts-tri { display: inline-block; width: 0; height: 0; margin-right: 0.35rem; border-left: 5px solid transparent;
   border-right: 5px solid transparent; border-bottom: 9px solid var(--ts-text-2); }
 .ts-ring { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 0.35rem; border: 1.5px solid var(--ts-text-2); box-sizing: border-box; }
+/* locurile de sub harta (in locul etichetelor de pe harta) */
+.ts-legend.ts-sites { gap: 0.35rem 1.4rem; margin-bottom: 0.35rem; color: var(--ts-text); font-size: 0.8rem; }
+.ts-legend.ts-sites .ts-status { font-size: 0.72rem; }
+.ts-legend.ts-sites .ts-label { flex-basis: 100%; }
 .ts-attrib { font-size: 0.72rem; color: var(--ts-text-2); }
 .ts-attrib a { color: var(--ts-accent); text-decoration: none; }
 

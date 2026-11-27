@@ -57,24 +57,24 @@ def parse_line(raw: str, now: datetime | None = None) -> tuple[dict | None, str 
     try:
         obj = json.loads(raw)
     except json.JSONDecodeError as e:
-        return None, f"JSON invalid: {e.msg}"
+        return None, f"invalid JSON: {e.msg}"
     if not isinstance(obj, dict):
-        return None, "linia nu e un obiect JSON"
+        return None, "line is not a JSON object"
     source = obj.get("source")
     if source not in SOURCES:
-        return None, f"source necunoscut: {source!r}"
+        return None, f"unknown source: {source!r}"
     status = obj.get("status")
     if status not in STATUSES:
-        return None, f"status necunoscut: {status!r}"
+        return None, f"unknown status: {status!r}"
     t = _parse_time(obj.get("time"))
     if t is None:
-        return None, f"time invalid: {obj.get('time')!r}"
+        return None, f"invalid time: {obj.get('time')!r}"
     if now is not None and t > now + MAX_FUTURE:
-        return None, f"time in viitor: {obj.get('time')!r} (acum {now:%Y-%m-%dT%H:%M:%SZ})"
+        return None, f"time in the future: {obj.get('time')!r} (now {now:%Y-%m-%dT%H:%M:%SZ})"
     site = obj.get("site")
     if site is not None and site not in SITES:
         # nu o tratam ca globala: alerta unui loc necunoscut nu trebuie sa se intinda peste toate locurile
-        return None, f"site necunoscut: {site!r}"
+        return None, f"unknown site: {site!r}"
     details = obj.get("details")
     if not isinstance(details, dict):
         details = {}
@@ -104,7 +104,7 @@ def load_events(directory: Path, now: datetime | None = None) -> LoadResult:
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError as e:
-            rejected.append({"file": path.name, "line": 0, "reason": f"nu pot citi fisierul: {e}"})
+            rejected.append({"file": path.name, "line": 0, "reason": f"cannot read file: {e}"})
             continue
         for n, raw in enumerate(text.splitlines(), start=1):
             if not raw.strip():

@@ -6,8 +6,8 @@ Pornire: vezi dashboard/README.md. Aspectul (tema intunecata) sta in .streamlit/
 from __future__ import annotations
 
 import json
+import math
 import os
-import unicodedata
 from datetime import datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
@@ -133,9 +133,16 @@ def fmt_age(seconds: float | None) -> str:
     return f"{s // 86400} d {s % 86400 // 3600} h"
 
 
-def ascii_text(text: str) -> str:
-    """Eticheta de pe harta: TextLayer are doar setul ASCII (Constanța -> Constanta)."""
-    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+def fit_view(lats: list[float], lons: list[float], w_px: int = 440, h_px: int = 380, pad: float = 1.8,
+             max_zoom: float = 9.5) -> pdk.ViewState:
+    """Vederea initiala a hartii: toate punctele incap, cu margine (Web Mercator, aproximat)."""
+    lat0, lat1, lon0, lon1 = min(lats), max(lats), min(lons), max(lons)
+    lat_c, lon_c = (lat0 + lat1) / 2, (lon0 + lon1) / 2
+    lon_span = max(lon1 - lon0, 0.15) * pad
+    lat_span = max(lat1 - lat0, 0.15) * pad / math.cos(math.radians(lat_c))
+    # deck.gl: lumea are 512 px la zoom 0
+    zoom = min(math.log2(w_px * 360 / (512 * lon_span)), math.log2(h_px * 360 / (512 * lat_span)), max_zoom)
+    return pdk.ViewState(latitude=lat_c, longitude=lon_c, zoom=round(zoom, 2))
 
 
 def fmt_hms(t) -> str:
@@ -254,7 +261,7 @@ def render() -> None:
             st.html(
                 f'<div class="ts-site-head"><div><div class="ts-site-name">{escape(info["name"])}</div>'
                 f'<div class="ts-site-id">{s} · {info["lat"]:.3f}, {info["lon"]:.3f}</div></div>{pill(v["status"])}</div>'
-                f'<div class="ts-site-meta">Sources live <b class="ts-mono">{v["live"]} / {v["total"]}</b>'
+                f'<div class="ts-site-meta"><b class="ts-mono">{v["live"]}/{v["total"]}</b> sources live'
                 f' · {escape(info["note"])}</div>')
             st.html(site_table(v))
             if "maritime" in v["sources"]:
@@ -322,15 +329,11 @@ def render_map(view: pd.DataFrame, verdicts: dict, shown_sites: list[str]) -> No
         "status": verdicts[s]["status"], "color": RGB[verdicts[s]["status"]] + [110],
         "line": RGB[verdicts[s]["status"]] + [255],
         "name": f"{SITE_INFO[s]['name']}: {verdicts[s]['status'].upper()}", "label": "site verdict",
-        "text": ascii_text(f"{SITE_INFO[s]['name']}  {verdicts[s]['status'].upper()}"),
     } for s in shown_sites])
     layers = [
         pdk.Layer("ScatterplotLayer", data=sites_df, get_position=["lon", "lat"], get_fill_color="color",
                   get_line_color="line", get_radius=6000, radius_min_pixels=14, radius_max_pixels=48,
                   stroked=True, line_width_min_pixels=2, pickable=True),
-        pdk.Layer("TextLayer", data=sites_df, get_position=["lon", "lat"], get_text="text", get_size=13,
-                  get_color=[230, 237, 243], get_pixel_offset=[0, -30], background=True,
-                  get_background_color=[11, 15, 20, 220]),
     ]
     geo = view.dropna(subset=["lat", "lon"]).copy() if not view.empty else view
     if not geo.empty:
@@ -369,13 +372,15 @@ def render_map(view: pd.DataFrame, verdicts: dict, shown_sites: list[str]) -> No
                                 get_fill_color=[int(DARK_VESSEL[i:i + 2], 16) for i in (1, 3, 5)],
                                 get_radius=400, radius_min_pixels=4, radius_max_pixels=10, stroked=True,
                                 get_line_color=[11, 15, 20], line_width_min_pixels=1, pickable=True))
-    vs = pdk.ViewState(latitude=float(sites_df["lat"].mean()), longitude=float(sites_df["lon"].mean()),
-                       zoom=7.4 if len(shown_sites) > 1 else 9)
+    vs = fit_view(list(sites_df["lat"]) + [d["lat"] for d in dark], list(sites_df["lon"]) + [d["lon"] for d in dark])
     st.pydeck_chart(pdk.Deck(layers=layers, initial_view_state=vs, map_style=MAP_STYLE, map_provider="carto",
                              tooltip={"text": "{name}\n{label}"}), height=380)
     items = "".join(f'<span><span class="ts-swatch" style="background:{COLORS[k]}"></span>{k}</span>'
                     for k in STATUSES)
-    st.html(f'<div class="ts-legend">{items}'
+    where = "".join(f'<span>{escape(SITE_INFO[s]["name"])}&nbsp;&nbsp;{status_text(verdicts[s]["status"])}</span>'
+                    for s in sorted(shown_sites, key=lambda x: -SITE_INFO[x]["lat"]))
+    st.html(f'<div class="ts-legend ts-sites"><span class="ts-label">Sites, north to south</span>{where}</div>'
+            f'<div class="ts-legend">{items}'
             + (f'<span><span class="ts-swatch" style="background:{DARK_VESSEL}"></span>vessel without AIS</span>'
                if dark else "")
             + '</div><div class="ts-attrib" style="margin-top:0.3rem">Large circles: site verdict. Small dots: '
@@ -400,10 +405,22 @@ def render_timeline(view: pd.DataFrame, now: datetime) -> None:
     tv = view if hours is None else view[view["time"] >= pd.Timestamp(now) - timedelta(hours=hours)]
     # la o fereastra fixa axa incepe la primul eveniment din ea, ca punctele sa nu stea inghesuite la dreapta
     x_scale = alt.Scale(type="utc")
-    if hours is not None and not tv.empty:
-        t0, t1 = tv["time"].min(), pd.Timestamp(now)
+    x_start = None
+    if hours is not None:
+        t1 = pd.Timestamp(now)
+        t0 = tv["time"].min() if not tv.empty else t1 - timedelta(hours=hours)
         pad = max((t1 - t0) / 30, pd.Timedelta(minutes=1))
-        x_scale = alt.Scale(type="utc", domain=[(t0 - pad).isoformat(), (t1 + pad).isoformat()])
+        x_start = t0 - pad
+        x_scale = alt.Scale(type="utc", domain=[x_start.isoformat(), (t1 + pad).isoformat()])
+    # benzile fara evenimente in fereastra: un text discret, ca sa nu para ca lipsesc date
+    quiet = []
+    if x_start is not None:
+        for src in SOURCES:
+            if LANES[src] in lanes and src not in set(tv["source"]):
+                last = view[view["source"] == src]["time"].max()
+                quiet.append({"time": x_start, "lane": LANES[src],
+                              "text": f"last event {fmt_age((pd.Timestamp(now) - last).total_seconds())} ago, "
+                                      "outside the window"})
     span_h = (tv["time"].max() - tv["time"].min()).total_seconds() / 3600 if not tv.empty else 0
     fmt = "%d %b %H:%M" if span_h > 24 else "%H:%M"
     points = alt.Chart(tv).mark_point(size=110, filled=True, opacity=0.95, strokeWidth=0).encode(
@@ -423,7 +440,13 @@ def render_timeline(view: pd.DataFrame, now: datetime) -> None:
     now_rule = alt.Chart(pd.DataFrame({"time": [pd.Timestamp(now)]})).mark_rule(
         color=ACCENT, strokeDash=[3, 3], opacity=0.7).encode(x="time:T")
     height = max(150, 44 * len(lanes) + 30)
-    st.altair_chart(dark_chart(alt.layer(points, now_rule).properties(height=height)),
+    chart_layers = [points, now_rule]
+    if quiet:
+        chart_layers.append(alt.Chart(pd.DataFrame(quiet)).mark_text(
+            align="left", baseline="middle", dx=6, fontSize=11, fontStyle="italic", color=TEXT_2).encode(
+            x=alt.X("time:T", scale=x_scale), y=alt.Y("lane:N", sort=lanes, scale=alt.Scale(domain=lanes)),
+            text="text:N"))
+    st.altair_chart(dark_chart(alt.layer(*chart_layers).properties(height=height)),
                     width="stretch", theme=None)
     hidden = len(view) - len(tv)
     items = "".join(f'<span><span class="ts-swatch" style="background:{COLORS[k]}"></span>{k}</span>'
@@ -471,10 +494,11 @@ def render_active(verdicts: dict, shown_sites: list[str], plans: dict, now: date
             f"<td>{escape(LABELS[src])}{' &nbsp;' + SIM_TAG if sv['simulated'] else ''}</td>"
             f"<td class='ts-num'>{fmt_hms(sv['since'])}</td><td class='ts-num'>{r['age']}</td>"
             f"<td class='ts-reason' title='{escape(sv['reason'], quote=True)}'><div class='ts-clamp'>{escape(sv['reason'] or '–')}</div></td>"
-            f"<td class='ts-num ts-muted'>plan:{plan_key(plans, src, sv['status'])}</td></tr>")
+            f"<td class='ts-resp' title='docs/response-plan.md · plan:{plan_key(plans, src, sv['status'])}'>"
+            f"{'Response steps below' if plan_key(plans, src, sv['status']) in plans else 'No plan section'}</td></tr>")
     st.html("<table class='ts-table'><colgroup><col style='width:108px'><col style='width:17%'>"
             "<col style='width:20%'><col style='width:82px'><col style='width:92px'><col>"
-            "<col style='width:176px'></colgroup><thead><tr><th>Status</th><th>Site</th><th>Source</th>"
+            "<col style='width:150px'></colgroup><thead><tr><th>Status</th><th>Site</th><th>Source</th>"
             "<th>Since</th><th>Last event</th><th>Reason</th><th>Response</th></tr></thead><tbody>"
             + "".join(rows) + "</tbody></table>")
     st.html('<p class="ts-label" style="margin-top:0.6rem">Response steps (docs/response-plan.md)</p>')
