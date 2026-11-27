@@ -75,17 +75,23 @@ Roluri folosite:
 <!-- /plan -->
 
 <!-- plan:egnos -->
-## EGNOS `alert`: integritatea EGNOS pierdută (extra, planificat)
+## EGNOS `alert`: poziția GPS augmentată nu e de încredere
 
-**Cine e anunțat:** dispecerul de serviciu. Pentru navele care folosesc serviciul maritim: căpitănia.
+Alerta vine dintr-un GEO EGNOS care emite MT0 („Don't use”) sau dintr-un satelit GPS vizibil marcat UDREI 15 („Do Not Use”). Datele sunt simulate până la aprobarea contului EDAS.
+
+**Cine e anunțat:** dispecerul de serviciu. La terminalul din port: piloții, VTS și operatorii care folosesc poziție GPS de precizie (acostare, macarale automatizate, dragare).
 
 **Primele 15 minute**
-1. Corecțiile și mesajele de integritate EGNOS nu se folosesc.
-2. Se trece pe GNSS fără augmentare, cu marjele mai mari, sau pe surse fără GNSS.
+1. Se citește pe dashboard ce a declanșat alerta: MT0 pe un GEO (`geo_status`) sau UDREI 15 pe anumiți sateliți GPS (`geos`).
+2. Corecțiile și integritatea EGNOS nu se mai folosesc: la MT0, pe acel GEO; la UDREI 15, pe sateliții afectați.
+3. Manevrele de precizie trec pe mijloace independente: radar, AIS, repere vizuale, DGNSS de la balize sau Galileo autentificat (sursa `galileo`).
+4. Se compară cu Galileo OSNMA. EGNOS în alertă și Galileo `ok` indică o problemă de sistem EGNOS sau GPS. Ambele verzi, dar cu poziții care nu se potrivesc, indică o problemă locală (bruiaj, spoofing), pe care EGNOS nu o vede.
 
-**Revenire:** după ce integritatea e anunțată din nou.
+**Revenire:** după ce GEO-ul nu mai emite MT0 și sateliții relevanți au din nou UDREI 0–13, cu `ok` continuu cel puțin 30 de minute. Valoarea e propunerea noastră, ca la Galileo.
 
-**Dovezi:** mesajele EDAS ale perioadei, fișa verdictului.
+**Dovezi:** fișierele EMS ale perioadei, `geo_status` și `geos` din evenimente, fișa verdictului.
+
+**Limită:** EGNOS v2 augmentează doar GPS L1 și ajunge la noi prin internet (EDAS), nu de la un receptor din port. E o unealtă de supraveghere, nu de navigație. Pentru apropierea de port, cadrul oficial e ESMAS.
 <!-- /plan -->
 
 <!-- plan:warning -->

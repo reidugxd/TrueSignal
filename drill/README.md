@@ -15,7 +15,7 @@ drill/run_drill.sh --start 2026-11-26T10:00:00Z   # T0; implicit ieri, 10:00 UTC
 
 Fără terminal interactiv, modul cu Enter devine `--fast`.
 
-Cere mediile modulelor deja create (`galileo/.venv`, `copernicus/.venv`, `cams/.venv`, `dashboard/.venv`), plus produsul Copernicus și copia lui modificată în `copernicus/downloads/` (vezi `copernicus/README.md`).
+Cere mediile modulelor deja create (`galileo/.venv`, `copernicus/.venv`, `cams/.venv`, `egnos/.venv`, `dashboard/.venv`), plus produsul Copernicus și copia lui modificată în `copernicus/downloads/` (vezi `copernicus/README.md`).
 
 ## Ce scrie
 
@@ -31,13 +31,14 @@ Ceasul exercițiului începe la T0. Dashboard-ul îl folosește ca „acum”, i
 
 | Pas | Ceas | Loc | Ce rulează | Verdict așteptat (verificat de script) |
 | --- | --- | --- | --- | --- |
-| pregătire | | | `galileo/run_osnma.py sbf` (curat) și `sbf --tamper-svid 19`; `bridge/simulate.py demo --start T0` | |
-| 0 | T0 .. +20 min | ambele | Galileo: subcadrele reale. `cop_verify.py verify` pe original. Mesajele Kineis 1–3 prin `bridge/decoder.py --site dobrogea-wind`. `cams/check.py` | Constanța `ok` (2 din 2), Dobrogea `ok` (4 din 4) |
+| pregătire | | | `galileo/run_osnma.py sbf` (curat) și `sbf --tamper-svid 19`; `bridge/simulate.py demo --start T0`; `egnos/simulate.py` `normal` de la T0 și `lost` de la T0+25, apoi `egnos/monitor.py --site constanta-terminal` | |
+| 0 | T0 .. +20 min | ambele | Galileo: subcadrele reale. `cop_verify.py verify` pe original. Mesajele Kineis 1–3 prin `bridge/decoder.py --site dobrogea-wind`. `cams/check.py` | Constanța `ok` (3 din 3, cu EGNOS), Dobrogea `ok` (4 din 4) |
 | 1 | +21 min | Constanța | tag-urile lui E19 nu se mai verifică | Constanța `alert` (Galileo), Dobrogea `ok` |
 | 2 | +24 min | Constanța | `cop_verify.py verify` pe copia modificată (banda B04) | Constanța `alert` (Galileo, Copernicus), Dobrogea `ok` |
-| 3 | +30 .. +40 min | Dobrogea | mesajul Kineis 4 (modificat) și 5 (vechi, retrimis) | Dobrogea `alert` (Kineis); CAMS devine `unknown`, vechi: mesajele respinse nu primesc verificare CAMS |
-| 4 | +50 .. +70 min | Dobrogea | mesajul 6 (bun), apoi `simulate.py day --covered`: mesaje autentice cu senzorul acoperit. `cams/check.py` | Dobrogea `alert` (CAMS: senzor întunecat ziua), Kineis `ok`; Constanța `alert` |
-| 5 | | ambele | pașii din `docs/response-plan.md` pentru fiecare sursă în alertă | neschimbat |
+| 3 | +28 .. +30 min | Constanța | EGNOS (extra): GEO-ul PRN 136 emite MT0, apoi UDREI 15 pe sateliții GPS cu PRN par | Constanța `alert` (și EGNOS), Dobrogea `ok`, fără EGNOS |
+| 4 | +30 .. +40 min | Dobrogea | mesajul Kineis 4 (modificat) și 5 (vechi, retrimis) | Dobrogea `alert` (Kineis); CAMS devine `unknown`, vechi: mesajele respinse nu primesc verificare CAMS |
+| 5 | +50 .. +70 min | Dobrogea | mesajul 6 (bun), apoi `simulate.py day --covered`: mesaje autentice cu senzorul acoperit. `cams/check.py` | Dobrogea `alert` (CAMS: senzor întunecat ziua), Kineis `ok`; Constanța `alert` |
+| 6 | | ambele | pașii din `docs/response-plan.md` pentru fiecare sursă în alertă | neschimbat |
 
 După fiecare pas, scriptul calculează verdictul cu același cod ca dashboard-ul (`dashboard/verdict.py`). Dacă nu e cel așteptat, scrie `VERIFICARE ESUATA` și se oprește.
 
@@ -49,9 +50,12 @@ După fiecare pas, scriptul calculează verdictul cu același cod ca dashboard-u
 | Galileo, terminal | aceeași verificare reală | efemeridele lui E19 modificate (`--tamper-svid 19`), marcat `simulated` | `constanta-terminal` |
 | Copernicus | `cop_verify.py verify` real, pe un produs Sentinel-2 real, cu catalogul și urma semnată CDSE | copia modificată (atac jucat, marcat `simulated`). Produsul e tile-ul T16DDJ, nu portul Constanța: ține locul imaginii portului | original global; copia la `constanta-terminal` |
 | Kineis | decodorul real (HMAC, contor) | toate mesajele (`simulate.py`), marcate `simulated` | `dobrogea-wind` |
+| EGNOS (extra) | `egnos/monitor.py` real: decodarea MT0, MT1, MT2–5, MT6, CRC-24Q, vizibilitatea GPS la terminal | toate mesajele EMS (`egnos/simulate.py`), marcate `simulated`: nu avem încă cont EDAS | `constanta-terminal` |
 | CAMS | `cams/check.py` real, cu CAMS ADS (McClear și all-sky) când e cheie și rețea, altfel pvlib local, marcat în `ref_source` | preia `simulated` de la mesajele Kineis | `dobrogea-wind`, copiat din mesajul Kineis |
 
 Ce schimbă `replay.py` în ieșirea modulelor, și nimic altceva: `time` (ora originală rămâne în `details.drill.original_time`), `site`, iar la Copernicus `lat`/`lon` (amprenta reală a produsului rămâne în `details.drill.product_footprint`).
+
+**EGNOS.** Evenimentele au deja ora pe ceasul exercițiului (`simulate.py --start`). `replay.py window` doar le dozează pe pași, fără să le schimbe. Scenariul `lost` merge până la sfârșitul exercițiului, ca EGNOS să nu devină `unknown`, vechi (limita e 5 minute).
 
 **Decizia pentru Galileo.** Alerta Galileo are `site: constanta-terminal`, nu e globală. O falsificare globală ar fi dus și parcul eolian în `alert`, contrar scenariului. Modificarea modelează ce ar vedea un receptor OSNMA din port. Nu avem un asemenea receptor, de aceea alerta e marcată `simulated`. Fluxul global rămâne `ok`, iar dashboard-ul nu lasă un `ok` global să ascundă alerta locului.
 

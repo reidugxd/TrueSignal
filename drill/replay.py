@@ -8,6 +8,7 @@ Nu inventeaza evenimente. Ia liniile scrise de module si schimba doar:
 Subcomenzi:
   galileo   IN OUT --t0 T --anchor first|first-alert --anchor-at MIN --until MIN [--after MIN] [--site S]
   copernicus IN OUT --t0 T --at MIN [--site S] [--simulated]
+  window    IN OUT --t0 T --until MIN [--after MIN]   copiaza liniile cu ora in fereastra (deja pe ceasul exercitiului)
   cams      IN KINEIS OUT    copiaza liniile noi din IN, cu `site` luat din mesajul kineis verificat
   verdict   DIR [--json]     verdictul pe loc, cu acelasi cod ca dashboard-ul (ruleaza cu dashboard/.venv)
   plan      DIR              pasii de raspuns pentru sursele in alerta (docs/response-plan.md)
@@ -110,6 +111,22 @@ def cmd_copernicus(a) -> int:
             pass
     append(Path(a.out), [e])
     print(f"  copernicus {'site=' + a.site if a.site else 'global'}: {e['status']}: {e['reason']}")
+    return 0
+
+
+def cmd_window(a) -> int:
+    """Evenimente generate deja pe ceasul exercitiului (de exemplu egnos/simulate.py --start): doar le dozam pe pasi."""
+    t0 = parse_t(a.t0)
+    lo = t0 + timedelta(minutes=a.after) if a.after is not None else None
+    hi = t0 + timedelta(minutes=a.until)
+    out = [e for e in read_jsonl(Path(a.inp))
+           if parse_t(e["time"]) <= hi and (lo is None or parse_t(e["time"]) > lo)]
+    append(Path(a.out), out)
+    st = {}
+    for e in out:
+        st[e["status"]] = st.get(e["status"], 0) + 1
+    print(f"  {a.label}: {len(out)} evenimente ({', '.join(f'{k}={v}' for k, v in sorted(st.items())) or '-'}), "
+          f"ultimul {out[-1]['time'] + ' ' + out[-1]['status'] if out else '-'}")
     return 0
 
 
@@ -216,6 +233,12 @@ def main() -> int:
     c.add_argument("--at", type=float, required=True)
     c.add_argument("--site", default=None)
     c.add_argument("--simulated", action="store_true")
+    w = sub.add_parser("window")
+    w.add_argument("inp"), w.add_argument("out")
+    w.add_argument("--t0", required=True)
+    w.add_argument("--after", type=float, default=None)
+    w.add_argument("--until", type=float, required=True)
+    w.add_argument("--label", default="evenimente")
     m = sub.add_parser("cams")
     m.add_argument("inp"), m.add_argument("kineis"), m.add_argument("out")
     v = sub.add_parser("verdict")
@@ -225,7 +248,7 @@ def main() -> int:
     p = sub.add_parser("plan")
     p.add_argument("dir")
     a = ap.parse_args()
-    return {"galileo": cmd_galileo, "copernicus": cmd_copernicus, "cams": cmd_cams, "verdict": cmd_verdict, "plan": cmd_plan}[a.cmd](a)
+    return {"galileo": cmd_galileo, "copernicus": cmd_copernicus, "cams": cmd_cams, "window": cmd_window, "verdict": cmd_verdict, "plan": cmd_plan}[a.cmd](a)
 
 
 if __name__ == "__main__":

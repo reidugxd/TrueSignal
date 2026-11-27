@@ -108,6 +108,18 @@ class Verdict(unittest.TestCase):
         self.assertTrue(sheet["response_plan"]["cams"])
         self.assertIn("Verdict sheet", sheet_markdown(sheet))
 
+    def test_egnos_counts_at_its_site_with_evidence(self):
+        df = frame(*ALL_OK, ev("egnos", "alert", "2026-11-28T10:29:00Z", site="constanta-terminal",
+                               simulated=True, geo_status={"136": "alert"}, data_source="EMS file"))
+        v = site_verdict(df, "constanta-terminal", NOW, LIMITS)
+        self.assertEqual(v["sources"]["egnos"]["status"], "alert")
+        self.assertEqual(site_verdict(df, "dobrogea-wind", NOW, LIMITS)["status"], "ok")
+        sheet = verdict_sheet(v, NOW, "test", "t", load_plans())
+        eg = next(x for x in sheet["sources"] if x["source"] == "egnos")
+        self.assertEqual(eg["streams"][0]["evidence"]["geo_status"], {"136": "alert"})
+        self.assertIn("GPS L1 only", eg["known_limits"])
+        self.assertIn("MT0", sheet["response_plan"]["egnos"])
+
     def test_plan_has_every_alert_type(self):
         plans = load_plans()
         for k in ("galileo", "copernicus", "kineis", "cams", "egnos", "warning", "unknown"):

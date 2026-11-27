@@ -38,7 +38,9 @@ LIMITS = {
     "kineis": "The board has no clock: message time is unsigned. Physical access to the board can extract the key.",
     "cams": "Light sensor is not calibrated; thresholds tuned on simulated data. Does not catch a replayed "
             "recording that follows the sun.",
-    "egnos": "Planned extra; not integrated.",
+    "egnos": "EGNOS v2 augments GPS L1 only (not Galileo, GLONASS or L5). Messages come over the internet "
+             "(EDAS), not from a receiver on site: local jamming, spoofing or multipath are not seen, and SBAS L1 "
+             "messages are not authenticated. Data are SIMULATED until the EDAS account is approved.",
 }
 
 # Vechimea maxima implicita a ultimului eveniment, pe sursa, in minute (C1). Peste ea, sursa e `unknown`.
@@ -110,7 +112,7 @@ EVIDENCE_KEYS = {
     "kineis": ["counter", "verified", "light", "raw", "time_unsigned", "osnma"],
     "cams": ["light", "ghi_clear_wm2", "ghi_allsky_wm2", "sun_elevation_deg", "ref_source", "kineis_counter",
              "kineis_time", "note"],
-    "egnos": [],
+    "egnos": ["geo_status", "geos", "data_source", "input", "location_source", "scenario", "window_s"],
 }
 
 

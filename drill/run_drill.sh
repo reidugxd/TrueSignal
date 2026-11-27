@@ -20,6 +20,7 @@ PY_DASH="dashboard/.venv/bin/python"
 PY_GAL="galileo/.venv/bin/python"
 PY_COP="copernicus/.venv/bin/python"
 PY_CAMS="cams/.venv/bin/python"
+PY_EGN="egnos/.venv/bin/python"
 P="S2C_MSIL1C_20261101T151221_N0513_R139_T16DDJ_20261102T150522"
 ZIP_OK="copernicus/downloads/$P.SAFE.zip"
 ZIP_BAD="copernicus/downloads/$P.tampered.SAFE.zip"
@@ -42,7 +43,7 @@ while [ $# -gt 0 ]; do
 done
 if [ "$MODE" = "enter" ] && [ ! -t 0 ]; then MODE="fast"; fi
 
-for py in "$PY_DASH" "$PY_GAL" "$PY_COP" "$PY_CAMS"; do
+for py in "$PY_DASH" "$PY_GAL" "$PY_COP" "$PY_CAMS" "$PY_EGN"; do
   [ -x "$py" ] || { echo "EROARE: lipseste $py (vezi README-ul modulului)" >&2; exit 1; }
 done
 for f in "$ZIP_OK" "$ZIP_BAD"; do
@@ -81,6 +82,12 @@ gal_window() {  # $1 = de la minutul (exclusiv), $2 = pana la minutul (inclusiv)
   python3 drill/replay.py galileo "$WORK/galileo_tamper19.jsonl" "$OUT/galileo.jsonl" --t0 "$START" \
     --anchor first-alert --anchor-at 21 ${after[@]+"${after[@]}"} --until "$2" --site "$SITE_PORT"
 }
+egn_window() {  # evenimentele EGNOS sunt deja pe ceasul exercitiului (simulate.py --start); le dozam pe pasi
+  local after=()
+  [ -n "$1" ] && after=(--after "$1")
+  python3 drill/replay.py window "$WORK/egnos.jsonl" "$OUT/egnos.jsonl" --t0 "$START" \
+    ${after[@]+"${after[@]}"} --until "$2" --label "egnos site=$SITE_PORT"
+}
 decode() {  # mesajele simulate de pe stdin -> decodorul real -> $OUT/kineis.jsonl
   DEVICE_LAT=$WIND_LAT DEVICE_LON=$WIND_LON python3 bridge/decoder.py stdin \
     --state data/bridge-state-sim.json --site "$SITE_WIND" --events "$OUT/kineis.jsonl"
@@ -105,58 +112,76 @@ echo "  Kineis: simulatorul lui reidu semneaza 6 mesaje (3 bune, 1 modificat, 1 
 printf '  \033[36m$ %s\033[0m\n' "python3 bridge/simulate.py demo --start $START > $WORK/kineis_demo_msgs.jsonl"
 python3 bridge/simulate.py demo --start "$START" > "$WORK/kineis_demo_msgs.jsonl"
 
+echo "  EGNOS: mesaje EMS simulate (fara cont EDAS inca), decodate de monitorul real, la terminal."
+run "$PY_EGN" egnos/simulate.py --scenario normal --start "$START" --minutes 25 --out "$WORK/egnos_normal.ems" | tail -1
+run "$PY_EGN" egnos/simulate.py --scenario lost --start "$(tplus 25)" --minutes 50 --out "$WORK/egnos_lost.ems" | tail -1
+run "$PY_EGN" egnos/monitor.py --ems "$WORK/egnos_normal.ems" "$WORK/egnos_lost.ems" --site "$SITE_PORT" \
+  --out "$WORK/egnos.jsonl" --replace | tail -1
+
 # ---------------------------------------------------------------- pasul 0
 say "Pasul 0 · T0 .. T0+20 min · ambele locuri · totul normal"
 gal_window "" 20
+egn_window "" 20
 run "$PY_COP" copernicus/cop_verify.py verify "$ZIP_OK" --no-write > "$WORK/cop_original.txt" || true
 python3 drill/replay.py copernicus "$WORK/cop_original.txt" "$OUT/copernicus.jsonl" --t0 "$START" --at 1
 printf '  \033[36m$ %s\033[0m\n' "head -3 kineis_demo_msgs.jsonl | python3 bridge/decoder.py stdin --state data/bridge-state-sim.json --site $SITE_WIND --events $OUT/kineis.jsonl"
 head -3 "$WORK/kineis_demo_msgs.jsonl" | decode
 cams_check
-verdict "$SITE_PORT=ok,$SITE_PORT.kineis=absent,$SITE_PORT.cams=absent,$SITE_WIND=ok"
+verdict "$SITE_PORT=ok,$SITE_PORT.egnos=ok,$SITE_PORT.kineis=absent,$SITE_PORT.cams=absent,$SITE_WIND=ok,$SITE_WIND.egnos=absent"
 done_step 0; pause
 
 # ---------------------------------------------------------------- pasul 1
 say "Pasul 1 · T0+21 min · $SITE_PORT · OSNMA nu mai verifica tag-urile lui E19 (falsificare simulata)"
 gal_window 20 22
-verdict "$SITE_PORT=alert,$SITE_PORT.galileo=alert,$SITE_WIND=ok,$SITE_WIND.galileo=ok"
+egn_window 20 22
+verdict "$SITE_PORT=alert,$SITE_PORT.galileo=alert,$SITE_PORT.egnos=ok,$SITE_WIND=ok,$SITE_WIND.galileo=ok"
 done_step 1; pause
 
 # ---------------------------------------------------------------- pasul 2
 say "Pasul 2 · T0+24 min · $SITE_PORT · imaginea Sentinel-2 primita pentru raport e modificata"
 gal_window 22 24
+egn_window 22 24
 run "$PY_COP" copernicus/cop_verify.py verify "$ZIP_BAD" --no-write > "$WORK/cop_tampered.txt" || true
 python3 drill/replay.py copernicus "$WORK/cop_tampered.txt" "$OUT/copernicus.jsonl" --t0 "$START" --at 24 \
   --site "$SITE_PORT" --simulated
-verdict "$SITE_PORT=alert,$SITE_PORT.copernicus=alert,$SITE_WIND=ok,$SITE_WIND.copernicus=ok"
+verdict "$SITE_PORT=alert,$SITE_PORT.copernicus=alert,$SITE_PORT.egnos=ok,$SITE_WIND=ok,$SITE_WIND.copernicus=ok"
 done_step 2; pause
 
-# ---------------------------------------------------------------- pasul 3
-say "Pasul 3 · T0+30 .. T0+40 min · $SITE_WIND · un mesaj Kineis modificat, apoi unul vechi retrimis"
-gal_window 24 40
+# ---------------------------------------------------------------- pasul 3 (EGNOS, extra)
+say "Pasul 3 · T0+28 .. T0+30 min · $SITE_PORT · EGNOS: GEO-ul PRN 136 emite MT0, apoi UDREI 15 pe sateliti GPS (simulat)"
+gal_window 24 30
+egn_window 24 30
+verdict "$SITE_PORT=alert,$SITE_PORT.egnos=alert,$SITE_WIND=ok,$SITE_WIND.egnos=absent"
+done_step 3; pause
+
+# ---------------------------------------------------------------- pasul 4 (Kineis)
+say "Pasul 4 · T0+30 .. T0+40 min · $SITE_WIND · un mesaj Kineis modificat, apoi unul vechi retrimis"
+gal_window 30 40
+egn_window 30 40
 printf '  \033[36m$ %s\033[0m\n' "sed -n 4,5p kineis_demo_msgs.jsonl | python3 bridge/decoder.py stdin ... --site $SITE_WIND"
 sed -n 4,5p "$WORK/kineis_demo_msgs.jsonl" | decode
 cams_check
-verdict "$SITE_PORT=alert,$SITE_WIND=alert,$SITE_WIND.kineis=alert"
-done_step 3; pause
+verdict "$SITE_PORT=alert,$SITE_PORT.egnos=alert,$SITE_WIND=alert,$SITE_WIND.kineis=alert"
+done_step 4; pause
 
-# ---------------------------------------------------------------- pasul 4
+# ---------------------------------------------------------------- pasul 5 (CAMS)
 COVER="$(tplus 55 %H:%M)-$(tplus 85 %H:%M)"
-say "Pasul 4 · T0+50 .. T0+70 min · $SITE_WIND · senzorul e acoperit ziua ($COVER UTC), desi mesajele sunt autentice"
+say "Pasul 5 · T0+50 .. T0+70 min · $SITE_WIND · senzorul e acoperit ziua ($COVER UTC), desi mesajele sunt autentice"
 gal_window 40 70
+egn_window 40 70
 printf '  \033[36m$ %s\033[0m\n' "sed -n 6p kineis_demo_msgs.jsonl | python3 bridge/decoder.py stdin ... --site $SITE_WIND"
 sed -n 6p "$WORK/kineis_demo_msgs.jsonl" | decode
 printf '  \033[36m$ %s\033[0m\n' "python3 bridge/simulate.py day --start $(tplus 60) --hours 0.17 --step 10 --covered $COVER | python3 bridge/decoder.py stdin ... --site $SITE_WIND"
 python3 bridge/simulate.py day --start "$(tplus 60)" --hours 0.17 --step 10 --covered "$COVER" | decode
 cams_check
-verdict "$SITE_PORT=alert,$SITE_PORT.cams=absent,$SITE_WIND=alert,$SITE_WIND.kineis=ok,$SITE_WIND.cams=alert"
-done_step 4; pause
+verdict "$SITE_PORT=alert,$SITE_PORT.egnos=alert,$SITE_PORT.cams=absent,$SITE_WIND=alert,$SITE_WIND.kineis=ok,$SITE_WIND.cams=alert"
+done_step 5; pause
 
-# ---------------------------------------------------------------- pasul 5
-say "Pasul 5 · ambele locuri · operatorul urmeaza planul de raspuns (docs/response-plan.md)"
+# ---------------------------------------------------------------- pasul 6
+say "Pasul 6 · ambele locuri · operatorul urmeaza planul de raspuns (docs/response-plan.md)"
 "$PY_DASH" drill/replay.py plan "$OUT"
 verdict "$SITE_PORT=alert,$SITE_WIND=alert"
 
-say "Gata. Simulat: falsificarea E19, copia Sentinel modificata, toate mesajele Kineis. Real: OSNMAlib pe o"
+say "Gata. Simulat: falsificarea E19, copia Sentinel modificata, mesajele EGNOS si toate mesajele Kineis. Real: OSNMAlib pe o"
 echo "  inregistrare reala, verificarea Copernicus pe un produs real, decodorul HMAC, CAMS/pvlib pe ora si locul mesajelor."
 echo "  Fisa verdictului per loc: butoanele de export din dashboard."
