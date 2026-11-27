@@ -8,7 +8,7 @@ Intrări:
   python bridge/decoder.py stdin                   câte un mesaj pe linie: hex sau JSON {"raw": "...", "time": "...", "simulated": true}
   python bridge/decoder.py serial /dev/cu.usbserial-XXXX   citește ce tipărește placa pe USB (test fără satelit)
 
-Opțiuni: --events FIȘIER, --state FIȘIER.
+Opțiuni: --events FIȘIER, --state FIȘIER, --site LOC (implicit DEVICE_SITE din .env), de exemplu dobrogea-wind.
 Mesajele simulate folosesc o stare separată: --state data/bridge-state-sim.json.
 
 Starea (ultimul contor acceptat) e legată de cheie. Cu o cheie nouă (make_key.py --rotate),
@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_EVENTS = ROOT / "data" / "events" / "kineis.jsonl"
 DEFAULT_STATE = ROOT / "data" / "bridge-state.json"
 SERIAL_LINE = re.compile(r"payload:\s*([0-9A-Fa-f]{46})\b")
+SITE_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
 DUPLICATE_WINDOW_S = 600      # același mesaj, primit din nou în 10 minute: duplicat de rețea, nu atac
 FAILURE_WINDOW_S = 3600       # fereastra pentru numărarea eșecurilor HMAC
@@ -97,7 +98,11 @@ def now_utc() -> str:
 
 
 class Decoder:
-    def __init__(self, key: bytes, state_path: Path, events_path: Path, clock=_time.time):
+    def __init__(self, key: bytes, state_path: Path, events_path: Path, clock=_time.time,
+                 site: str | None = None):
+        if site is not None and not SITE_RE.match(site):
+            raise DecoderError(f"site invalid: {site!r} (litere mici, cifre și cratimă, de exemplu dobrogea-wind)")
+        self.site = site
         self.key = check_key(key)
         self.key_id = key_id(key)
         self.state_path = state_path
@@ -162,6 +167,8 @@ class Decoder:
             # Ora din intrare nu e semnată: placa nu are ceas. O marcăm.
             details["time_unsigned"] = True
         event = {"time": time or now_utc(), "source": "kineis"}
+        if self.site:
+            event["site"] = self.site
         if self.lat is not None:
             event["lat"], event["lon"] = self.lat, self.lon
 
@@ -259,11 +266,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("value", nargs="?", help="mesajul hex (hex) sau portul (serial)")
     parser.add_argument("--events", type=Path, default=DEFAULT_EVENTS)
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
+    parser.add_argument("--site", default=None, help="locul monitorizat (implicit DEVICE_SITE din .env)")
     args = parser.parse_args(argv)
 
     load_env()
+    site = args.site or os.environ.get("DEVICE_SITE") or None
     try:
-        decoder = Decoder(get_key(), args.state, args.events)
+        decoder = Decoder(get_key(), args.state, args.events, site=site)
     except DecoderError as exc:
         sys.exit(f"EROARE: {exc}")
     if decoder.notice:

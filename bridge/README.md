@@ -21,6 +21,7 @@ Un mesaj respins nu avansează contorul. Evenimentele respinse au `"verified": f
 KINEIS_HMAC_KEY=...   # creat de python3 bridge/make_key.py; nu îl scrie de mână
 DEVICE_LAT=44.43
 DEVICE_LON=26.10
+DEVICE_SITE=dobrogea-wind   # opțional: locul monitorizat, câmpul `site` din contract
 ```
 
 Doar biblioteca standard Python. Pentru citirea de pe USB: `uv pip install -r bridge/requirements.txt` (pyserial).
@@ -34,6 +35,15 @@ python3 bridge/simulate.py demo | python3 bridge/decoder.py stdin --state data/b
 ```
 
 Simulările au starea lor (`bridge-state-sim.json`), ca să nu atingă contorul plăcii reale.
+
+Pentru exercițiul de criză (drill), lanțul real până în `data/events/kineis.jsonl`, pe locul parcului eolian:
+
+```bash
+python3 bridge/simulate.py demo | python3 bridge/decoder.py stdin --state data/bridge-state-sim.json --site dobrogea-wind
+```
+
+Scrie 4 `ok` și 2 `alert` (unul modificat, unul repetat), marcate `simulated`. Se poate rula de mai multe ori: simulatorul continuă contorul din `bridge-state-sim.json`.
+`simulate.py demo --start 2026-11-28T10:00:00Z` fixează ora primului mesaj, apoi câte un mesaj la 10 minute.
 
 ## Starea și cheia
 

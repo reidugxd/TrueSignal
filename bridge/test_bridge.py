@@ -185,6 +185,15 @@ class DecoderTest(unittest.TestCase):
         self.assertNotIn("sondare", reasons[0])
         self.assertIn("sondare", reasons[-1])
 
+    def test_site_added_to_events(self):
+        dec = decoder.Decoder(KEY, self.tmp / "s.json", self.tmp / "k.jsonl", site="dobrogea-wind")
+        self.assertEqual(dec.check(sample(1).hex())["site"], "dobrogea-wind")
+        self.assertNotIn("site", self.dec.check(sample(1).hex()))
+
+    def test_invalid_site_rejected(self):
+        with self.assertRaises(decoder.DecoderError):
+            decoder.Decoder(KEY, self.tmp / "s.json", self.tmp / "k.jsonl", site="Dobrogea Wind!")
+
     def test_serial_line_pattern(self):
         hexpay = sample(1).hex().upper()
         text = f"Kineis - Powering on KIM1 and attempting to send payload: {hexpay}"
