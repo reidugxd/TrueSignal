@@ -194,6 +194,28 @@ class DecoderTest(unittest.TestCase):
         with self.assertRaises(decoder.DecoderError):
             decoder.Decoder(KEY, self.tmp / "s.json", self.tmp / "k.jsonl", site="Dobrogea Wind!")
 
+    def test_every_event_has_reason_en(self):
+        forged = bytearray(sample(9)); forged[13] ^= 1
+        missing = ts_payload.build(KEY, temperature_c=None, humidity=1, pressure_mbar=1, light=1,
+                                   sound=1, potentiometer=1, counter=20)
+        cases = {
+            "ok": sample(10).hex(), "hmac": bytes(forged).hex(), "replay": sample(10).hex(),
+            "format": "ABCD", "warning": missing.hex(),
+        }
+        seen = {}
+        clock = [0.0]
+        dec = decoder.Decoder(KEY, self.tmp / "en.json", self.tmp / "en.jsonl", clock=lambda: clock[0])
+        for name, raw in cases.items():
+            clock[0] += decoder.DUPLICATE_WINDOW_S + 1
+            ev = dec.check(raw)
+            en = ev["details"]["reason_en"]
+            self.assertTrue(en.isascii() and en, f"{name}: {en!r}")
+            seen[name] = (ev["status"], en)
+        self.assertEqual(seen["ok"], ("ok", "Valid HMAC, new counter"))
+        self.assertIn("invalid HMAC", seen["hmac"][1])
+        self.assertIn("replay", seen["replay"][1])
+        self.assertIn("did not respond", seen["warning"][1])
+
     def test_serial_line_pattern(self):
         hexpay = sample(1).hex().upper()
         text = f"Kineis - Powering on KIM1 and attempting to send payload: {hexpay}"

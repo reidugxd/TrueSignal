@@ -149,13 +149,17 @@ class Decoder:
         }))
         tmp.replace(self.state_path)
 
-    def _reject(self, event: dict, details: dict, reason: str, hmac_failure: bool = False) -> dict:
+    def _reject(self, event: dict, details: dict, reason: str, reason_en: str,
+                hmac_failure: bool = False) -> dict:
         if hmac_failure:
             now = self.clock()
             self.failures = [t for t in self.failures if now - t < FAILURE_WINDOW_S] + [now]
             if len(self.failures) >= FAILURE_THRESHOLD:
-                reason += f"; {len(self.failures)} eșecuri HMAC în ultima oră (posibilă sondare sau cheie greșită)"
-        return {**event, "status": "alert", "reason": reason, "details": {**details, "verified": False}}
+                n = len(self.failures)
+                reason += f"; {n} eșecuri HMAC în ultima oră (posibilă sondare sau cheie greșită)"
+                reason_en += f"; {n} HMAC failures in the last hour (possible probing or wrong key)"
+        return {**event, "status": "alert", "reason": reason,
+                "details": {**details, "verified": False, "reason_en": reason_en}}
 
     def check(self, raw_hex: str, time: str | None = None, simulated: bool = False) -> dict | None:
         """Verifică un mesaj și întoarce evenimentul. None pentru un duplicat de rețea, care se ignoră."""
@@ -176,7 +180,12 @@ class Decoder:
             data = ts_payload.from_hex(raw_hex)
             reading = ts_payload.parse(data)
         except ValueError as exc:
-            return self._reject(event, details, f"Mesaj respins: format invalid ({exc})")
+            try:
+                n = len(bytes.fromhex(raw_hex.strip().replace(" ", "")))
+                en = f"Message rejected: invalid format ({n} bytes, expected {ts_payload.PAYLOAD_LEN})"
+            except ValueError:
+                en = "Message rejected: invalid format (not hex)"
+            return self._reject(event, details, f"Mesaj respins: format invalid ({exc})", en)
 
         details.update({
             "light": reading.light,
@@ -191,35 +200,40 @@ class Decoder:
         })
 
         if reading.version != ts_payload.VERSION:
-            return self._reject(event, details, f"Mesaj respins: versiune necunoscută {reading.version}")
+            return self._reject(event, details, f"Mesaj respins: versiune necunoscută {reading.version}",
+                                f"Message rejected: unknown format version {reading.version}")
         if not ts_payload.mac_ok(self.key, data):
             return self._reject(event, details, "Mesaj respins: HMAC invalid (modificat sau cheie greșită)",
+                                "Message rejected: invalid HMAC (tampered or wrong key)",
                                 hmac_failure=True)
         if reading.counter <= self.last_counter:
             if raw_norm == self.last_raw and self.clock() - self.last_accepted_at < DUPLICATE_WINDOW_S:
                 return None
             return self._reject(
                 event, details,
-                f"Mesaj respins: repetat (contor {reading.counter}, ultimul acceptat {self.last_counter})")
+                f"Mesaj respins: repetat (contor {reading.counter}, ultimul acceptat {self.last_counter})",
+                f"Message rejected: replay (counter {reading.counter}, last accepted {self.last_counter})")
 
         self.last_counter = reading.counter
         self.last_raw = raw_norm
         self.last_accepted_at = self.clock()
         self._save_state()
 
-        problems = []
+        problems = []  # (română, engleză)
         if reading.temperature_c is None:
-            problems.append("senzorul de temperatură nu a răspuns")
+            problems.append(("senzorul de temperatură nu a răspuns", "temperature sensor did not respond"))
         if reading.humidity is None:
-            problems.append("senzorul de umiditate nu a răspuns")
+            problems.append(("senzorul de umiditate nu a răspuns", "humidity sensor did not respond"))
         if reading.osnma == 2:
-            problems.append("dispozitivul raportează eșec OSNMA")
-        reason = "HMAC valid, contor nou"
+            problems.append(("dispozitivul raportează eșec OSNMA", "device reports OSNMA failure"))
+        reason, reason_en = "HMAC valid, contor nou", "Valid HMAC, new counter"
         status = "ok"
         if problems:
             status = "warning"
-            reason += "; " + "; ".join(problems)
-        return {**event, "status": status, "reason": reason, "details": {**details, "verified": True}}
+            reason += "; " + "; ".join(ro for ro, _ in problems)
+            reason_en += "; " + "; ".join(en for _, en in problems)
+        return {**event, "status": status, "reason": reason,
+                "details": {**details, "verified": True, "reason_en": reason_en}}
 
     def handle(self, raw_hex: str, time: str | None = None, simulated: bool = False) -> dict | None:
         event = self.check(raw_hex, time, simulated)
