@@ -1,0 +1,2 @@
+# OSNMAlib v3.2.5 nu e pe PyPI; dependențele vin din clona din vendor/ (vezi setup.sh).
+-r vendor/OSNMA/requirements.txt

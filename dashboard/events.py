@@ -1,0 +1,115 @@
+"""Citirea si validarea evenimentelor din contract (HANDOFF §3, contracts/README.md)."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pandas as pd
+
+SOURCES = ["galileo", "copernicus", "kineis", "cams"]
+STATUSES = ["ok", "warning", "alert", "unknown"]
+# Ordinea de gravitate, pentru starea generala: alert > warning > unknown > ok.
+SEVERITY = {"ok": 0, "unknown": 1, "warning": 2, "alert": 3}
+
+COLUMNS = ["time", "source", "status", "reason", "lat", "lon", "simulated", "details", "file", "line"]
+
+
+@dataclass
+class LoadResult:
+    events: pd.DataFrame
+    rejected: list[dict] = field(default_factory=list)
+    files: list[str] = field(default_factory=list)
+
+
+def _parse_time(value) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        t = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if t.tzinfo is None:  # contractul cere UTC; o ora fara fus o consideram UTC
+        t = t.replace(tzinfo=timezone.utc)
+    return t.astimezone(timezone.utc)
+
+
+def _coord(value, limit: float) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    v = float(value)
+    return v if -limit <= v <= limit else None
+
+
+def parse_line(raw: str) -> tuple[dict | None, str | None]:
+    """Intoarce (eveniment, None) sau (None, motivul respingerii)."""
+    try:
+        obj = json.loads(raw)
+    except json.JSONDecodeError as e:
+        return None, f"JSON invalid: {e.msg}"
+    if not isinstance(obj, dict):
+        return None, "linia nu e un obiect JSON"
+    source = obj.get("source")
+    if source not in SOURCES:
+        return None, f"source necunoscut: {source!r}"
+    status = obj.get("status")
+    if status not in STATUSES:
+        return None, f"status necunoscut: {status!r}"
+    t = _parse_time(obj.get("time"))
+    if t is None:
+        return None, f"time invalid: {obj.get('time')!r}"
+    details = obj.get("details")
+    if not isinstance(details, dict):
+        details = {}
+    lat, lon = _coord(obj.get("lat"), 90), _coord(obj.get("lon"), 180)
+    if lat is None or lon is None:
+        lat = lon = None
+    reason = obj.get("reason")
+    return {
+        "time": t,
+        "source": source,
+        "status": status,
+        "reason": reason if isinstance(reason, str) else "",
+        "lat": lat,
+        "lon": lon,
+        "simulated": details.get("simulated") is True,
+        "details": details,
+    }, None
+
+
+def load_events(directory: Path) -> LoadResult:
+    rows: list[dict] = []
+    rejected: list[dict] = []
+    files = sorted(directory.glob("*.jsonl")) if directory.is_dir() else []
+    for path in files:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as e:
+            rejected.append({"file": path.name, "line": 0, "reason": f"nu pot citi fisierul: {e}"})
+            continue
+        for n, raw in enumerate(text.splitlines(), start=1):
+            if not raw.strip():
+                continue
+            ev, why = parse_line(raw)
+            if ev is None:
+                rejected.append({"file": path.name, "line": n, "reason": why, "text": raw[:200]})
+            else:
+                ev["file"], ev["line"] = path.name, n
+                rows.append(ev)
+    df = pd.DataFrame(rows, columns=COLUMNS)
+    if not df.empty:
+        df["time"] = pd.to_datetime(df["time"], utc=True)
+        df = df.sort_values("time", kind="stable").reset_index(drop=True)
+    return LoadResult(df, rejected, [p.name for p in files])
+
+
+def latest_per_source(df: pd.DataFrame) -> dict[str, dict | None]:
+    """Ultimul eveniment pentru fiecare sursa; None daca sursa nu are evenimente."""
+    out: dict[str, dict | None] = {s: None for s in SOURCES}
+    if df.empty:
+        return out
+    for source, group in df.groupby("source"):
+        out[source] = group.iloc[-1].to_dict()
+    return out
