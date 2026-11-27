@@ -55,6 +55,8 @@ Un eveniment acoperă toate GEO-urile din intrare și are starea cea mai gravă 
 în `details.geo_status`, iar detaliile în `details.geos`: `relevant`, `usable`, `not_monitored`, `dont_use`,
 `udrei_missing`, `mt_counts`, `crc_fail`, `iodp`. Fără date nu iese niciodată `ok`.
 
+`details.reason_en` are același motiv ca `reason`, în engleză, construit din aceleași valori (pentru dashboard-ul în engleză); `reason` rămâne în română.
+
 Regulile vin din standard: după MT0 receptorul aruncă tot ce vine pe acel PRN (monitorul uită și UDREI-urile
 primite până atunci). UDREI din MT2–5 se leagă de mască prin IODP, iar MT6 se aplică ultimei măști primite.
 

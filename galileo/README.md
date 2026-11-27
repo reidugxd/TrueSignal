@@ -49,6 +49,8 @@ poziție, iar fluxul galmon nu vine de la un receptor al nostru.
 `macseq_failed`, eventual `sats_failed`, `recording` sau `feed`. Rularea cu `--tamper-svid` adaugă
 `"simulated": true` și `tampered_svid`.
 
+`details.reason_en` are același motiv ca `reason`, în engleză, construit din aceleași valori (pentru dashboard-ul în engleză); `reason` rămâne în română.
+
 ## Limite
 
 - **Fluxul galmon arată mecanismul, nu detecție la fața locului.** Paginile I/NAV vin de la receptoarele rețelei

@@ -97,31 +97,46 @@ def classify(sd: dict) -> tuple[str, str, dict]:
     if failed_sv:
         details["sats_failed"] = failed_sv
 
+    def done(status: str, reason: str, reason_en: str) -> tuple[str, str, dict]:
+        details["reason_en"] = reason_en
+        return status, reason, details
+
     if tags_bad or keys_bad or macseq_bad or kroot_bad or pkr_bad:
-        what = []
+        what, what_en = [], []
         if tags_bad:
-            adkd = sorted({t["adkd"] for t in tags_bad})
-            what.append(f"tag-uri {len(tags_bad)} (ADKD {', '.join(map(str, adkd))})")
+            adkd = ', '.join(map(str, sorted({t["adkd"] for t in tags_bad})))
+            what.append(f"tag-uri {len(tags_bad)} (ADKD {adkd})")
+            what_en.append(f"{len(tags_bad)} {'tag' if len(tags_bad) == 1 else 'tags'} (ADKD {adkd})")
         if keys_bad:
             what.append(f"chei TESLA {len(keys_bad)}")
+            what_en.append(f"{len(keys_bad)} TESLA {'key' if len(keys_bad) == 1 else 'keys'}")
         if macseq_bad:
             what.append(f"MACSEQ {len(macseq_bad)}")
+            what_en.append(f"{len(macseq_bad)} MACSEQ")
         if kroot_bad:
             what.append("KROOT")
+            what_en.append("KROOT")
         if pkr_bad:
             what.append("cheia publică")
+            what_en.append("public key")
         sv = f" (E{', E'.join(f'{s:02d}' for s in failed_sv)})" if failed_sv else ""
-        return "alert", f"OSNMA: autentificare eșuată{sv}: {'; '.join(what)}", details
+        return done("alert", f"OSNMA: autentificare eșuată{sv}: {'; '.join(what)}",
+                    f"OSNMA: authentication failed{sv}: {'; '.join(what_en)}")
     if nma["nmas"] == "DONT_USE":
-        return "warning", f"OSNMA anunță DON'T USE (cpks {nma['cpks']}); autentificarea nu e garantată", details
+        return done("warning", f"OSNMA anunță DON'T USE (cpks {nma['cpks']}); autentificarea nu e garantată",
+                    f"OSNMA reports DON'T USE (cpks {nma['cpks']}); authentication not guaranteed")
     if meta["OSNMAlib_status"] == "STARTED" and tags_ok:
         n = len(details["sats_authenticated"])
-        return "ok", f"OSNMA: {len(tags_ok)} tag-uri verificate, {n} sateliți autentificați", details
+        return done("ok", f"OSNMA: {len(tags_ok)} tag-uri verificate, {n} sateliți autentificați",
+                    f"OSNMA: {len(tags_ok)} tags verified, {n} satellites authenticated")
     if not sd["OSNMA_material_received"]:
-        return "unknown", "Nu s-au primit date OSNMA în acest subcadru", details
+        return done("unknown", "Nu s-au primit date OSNMA în acest subcadru",
+                    "No OSNMA data received in this subframe")
     if meta["OSNMAlib_status"] == "STARTED":
-        return "unknown", "OSNMA pornit, dar niciun tag verificat în acest subcadru", details
-    return "unknown", f"OSNMA încă nu poate verifica (stare {meta['OSNMAlib_status']})", details
+        return done("unknown", "OSNMA pornit, dar niciun tag verificat în acest subcadru",
+                    "OSNMA started, but no tag verified in this subframe")
+    return done("unknown", f"OSNMA încă nu poate verifica (stare {meta['OSNMAlib_status']})",
+                f"OSNMA cannot verify yet (state {meta['OSNMAlib_status']})")
 
 
 def main():

@@ -70,6 +70,7 @@ susține o alertă.
 | `with_ais_cells` | primele 50 de celule cu nave cu AIS: `lat`, `lon`, `detections`, `flag`, `vessels` (`vesselIDs` din API) |
 | `dataset`, `group_by`, `area`, `area_polygon`, `interval`, `data_source`, `fetched_at`, `attribution` | proveniența |
 | `simulated` | `true` doar pentru datele de probă |
+| `reason_en` | același motiv ca `reason`, în engleză, construit din aceleași valori (pentru dashboard-ul în engleză); `reason` rămâne în română |
 
 `lat` și `lon` ale evenimentului sunt centrul zonei (44,11° N, 28,815° E), nu poziția unei nave.
 

@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-PLAN_FILE = Path(__file__).resolve().parent.parent / "docs" / "response-plan.md"
+PLAN_FILE = Path(__file__).resolve().parent.parent / "docs" / "response-plan.md"  # textul de referinta (RO)
+# planul pe limba; o limba fara fisier, sau o sectiune lipsa din el, cade pe planul in romana
+PLAN_FILES = {"ro": PLAN_FILE, "en": PLAN_FILE.with_name("response-plan.en.md")}
 _RE = re.compile(r"<!--\s*plan:([a-z-]+)\s*-->(.*?)<!--\s*/plan\s*-->", re.S)
 
 
@@ -25,3 +27,17 @@ def load_plans(path: Path = PLAN_FILE) -> dict[str, str]:
     except OSError:
         return {}
     return {k: body.strip() for k, body in _RE.findall(text)}
+
+
+def load_plans_for(lang: str) -> dict[str, str]:
+    """Planul in limba aleasa, completat cu sectiunile din planul in romana care lipsesc din el."""
+    plans = load_plans(PLAN_FILE)
+    path = PLAN_FILES.get(lang)
+    if path and path != PLAN_FILE:
+        plans = {**plans, **load_plans(path)}
+    return plans
+
+
+def plan_file_for(lang: str) -> Path:
+    path = PLAN_FILES.get(lang, PLAN_FILE)
+    return path if path.is_file() else PLAN_FILE

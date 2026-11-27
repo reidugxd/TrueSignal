@@ -122,20 +122,24 @@ class GeoState:
                 self.udrei[mask[i]] = (u, t, mt)
 
 
-def evaluate(g: GeoState, t: dt.datetime, args, visible: set[int] | None) -> tuple[str, str, dict]:
+def evaluate(g: GeoState, t: dt.datetime, args, visible: set[int] | None) -> tuple[str, str, str, dict]:
+    """Întoarce (status, reason, reason_en, details); reason_en e același motiv, în engleză."""
     w = g.win
     det: dict = {"geo_prn": g.prn, "msgs": w["msgs"], "crc_fail": w["crc_fail"],
                  "mt_counts": {k[2:]: v for k, v in sorted(w.items()) if k.startswith("mt") and k[2:].isdigit()}}
     if w["msgs"] == 0:
-        return "unknown", f"PRN {g.prn}: niciun mesaj în ultimele {args.interval} s", det
+        return ("unknown", f"PRN {g.prn}: niciun mesaj în ultimele {args.interval} s",
+                f"PRN {g.prn}: no message in the last {args.interval} s", det)
     valid = w["msgs"] - w["crc_fail"]
     if valid == 0:
-        return "unknown", f"PRN {g.prn}: toate cele {w['msgs']} mesaje au CRC greșit", det
+        return ("unknown", f"PRN {g.prn}: toate cele {w['msgs']} mesaje au CRC greșit",
+                f"PRN {g.prn}: all {w['msgs']} messages have a bad CRC", det)
     if w["mt0"]:
-        return "alert", f"PRN {g.prn}: MT0 „Don't use” ({w['mt0']} mesaje), datele EGNOS de pe acest GEO nu se folosesc", det
+        return ("alert", f"PRN {g.prn}: MT0 „Don't use” ({w['mt0']} mesaje), datele EGNOS de pe acest GEO nu se folosesc",
+                f"PRN {g.prn}: MT0 \"Don't use\" ({w['mt0']} messages), EGNOS data from this GEO must not be used", det)
     mask = g.mask()
     if mask is None:
-        return "unknown", f"PRN {g.prn}: lipsește masca PRN (MT1)", det
+        return "unknown", f"PRN {g.prn}: lipsește masca PRN (MT1)", f"PRN {g.prn}: PRN mask (MT1) missing", det
     det["iodp"] = g.iodp
     gps_mask = sorted(s for s in mask if 1 <= s <= 37)  # sloturile 1-37 sunt GPS, slotul = PRN
     det["gps_in_mask"] = len(gps_mask)
@@ -163,23 +167,30 @@ def evaluate(g: GeoState, t: dt.datetime, args, visible: set[int] | None) -> tup
     det.update({"relevant": fmt(relevant), "usable": fmt(usable), "not_monitored": fmt(nm),
                 "dont_use": fmt(dont), "udrei_missing": fmt(missing)})
     if not relevant:
-        return "unknown", f"PRN {g.prn}: niciun satelit GPS relevant", det
+        return "unknown", f"PRN {g.prn}: niciun satelit GPS relevant", f"PRN {g.prn}: no relevant GPS satellite", det
     if dont:
-        return "alert", f"PRN {g.prn}: UDREI 15 „Do Not Use” pe {', '.join(fmt(dont))}", det
+        return ("alert", f"PRN {g.prn}: UDREI 15 „Do Not Use” pe {', '.join(fmt(dont))}",
+                f"PRN {g.prn}: UDREI 15 \"Do Not Use\" on {', '.join(fmt(dont))}", det)
     if len(missing) == len(relevant):
-        return "unknown", f"PRN {g.prn}: niciun UDREI proaspăt (≤{args.udrei_timeout:g} s) pentru sateliții relevanți", det
-    problems = []
+        return ("unknown", f"PRN {g.prn}: niciun UDREI proaspăt (≤{args.udrei_timeout:g} s) pentru sateliții relevanți",
+                f"PRN {g.prn}: no fresh UDREI (≤{args.udrei_timeout:g} s) for the relevant satellites", det)
+    problems, problems_en = [], []
     if nm:
         problems.append(f"neMonitorizați: {', '.join(fmt(nm))}")
+        problems_en.append(f"Not Monitored: {', '.join(fmt(nm))}")
     if missing:
         problems.append(f"fără UDREI proaspăt: {', '.join(fmt(missing))}")
+        problems_en.append(f"no fresh UDREI: {', '.join(fmt(missing))}")
     if len(usable) < args.min_usable:
         problems.append(f"doar {len(usable)} sateliți utilizabili (< {args.min_usable})")
+        problems_en.append(f"only {len(usable)} usable satellites (< {args.min_usable})")
     if w["crc_fail"] / w["msgs"] > args.max_crc_fail:
         problems.append(f"{w['crc_fail']}/{w['msgs']} mesaje cu CRC greșit")
+        problems_en.append(f"{w['crc_fail']}/{w['msgs']} messages with bad CRC")
     if problems:
-        return "warning", f"PRN {g.prn}: " + "; ".join(problems), det
-    return "ok", f"PRN {g.prn}: {len(usable)} sateliți GPS relevanți, toți monitorizați și utilizabili", det
+        return "warning", f"PRN {g.prn}: " + "; ".join(problems), f"PRN {g.prn}: " + "; ".join(problems_en), det
+    return ("ok", f"PRN {g.prn}: {len(usable)} sateliți GPS relevanți, toți monitorizați și utilizabili",
+            f"PRN {g.prn}: {len(usable)} relevant GPS satellites, all monitored and usable", det)
 
 
 def load_env() -> None:
@@ -220,7 +231,7 @@ def run(args) -> list[dict]:
         if lat is not None:
             ev["lat"], ev["lon"] = lat, lon
         ev["details"] = {"input": [Path(p).name for p in args.ems], "lines_skipped": meta["lines_skipped"],
-                         "data_source": args.data_source}
+                         "data_source": args.data_source, "reason_en": "no EGNOS L1 message in the input"}
         if simulated:
             ev["details"]["simulated"] = True
         return [ev]
@@ -241,13 +252,15 @@ def run(args) -> list[dict]:
             g.win = Counter()
         if geo_filter:
             for prn in sorted(geo_filter - set(geos)):
-                per_geo.append(("unknown", f"PRN {prn}: niciun mesaj", {"geo_prn": prn, "msgs": 0}))
+                per_geo.append(("unknown", f"PRN {prn}: niciun mesaj", f"PRN {prn}: no message",
+                                {"geo_prn": prn, "msgs": 0}))
         if not per_geo:
             return
-        status = max((s for s, _, _ in per_geo), key=SEVERITY.__getitem__)
-        reasons = [r for s, r, _ in per_geo if s == status]
-        details = {"window_s": args.interval, "geos": [d for _, _, d in per_geo],
-                   "geo_status": {str(d["geo_prn"]): s for s, _, d in per_geo},
+        status = max((s for s, _, _, _ in per_geo), key=SEVERITY.__getitem__)
+        reasons = [r for s, r, _, _ in per_geo if s == status]
+        reasons_en = [r for s, _, r, _ in per_geo if s == status]
+        details = {"window_s": args.interval, "geos": [d for _, _, _, d in per_geo],
+                   "geo_status": {str(d["geo_prn"]): s for s, _, _, d in per_geo},
                    "location_source": loc_src, "input": [Path(p).name for p in args.ems],
                    "data_source": args.data_source}
         if simulated:
@@ -260,6 +273,7 @@ def run(args) -> list[dict]:
         ev.update({"status": status, "reason": "; ".join(reasons)})
         if lat is not None:
             ev["lat"], ev["lon"] = lat, lon
+        details["reason_en"] = "; ".join(reasons_en)
         ev["details"] = details
         events.append(ev)
 

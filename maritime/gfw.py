@@ -223,9 +223,9 @@ def _cell(r: dict) -> dict:
     return keep
 
 
-def base_event(t: dt.datetime, status: str, reason: str, details: dict) -> dict:
+def base_event(t: dt.datetime, status: str, reason: str, reason_en: str, details: dict) -> dict:
     return {"time": iso(t), "source": "maritime", "site": SITE, "status": status, "reason": reason,
-            "lat": AREA_CENTER[0], "lon": AREA_CENTER[1], "details": details}
+            "lat": AREA_CENTER[0], "lon": AREA_CENTER[1], "details": {**details, "reason_en": reason_en}}
 
 
 def common_details(start: dt.date, end: dt.date, data_source: str, simulated: bool, now: dt.datetime) -> dict:
@@ -247,6 +247,8 @@ def build_events(matched_rows: list[dict], unmatched_rows: list[dict], start: dt
         return [base_event(now, "unknown",
                            f"nicio detecție SAR în zonă între {start} și {end}: nu se știe dacă Sentinel-1 a trecut "
                            "sau dacă rada era goală (datele GFW întârzie ≈ 5 zile)",
+                           f"no SAR detection in the area between {start} and {end}: unknown whether Sentinel-1 "
+                           "passed or the anchorage was empty (GFW data lags ≈ 5 days)",
                            {**common, "detections": 0, "with_ais": 0, "without_ais": 0})]
     events = []
     for p in passes:
@@ -259,22 +261,29 @@ def build_events(matched_rows: list[dict], unmatched_rows: list[dict], start: dt
                    "without_ais_positions": positions,
                    "with_ais_cells": [_cell(r) for r in p["matched"]][:50]}
         when = p["start"].strftime("%Y-%m-%d, ora %H UTC") if p["resolution"] == "hour" else p["start"].strftime("%Y-%m-%d")
+        when_en = p["start"].strftime("%Y-%m-%d %H UTC") if p["resolution"] == "hour" else p["start"].strftime("%Y-%m-%d")
         if without:
             reason = (f"trecere Sentinel-1 {when}: {without} din {with_ais + without} nave detectate fără AIS "
                       "în port/radă (de verificat: AIS oprit, navă mică sau militară, ori potrivire ratată; "
                       "nu e automat un atac)")
+            reason_en = (f"Sentinel-1 pass {when_en}: {without} of {with_ais + without} vessels detected without AIS "
+                         "in port/anchorage (to check: AIS off, small or state vessel, or missed match; "
+                         "not automatically an attack)")
             status = "warning"
         else:
             reason = (f"trecere Sentinel-1 {when}: " +
                       ("singura navă detectată are AIS" if with_ais == 1 else f"toate cele {with_ais} nave detectate au AIS"))
+            reason_en = (f"Sentinel-1 pass {when_en}: " +
+                         ("the only vessel detected has AIS" if with_ais == 1
+                          else f"all {with_ais} vessels detected have AIS"))
             status = "ok"
-        events.append(base_event(p["start"], status, reason, details))
+        events.append(base_event(p["start"], status, reason, reason_en, details))
     return events
 
 
-def unknown_event(reason: str, start: dt.date, end: dt.date, data_source: str, now: dt.datetime,
+def unknown_event(reason: str, reason_en: str, start: dt.date, end: dt.date, data_source: str, now: dt.datetime,
                   simulated: bool = False) -> dict:
-    return base_event(now, "unknown", reason,
+    return base_event(now, "unknown", reason, reason_en,
                       {**common_details(start, end, data_source, simulated, now),
                        "detections": None, "with_ais": None, "without_ais": None})
 
@@ -298,7 +307,8 @@ def run(args, now: dt.datetime | None = None, session=None) -> list[dict]:
         try:
             m, u = rows(s["matched=true"]), rows(s["matched=false"])
         except (KeyError, ValueError) as e:
-            return [unknown_event(f"fișierul de probă nu se poate citi: {e}", start, end, src, now, sim)]
+            return [unknown_event(f"fișierul de probă nu se poate citi: {e}", f"sample file cannot be read: {e}",
+                                  start, end, src, now, sim)]
         return build_events(m, u, start, end, src, sim, now)
 
     end = now.date()
@@ -306,13 +316,15 @@ def run(args, now: dt.datetime | None = None, session=None) -> list[dict]:
     token = load_token()
     if not token:
         return [unknown_event("lipsește GFW_API_TOKEN (în mediu sau în .env): fără date SAR de la GFW",
+                              "GFW_API_TOKEN missing (from environment or .env): no SAR data from GFW",
                               start, end, "GFW API", now)]
     try:
         m = rows(fetch(token, start, end, True, session=session))
         u = rows(fetch(token, start, end, False, session=session))
     except (ApiError, ValueError) as e:
         msg = str(e).replace(token, "***")
-        return [unknown_event(f"cererea GFW a eșuat: {msg}", start, end, "GFW API", now)]
+        return [unknown_event(f"cererea GFW a eșuat: {msg}", f"GFW request failed: {msg}",
+                              start, end, "GFW API", now)]
     return build_events(m, u, start, end, "GFW API", False, now)
 
 

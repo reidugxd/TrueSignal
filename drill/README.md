@@ -37,11 +37,12 @@ Ceasul exercițiului începe la T0. Dashboard-ul îl folosește ca „acum”, i
 | 2 | +24 min | Constanța | `cop_verify.py verify` pe copia modificată (banda B04) | Constanța `alert` (Galileo, Copernicus), Dobrogea `ok` |
 | 3 | +28 .. +30 min | Constanța | EGNOS (extra): GEO-ul PRN 136 emite MT0, apoi UDREI 15 pe sateliții GPS cu PRN par | Constanța `alert` (și EGNOS), Dobrogea `ok`, fără EGNOS |
 | 4 | +30 min | Constanța | nave fără AIS (extra): GFW publică o trecere Sentinel-1 de acum 3 zile, cu 2 nave fără AIS în radă | Constanța `alert`, nave fără AIS `warning` (sursa nu dă niciodată `alert`); Dobrogea `ok` |
+| 4b | +21 .. +30 min | Constanța | corelarea: Galileo (de la +21), EGNOS (de la +28) și navele fără AIS (trecerea publicată la +30) s-au degradat în aceeași fereastră de 30 de minute | corelare `gnss_interference` la Constanța, încredere `high` (`replay.py correlate --expect`); verdictul nu se schimbă |
 | 5 | +30 .. +40 min | Dobrogea | mesajul Kineis 4 (modificat) și 5 (vechi, retrimis) | Dobrogea `alert` (Kineis); CAMS devine `unknown`, vechi: mesajele respinse nu primesc verificare CAMS |
 | 6 | +50 .. +70 min | Dobrogea | mesajul 6 (bun), apoi `simulate.py day --covered`: mesaje autentice cu senzorul acoperit. `cams/check.py` | Dobrogea `alert` (CAMS: senzor întunecat ziua), Kineis `ok`; Constanța `alert` |
 | 7 | | ambele | pașii din `docs/response-plan.md` pentru fiecare sursă în alertă | neschimbat |
 
-După fiecare pas, scriptul calculează verdictul cu același cod ca dashboard-ul (`dashboard/verdict.py`). Dacă nu e cel așteptat, scrie `VERIFICARE ESUATA` și se oprește.
+După fiecare pas, scriptul calculează verdictul cu același cod ca dashboard-ul (`dashboard/verdict.py`). Dacă nu e cel așteptat, scrie `VERIFICARE ESUATA` și se oprește. La pasul 4b verifică la fel corelarea între surse (`correlate` din `dashboard/verdict.py`); `--stop-after 4` include pasul 4b. La sfârșitul exercițiului apare și o corelare `field_compromise` la Dobrogea (Kineis respins și CAMS neplauzibil în aceeași fereastră), care nu e verificată de script.
 
 ## Ce e real și ce e simulat
 

@@ -63,6 +63,10 @@ class MonitorTest(unittest.TestCase):
         self.assertIn("MT0", lost[3]["reason"])
         self.assertTrue(all(s == "alert" for s in st[4:]))
         self.assertIn("UDREI 15", lost[-1]["reason"])
+        for e in normal + lost:
+            self.assertTrue(e["details"].get("reason_en"))
+        self.assertIn("MT0", lost[3]["details"]["reason_en"])
+        self.assertIn("UDREI 15", lost[-1]["details"]["reason_en"])
 
     def test_no_data_is_unknown(self):
         import tempfile
@@ -74,6 +78,7 @@ class MonitorTest(unittest.TestCase):
                                               max_crc_fail=0.1, simulated=False, data_source="test")
             ev = monitor.run(args)
         self.assertEqual([e["status"] for e in ev], ["unknown"])
+        self.assertTrue(ev[0]["details"].get("reason_en"))
 
 
 if __name__ == "__main__":

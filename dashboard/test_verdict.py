@@ -146,8 +146,170 @@ class Verdict(unittest.TestCase):
 
     def test_plan_has_every_alert_type(self):
         plans = load_plans()
-        for k in ("galileo", "copernicus", "kineis", "cams", "egnos", "maritime-warning", "warning", "unknown"):
+        for k in ("galileo", "copernicus", "kineis", "cams", "egnos", "maritime-warning", "warning", "unknown",
+                  "gnss-interference"):
             self.assertIn(k, plans)
+
+
+class Translations(unittest.TestCase):
+    """i18n.py: fiecare cheie in ambele limbi, aceleasi campuri, si toate cheile folosite exista."""
+
+    def test_same_keys_in_en_and_ro(self):
+        from i18n import T
+        self.assertEqual(set(T["en"]) - set(T["ro"]), set(), "chei lipsa in RO")
+        self.assertEqual(set(T["ro"]) - set(T["en"]), set(), "chei lipsa in EN")
+        for k in T["en"]:
+            self.assertTrue(T["en"][k].strip() and T["ro"][k].strip(), k)
+
+    def test_same_placeholders(self):
+        import string
+        from i18n import T
+
+        def fields(text):
+            return sorted(f for _, f, _, _ in string.Formatter().parse(text) if f)
+        for k in T["en"]:
+            self.assertEqual(fields(T["en"][k]), fields(T["ro"][k]), k)
+
+    def test_every_used_key_exists(self):
+        import re
+        from events import SITES as SITE_KEYS, SOURCES, STATUSES
+        from i18n import T
+        used = set()
+        for name in ("app.py", "verdict.py"):
+            text = (Path(__file__).resolve().parent / name).read_text(encoding="utf-8")
+            used |= set(re.findall(r"""\bt\(["']([a-z_]+)["']""", text))
+            used |= set(re.findall(r"""\btr\(lang, ["']([a-z_]+)["']""", text))
+        # cheile compuse din app.py (f"src_{s}", f"st_{status}" ...)
+        used |= {f"src_{s}" for s in SOURCES} | {f"lane_{s}" for s in SOURCES} | {f"st_{s}" for s in STATUSES}
+        used |= {f"site_{s}" for s in SITE_KEYS} | {f"note_{s}" for s in SITE_KEYS}
+        used |= {f"mode_{m}" for m in ("live", "drill", "mock")} | {f"scope_{k}" for k in ("site", "global")}
+        used |= {f"clock_{c}" for c in ("wall", "drill", "demo")} | {f"clock_{c}_sheet" for c in ("wall", "drill", "demo")}
+        used = {k for k in used if not k.endswith("_")}  # prefixe de chei compuse, ca t("corr_conf_" + nivel)
+        used |= {f"corr_conf_{c}" for c in ("high", "medium")}
+        from verdict import CORRELATION_RULES
+        used |= {f"corr_explain_{k}" for k in CORRELATION_RULES} | {f"corr_{k}" for k in CORRELATION_RULES}
+        self.assertGreater(len(used), 50)
+        for lang in ("en", "ro"):
+            self.assertEqual(used - set(T[lang]), set(), f"chei folosite, dar lipsa in {lang}")
+
+    def test_reason_en_with_fallback(self):
+        from i18n import event_reason
+        self.assertEqual(event_reason("motiv", {"reason_en": "reason"}, "en"), "reason")
+        self.assertEqual(event_reason("motiv", {"reason_en": "reason"}, "ro"), "motiv")
+        self.assertEqual(event_reason("motiv", {}, "en"), "motiv")  # fara reason_en: motivul original
+        self.assertEqual(event_reason("motiv", {"reason_en": ""}, "en"), "motiv")
+        self.assertEqual(event_reason(None, None, "en"), "")
+
+    def test_sheet_follows_language(self):
+        from verdict import LIMITS as KNOWN_LIMITS, LIMITS_RO
+        self.assertEqual(set(KNOWN_LIMITS), set(LIMITS_RO))
+        df = frame(*ALL_OK, ev("cams", "alert", "2026-11-28T10:28:00Z", site="dobrogea-wind", simulated=True,
+                               reason_en="Sensor dark in daytime"))
+        v = site_verdict(df, "dobrogea-wind", NOW, LIMITS)
+        en = verdict_sheet(v, NOW, "test", "t", load_plans())
+        ro = verdict_sheet(v, NOW, "test", "t", load_plans(), lang="ro")
+        self.assertEqual(en["verdict"], ro["verdict"])  # logica nu depinde de limba
+        cams_en = next(x for x in en["sources"] if x["source"] == "cams")
+        cams_ro = next(x for x in ro["sources"] if x["source"] == "cams")
+        self.assertEqual(cams_en["reason"], "Sensor dark in daytime")
+        self.assertEqual(cams_ro["reason"], "cams alert")
+        self.assertIn("Verdict sheet", sheet_markdown(en))
+        self.assertIn("Fișa verdictului", sheet_markdown(ro))
+
+    def test_stale_reason_localized(self):
+        from verdict import source_reason
+        df = frame(ev("galileo", "ok", "2026-11-28T10:20:00Z"), ev("copernicus", "ok", "2026-11-28T10:00:00Z"))
+        g = site_verdict(df, "constanta-terminal", NOW, LIMITS)["sources"]["galileo"]
+        self.assertEqual(source_reason(g, "en"), g["reason"])  # in engleza, textul de pana acum
+        self.assertTrue(source_reason(g, "ro").startswith("veche (> 2 min)"))
+
+
+class ResponsePlanFiles(unittest.TestCase):
+    """docs/response-plan.md (RO, referinta) si docs/response-plan.en.md au aceleasi ID-uri de plan."""
+
+    def test_same_plan_ids_in_both_languages(self):
+        from plan import PLAN_FILES
+        ro, en = load_plans(PLAN_FILES["ro"]), load_plans(PLAN_FILES["en"])
+        self.assertTrue(ro)
+        self.assertEqual(set(ro), set(en))
+        for k in ro:
+            self.assertTrue(en[k].strip(), k)
+
+    def test_plan_follows_language_with_fallback(self):
+        from plan import load_plans_for
+        ro, en = load_plans_for("ro"), load_plans_for("en")
+        self.assertIn("Primele 15 minute", ro["galileo"])
+        self.assertIn("First 15 minutes", en["galileo"])
+        self.assertEqual(load_plans_for("xx"), ro)  # limba fara fisier: planul in romana
+
+
+class Correlation(unittest.TestCase):
+    """correlate(): surse care se degradeaza impreuna la acelasi loc, in aceeasi fereastra."""
+
+    def kinds(self, df, site):
+        from verdict import correlate
+        return {c["type"]: c for c in correlate(df, site, NOW)}
+
+    def test_gnss_two_sources_medium(self):
+        df = frame(*ALL_OK, ev("galileo", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"),
+                   ev("egnos", "alert", "2026-11-28T10:28:00Z", site="constanta-terminal"))
+        c = self.kinds(df, "constanta-terminal")["gnss_interference"]
+        self.assertEqual(c["confidence"], "medium")
+        self.assertEqual([x["source"] for x in c["sources"]], ["galileo", "egnos"])
+        self.assertEqual(pd.Timestamp(c["first"]), pd.Timestamp("2026-11-28T10:21:00Z"))
+        self.assertIn("Constanța", c["title"]["en"])
+        self.assertTrue(c["title"]["ro"].startswith("Interferență GNSS probabilă"))
+
+    def test_gnss_three_sources_high_with_delayed_maritime(self):
+        # trecerea GFW e de acum 3 zile (intarzierea datelor), dar inca in limita de vechime de 7 zile
+        df = frame(*[e for e in ALL_OK if e["source"] != "maritime"],
+                   ev("galileo", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"),
+                   ev("egnos", "warning", "2026-11-28T10:28:00Z", site="constanta-terminal"),
+                   ev("maritime", "warning", "2026-11-25T10:30:00Z", site="constanta-terminal", without_ais=2))
+        c = self.kinds(df, "constanta-terminal")["gnss_interference"]
+        self.assertEqual(c["confidence"], "high")
+        self.assertEqual(len(c["sources"]), 3)
+
+    def test_single_source_is_not_a_correlation(self):
+        df = frame(*ALL_OK, ev("galileo", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"))
+        self.assertEqual(self.kinds(df, "constanta-terminal"), {})
+
+    def test_unknown_from_start_does_not_count(self):
+        df = frame(ev("galileo", "unknown", "2026-11-28T10:10:00Z", site="constanta-terminal"),
+                   ev("egnos", "unknown", "2026-11-28T10:12:00Z", site="constanta-terminal"))
+        self.assertEqual(self.kinds(df, "constanta-terminal"), {})
+
+    def test_unknown_after_ok_counts(self):
+        df = frame(ev("galileo", "ok", "2026-11-28T10:05:00Z", site="constanta-terminal"),
+                   ev("galileo", "unknown", "2026-11-28T10:10:00Z", site="constanta-terminal"),
+                   ev("egnos", "ok", "2026-11-28T10:06:00Z", site="constanta-terminal"),
+                   ev("egnos", "unknown", "2026-11-28T10:12:00Z", site="constanta-terminal"))
+        self.assertIn("gnss_interference", self.kinds(df, "constanta-terminal"))
+
+    def test_sources_at_different_sites_do_not_correlate(self):
+        df = frame(ev("galileo", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"),
+                   ev("egnos", "alert", "2026-11-28T10:28:00Z", site="dobrogea-wind"))
+        self.assertEqual(self.kinds(df, "constanta-terminal"), {})
+        self.assertEqual(self.kinds(df, "dobrogea-wind"), {})
+
+    def test_outside_window_does_not_correlate(self):
+        df = frame(ev("galileo", "alert", "2026-11-28T09:30:00Z", site="constanta-terminal"),
+                   ev("egnos", "alert", "2026-11-28T10:28:00Z", site="constanta-terminal"))
+        self.assertEqual(self.kinds(df, "constanta-terminal"), {})
+
+    def test_field_compromise(self):
+        df = frame(*ALL_OK, ev("kineis", "alert", "2026-11-28T10:26:00Z", site="dobrogea-wind"),
+                   ev("cams", "alert", "2026-11-28T10:28:00Z", site="dobrogea-wind"))
+        c = self.kinds(df, "dobrogea-wind")
+        self.assertEqual(set(c), {"field_compromise"})
+        self.assertEqual(c["field_compromise"]["plan_key"], "kineis")
+
+    def test_correlation_does_not_change_verdict(self):
+        df = frame(*ALL_OK, ev("galileo", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"),
+                   ev("egnos", "alert", "2026-11-28T10:28:00Z", site="constanta-terminal"))
+        before = site_verdict(df, "constanta-terminal", NOW, LIMITS)
+        self.kinds(df, "constanta-terminal")
+        self.assertEqual(site_verdict(df, "constanta-terminal", NOW, LIMITS), before)
 
 
 if __name__ == "__main__":

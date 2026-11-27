@@ -68,12 +68,18 @@ def now_iso() -> str:
 
 # ---------------------------------------------------------------- metadate
 
+class NotInCatalog(LookupError):
+    def __init__(self, safe: str):
+        super().__init__(f"produsul {safe} nu e in catalog")
+        self.safe = safe
+
+
 def fetch_catalog(safe: str) -> dict:
     r = requests.get(CATALOG, params={"$filter": f"Name eq '{safe}'", "$expand": "Attributes"}, timeout=TIMEOUT)
     r.raise_for_status()
     vals = r.json().get("value", [])
     if not vals:
-        raise LookupError(f"produsul {safe} nu e in catalog")
+        raise NotInCatalog(safe)
     return vals[0]
 
 
@@ -120,17 +126,19 @@ def spki_sha256(cert: x509.Certificate) -> str:
     return hashlib.sha256(der).hexdigest()
 
 
-def verify_trace_signature(tr: dict) -> tuple[bool, str, dict]:
+def verify_trace_signature(tr: dict) -> tuple[bool, str, dict, str]:
     """RSA-SHA256 (PKCS#1 v1.5) peste signature.message, cu certificatul din urma.
 
     La fel ca trace-cli (signature.go): semnatura + certificat valid la momentul semnarii.
     In plus verificam ca certificatul e emis pentru trace.dataspace.copernicus.eu.
     Lantul de certificate pana la o radacina de incredere NU e verificat; in locul lui, apelantul
     compara info["cert_key_pinned"] cu TRACE_KEY_PINS (C5).
+    Al patrulea element e motivul in engleza (details.reason_en).
     """
     sig = tr.get("signature") or {}
     if sig.get("algorithm") != "RSA-SHA256":
-        return False, f"algoritm de semnatura necunoscut: {sig.get('algorithm')}", {}
+        return (False, f"algoritm de semnatura necunoscut: {sig.get('algorithm')}", {},
+                f"unknown signature algorithm: {sig.get('algorithm')}")
     cert = x509.load_der_x509_certificate(base64.b64decode(sig["certificate"]))
     cn = cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)
     cn = cn[0].value if cn else ""
@@ -140,32 +148,38 @@ def verify_trace_signature(tr: dict) -> tuple[bool, str, dict]:
     info["cert_key_pinned"] = info["cert_key_sha256"] in TRACE_KEY_PINS
     ts = datetime.fromisoformat(tr["timestamp"].replace("Z", "+00:00"))
     if not (cert.not_valid_before_utc <= ts <= cert.not_valid_after_utc):
-        return False, "certificatul nu era valid la momentul semnarii", info
+        return (False, "certificatul nu era valid la momentul semnarii", info,
+                "certificate was not valid at signing time")
     if cn != TRACE_CERT_CN:
-        return False, f"certificat emis pentru {cn!r}, nu {TRACE_CERT_CN}", info
+        return (False, f"certificat emis pentru {cn!r}, nu {TRACE_CERT_CN}", info,
+                f"certificate issued for {cn!r}, not {TRACE_CERT_CN}")
     try:
         cert.public_key().verify(base64.b64decode(sig["signature"]), sig["message"].encode(),
                                  padding.PKCS1v15(), hashes.SHA256())
     except InvalidSignature:
-        return False, "semnatura urmei nu se verifica", info
-    return True, "semnatura valida", info
+        return False, "semnatura urmei nu se verifica", info, "trace signature does not verify"
+    return True, "semnatura valida", info, "valid signature"
 
 
 def verify(zip_path: Path, safe: str) -> dict:
     lat = lon = None
     details: dict = {"product": safe, "file": zip_path.name}
-    problems: list[str] = []   # -> alert
-    gaps: list[str] = []       # -> unknown
-    doubts: list[str] = []     # -> cel mult warning (C5)
+    # fiecare motiv e o pereche (romana, engleza): reason si details.reason_en
+    problems: list[tuple[str, str]] = []   # -> alert
+    gaps: list[tuple[str, str]] = []       # -> unknown
+    doubts: list[tuple[str, str]] = []     # -> cel mult warning (C5)
 
     try:
         cat, traces, src = get_meta(safe)
     except Exception as e:  # noqa: BLE001
-        return event("unknown", f"metadate indisponibile: {e}", None, None, details)
+        detail_en = f"product {e.safe} not in catalogue" if isinstance(e, NotInCatalog) else str(e)
+        return event("unknown", f"metadate indisponibile: {e}", None, None, details,
+                     f"metadata unavailable: {detail_en}")
     details["metadata_source"] = src
     if src != "online":
         # downloads/*.meta.json nu e protejat: din cache rezultatul nu poate fi mai bun de warning (C5)
-        doubts.append(f"metadate din cache local, nu online ({src})")
+        doubts.append((f"metadate din cache local, nu online ({src})",
+                       f"metadata from local cache, not online ({src})"))
     lat, lon = centroid(cat)
 
     # 1. Suma de control din catalog, peste .SAFE.zip ca intreg
@@ -178,31 +192,34 @@ def verify(zip_path: Path, safe: str) -> dict:
     if sums.get("MD5"):
         checks["catalog_md5"] = sums["MD5"] == md5
     if not checks:
-        gaps.append("catalogul nu are suma de control")
+        gaps.append(("catalogul nu are suma de control", "catalogue has no checksum"))
     elif not all(checks.values()):
-        problems.append("suma de control a arhivei difera de catalog")
+        problems.append(("suma de control a arhivei difera de catalog", "archive checksum differs from catalogue"))
 
     # 2. Urma CREATE semnata
     create = [t for t in traces if t.get("event") == "CREATE"]
     signed = None
     if not create:
-        gaps.append("nu exista urma CREATE in Traceability")
+        gaps.append(("nu exista urma CREATE in Traceability", "no CREATE trace in Traceability"))
     else:
         tr = create[0]
-        ok, why, info = verify_trace_signature(tr)
+        ok, why, info, why_en = verify_trace_signature(tr)
         details.update(info)
         checks["trace_signature"] = ok
         if not ok:
-            problems.append(why)
+            problems.append((why, why_en))
         else:
             if not info.get("cert_key_pinned"):
-                doubts.append("urma e semnata cu o cheie necunoscuta (nu e in TRACE_KEY_PINS)")
+                doubts.append(("urma e semnata cu o cheie necunoscuta (nu e in TRACE_KEY_PINS)",
+                               "trace is signed with an unknown key (not in TRACE_KEY_PINS)"))
             signed = json.loads(tr["signature"]["message"])  # folosim DOAR continutul semnat
             if sums.get("BLAKE3") and signed.get("hash") != sums["BLAKE3"]:
-                problems.append("catalogul si urma semnata nu sunt de acord asupra sumei")
+                problems.append(("catalogul si urma semnata nu sunt de acord asupra sumei",
+                                 "catalogue and signed trace disagree on the checksum"))
             checks["trace_blake3"] = signed.get("hash") == b3
             if not checks["trace_blake3"]:  # C6
-                problems.append("arhiva difera de suma din urma semnata")
+                problems.append(("arhiva difera de suma din urma semnata",
+                                 "archive differs from the checksum in the signed trace"))
 
     # 3. BLAKE3 pe fiecare fisier din SAFE, fata de lista semnata
     if signed and signed.get("contents"):
@@ -224,20 +241,32 @@ def verify(zip_path: Path, safe: str) -> dict:
         details["files_changed"] = [p.split("/")[-1] for p in changed]
         details["files_missing"] = [p.split("/")[-1] for p in missing]
         if changed or missing:
-            problems.append(f"{len(changed)} fisiere modificate, {len(missing)} lipsa"
-                            + (f": {', '.join(details['files_changed'] + details['files_missing'])}"))
+            names = ', '.join(details['files_changed'] + details['files_missing'])
+            problems.append((f"{len(changed)} fisiere modificate, {len(missing)} lipsa: {names}",
+                             f"{len(changed)} {'file' if len(changed) == 1 else 'files'} modified, "
+                             f"{len(missing)} missing: {names}"))
     elif signed:
-        gaps.append("urma semnata nu listeaza fisierele")
+        gaps.append(("urma semnata nu listeaza fisierele", "signed trace does not list the files"))
 
     details["checks"] = checks
+    def ro(items):
+        return "; ".join(r for r, _ in items)
+
+    def en(items):
+        return "; ".join(e for _, e in items)
+
     if problems:
-        return event("alert", "; ".join(problems), lat, lon, details)
+        return event("alert", ro(problems), lat, lon, details, en(problems))
     if gaps or not checks.get("trace_signature"):
-        return event("unknown", "; ".join(gaps) or "verificare incompleta", lat, lon, details)
-    match = f"arhiva si {details.get('files_checked', 0)} fisiere corespund catalogului si urmei semnate"
+        return event("unknown", ro(gaps) or "verificare incompleta", lat, lon, details,
+                     en(gaps) or "verification incomplete")
+    n = details.get('files_checked', 0)
+    match = f"arhiva si {n} fisiere corespund catalogului si urmei semnate"
+    match_en = f"archive and {n} files match the catalogue and the signed trace"
     if doubts:
-        return event("warning", f"{match}, dar: " + "; ".join(doubts), lat, lon, details)
-    return event("ok", match, lat, lon, details)
+        return event("warning", f"{match}, dar: " + ro(doubts), lat, lon, details,
+                     f"{match_en}, but: " + en(doubts))
+    return event("ok", match, lat, lon, details, match_en)
 
 
 def centroid(cat: dict) -> tuple[float | None, float | None]:
@@ -251,10 +280,11 @@ def centroid(cat: dict) -> tuple[float | None, float | None]:
         return None, None
 
 
-def event(status, reason, lat, lon, details) -> dict:
+def event(status, reason, lat, lon, details, reason_en) -> dict:
     ev = {"time": now_iso(), "source": "copernicus", "status": status, "reason": reason}
     if lat is not None and lon is not None:
         ev["lat"], ev["lon"] = lat, lon
+    details["reason_en"] = reason_en
     ev["details"] = details
     return ev
 
@@ -358,7 +388,7 @@ def main():
                           "Checksum": cat["Checksum"], "trace_events": [t["event"] for t in tr]}, indent=1))
         create = [t for t in tr if t.get("event") == "CREATE"]
         if create:
-            ok, why, info = verify_trace_signature(create[0])
+            ok, why, info, _ = verify_trace_signature(create[0])
             print("semnatura CREATE:", (ok, why), "cheie", info.get("cert_key_sha256"),
                   "fixata" if info.get("cert_key_pinned") else "NEFIXATA (vezi TRACE_KEY_PINS)")
     elif a.cmd == "download":

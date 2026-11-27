@@ -75,6 +75,7 @@ pause() {
   esac
 }
 verdict() { "$PY_DASH" drill/replay.py verdict "$OUT" --expect "$1"; }
+correlations() { "$PY_DASH" drill/replay.py correlate "$OUT" --expect "$1"; }
 gal_window() {  # $1 = de la minutul (exclusiv), $2 = pana la minutul (inclusiv)
   local after=()
   [ -n "$1" ] && after=(--after "$1")
@@ -164,6 +165,12 @@ done_step 3; pause
 say "Pasul 4 · T0+30 min · $SITE_PORT · GFW publica o trecere Sentinel-1 de acum 3 zile: 2 nave fara AIS in rada (simulat)"
 python3 drill/replay.py maritime "$WORK/maritime_dark.jsonl" "$OUT/maritime.jsonl" --t0 "$START" --at 30 --last-only
 verdict "$SITE_PORT=alert,$SITE_PORT.maritime=warning,$SITE_WIND=ok,$SITE_WIND.maritime=absent"
+
+# ---------------------------------------------------------------- pasul 4b (corelare)
+say "Pasul 4b · T0+21 .. T0+30 min · $SITE_PORT · Galileo, EGNOS si navele fara AIS s-au degradat in aceeasi fereastra: un singur incident"
+echo "  Luate separat, fiecare sursa pare explicabila. Impreuna: interferenta GNSS probabila (ca la Novorossiysk, 2017)."
+echo "  Corelarea nu schimba verdictul (e deja alert); il explica si il ridica la nivel de incident (plan:gnss-interference)."
+correlations "$SITE_PORT=gnss_interference:high"
 done_step 4; pause
 
 # ---------------------------------------------------------------- pasul 5 (Kineis)

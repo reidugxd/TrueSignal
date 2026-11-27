@@ -25,6 +25,8 @@ Opțiuni: `--input F [F ...]`, `--out F`, `--reference auto|cams|local`.
 | `cams` | doar CAMS; fără date CAMS, fiecare eveniment are `status: "unknown"` |
 | `local` | doar calculul local, fără rețea |
 
+`details.reason_en` are același motiv ca `reason`, în engleză, construit din aceleași valori (pentru dashboard-ul în engleză); `reason` rămâne în română.
+
 ## Date simulate (până vin date reale de la FW)
 
 ```bash

@@ -13,6 +13,7 @@ Subcomenzi:
   cams      IN KINEIS OUT    copiaza liniile noi din IN, cu `site` luat din mesajul kineis verificat
   verdict   DIR [--json]     verdictul pe loc, cu acelasi cod ca dashboard-ul (ruleaza cu dashboard/.venv)
   plan      DIR              pasii de raspuns pentru sursele in alerta (docs/response-plan.md)
+  correlate DIR [--expect SITE=TIP:INCREDERE,...]   corelarile intre surse (dashboard/verdict.py, correlate)
 """
 
 from __future__ import annotations
@@ -246,6 +247,39 @@ def cmd_plan(a) -> int:
     return 0
 
 
+def cmd_correlate(a) -> int:
+    """Corelarile pe loc, cu acelasi cod ca dashboard-ul. --expect cere ca o corelare sa existe (tip si incredere)."""
+    sys.path.insert(0, str(REPO / "dashboard"))
+    from verdict import correlate  # noqa: PLC0415
+
+    now, vs, res = _verdicts(Path(a.dir))
+    found = {}
+    for s in vs:
+        for c in correlate(res.events, s, now, a.window):
+            found[(s, c["type"])] = c
+            srcs = ", ".join(f"{x['source']}={x['status']} din {x['since']:%H:%M}" + (" (trecere intarziata)" if x["delayed"] else "")
+                             for x in c["sources"])
+            print(f"  CORELARE {s:20s} {c['type']:18s} incredere {c['confidence']:6s} ({srcs})")
+            print(f"           {c['title']['ro']} · plan:{c['plan_key']}")
+    if not found:
+        print("  nicio corelare")
+    bad = []
+    for item in filter(None, (a.expect or "").split(",")):
+        site, _, rest = item.partition("=")
+        kind, _, conf = rest.partition(":")
+        c = found.get((site, kind))
+        if c is None:
+            bad.append(f"{site}: astept corelarea {kind}, lipseste")
+        elif conf and c["confidence"] != conf:
+            bad.append(f"{site} {kind}: astept incredere {conf}, este {c['confidence']}")
+    if bad:
+        print("  VERIFICARE ESUATA: " + "; ".join(bad))
+        return 1
+    if a.expect:
+        print(f"  verificare: corelarile asteptate ({a.expect})")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -281,10 +315,15 @@ def main() -> int:
     v.add_argument("dir")
     v.add_argument("--json", action="store_true")
     v.add_argument("--expect", default="", help="de exemplu constanta-terminal=alert,dobrogea-wind.kineis=ok")
+    co = sub.add_parser("correlate")
+    co.add_argument("dir")
+    co.add_argument("--window", type=float, default=30.0, help="fereastra de corelare, in minute")
+    co.add_argument("--expect", default="", help="de exemplu constanta-terminal=gnss_interference:high")
     p = sub.add_parser("plan")
     p.add_argument("dir")
     a = ap.parse_args()
-    return {"galileo": cmd_galileo, "copernicus": cmd_copernicus, "cams": cmd_cams, "window": cmd_window, "maritime": cmd_maritime, "verdict": cmd_verdict, "plan": cmd_plan}[a.cmd](a)
+    return {"galileo": cmd_galileo, "copernicus": cmd_copernicus, "cams": cmd_cams, "window": cmd_window, "maritime": cmd_maritime, "verdict": cmd_verdict, "plan": cmd_plan,
+            "correlate": cmd_correlate}[a.cmd](a)
 
 
 if __name__ == "__main__":

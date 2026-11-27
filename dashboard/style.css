@@ -16,14 +16,23 @@
 }
 
 /* ---------- cadrul Streamlit ---------- */
-[data-testid="stToolbar"], [data-testid="stAppDeployButton"], [data-testid="stMainMenu"],
-[data-testid="stDecoration"], [data-testid="stStatusWidget"], footer { display: none !important; }
+/* doar meniul, „Deploy” si decoratiunile; bara de unelte ramane, pentru ca tine butonul de redeschidere
+   a barei laterale (stExpandSidebarButton) */
+[data-testid="stAppDeployButton"], [data-testid="stMainMenu"], [data-testid="stDecoration"],
+[data-testid="stStatusWidget"], footer { display: none !important; }
+[data-testid="stToolbar"] { background: transparent; }
+[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapseButton"] button {
+  background: var(--ts-surface) !important; border: 1px solid var(--ts-border) !important; border-radius: 6px !important;
+  color: var(--ts-text-2) !important;
+}
+[data-testid="stExpandSidebarButton"]:hover, [data-testid="stSidebarCollapseButton"] button:hover {
+  color: var(--ts-accent) !important; border-color: var(--ts-accent) !important;
+}
 [data-testid="stHeader"] { background: transparent; height: 2.5rem; }
 [data-testid="stMainBlockContainer"], .block-container {
   padding: 1.25rem 2rem 3rem 2rem !important; max-width: 1680px;
 }
 [data-testid="stSidebarContent"] { padding-top: 0.5rem; }
-section[data-testid="stSidebar"] { width: 216px !important; min-width: 216px !important; max-width: 216px !important; }
 [data-testid="stSidebarHeader"] { height: 2.5rem; padding-bottom: 0; }
 .stApp { font-variant-numeric: tabular-nums; }
 
@@ -52,6 +61,8 @@ section[data-testid="stSidebar"] { width: 216px !important; min-width: 216px !im
 .ts-brand .ts-sub { font-size: 0.85rem; color: var(--ts-text-2); }
 .ts-meta { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 0 1 auto; }
 .ts-meta.ts-fixed { flex: none; }
+/* pe ecrane inguste (proiector 1280 cu bara laterala deschisa) raman doar ceasul, datele si verdictul */
+@media (max-width: 1400px) { .ts-topbar .ts-opt { display: none; } }
 @media (max-width: 1100px) { .ts-brand .ts-sub { display: none; } }
 .ts-meta .ts-val { font-size: 0.85rem; color: var(--ts-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ts-topbar .ts-spacer { flex: 1 1 auto; }
@@ -182,3 +193,76 @@ table.ts-table tbody tr:hover td { background: rgba(108, 180, 217, 0.04); }
 [data-testid="stSidebar"] [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] p {
   text-transform: none; letter-spacing: 0; font-size: 0.82rem; font-weight: 400; color: var(--ts-text);
 }
+
+/* ---------- comutatorul de limba (EN / RO) ---------- */
+.st-key-lang [data-testid="stButtonGroup"], .st-key-mode_top [data-testid="stButtonGroup"] { justify-content: flex-end; }
+.st-key-mode_top button p { font-size: 0.78rem; }
+.st-key-lang button, .st-key-mode_top button { min-height: 1.9rem; padding: 0 0.6rem; font-family: var(--ts-mono); font-size: 0.75rem; }
+
+/* ---------- alegerea sursei din card ---------- */
+[class*="st-key-pick_"] [data-testid="stWidgetLabel"] p { font-size: 0.68rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ts-text-2); }
+[class*="st-key-pick_"] button { min-height: 1.6rem; padding: 0 0.6rem; font-size: 0.75rem; }
+
+/* ---------- tooltip-ul hartii: lat de cel mult 340 px, pe mai multe randuri ---------- */
+.ts-tt {
+  width: max-content; max-width: 340px; white-space: normal; overflow-wrap: anywhere;
+  background: #131A23; border: 1px solid var(--ts-border); border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); padding: 0.55rem 0.7rem; color: var(--ts-text);
+  font-family: var(--ts-sans); font-size: 12px; line-height: 1.45;
+}
+.ts-tt-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.3rem; }
+.ts-tt-title { font-weight: 600; font-size: 12.5px; }
+.ts-tt .ts-pill { font-size: 10px; padding: 0.1rem 0.5rem; }
+.ts-tt-row { margin-top: 0.15rem; }
+.ts-tt-row:empty, .ts-tt .ts-pill.none { display: none; }
+/* directia cardului: spre interiorul hartii (tt_dir din app.py) */
+.ts-tt.nw { transform: translate(14px, 14px); }
+.ts-tt.ne { transform: translate(calc(-100% - 14px), 14px); }
+.ts-tt.sw { transform: translate(14px, calc(-100% - 14px)); }
+.ts-tt.se { transform: translate(calc(-100% - 14px), calc(-100% - 14px)); }
+.ts-tt-reason { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.ts-tt .ts-status { font-size: 10.5px; }
+
+/* ---------- panoul de detalii ---------- */
+[class*="st-key-detailpanel-"] { background: var(--ts-surface); border-left-width: 3px !important; }
+.st-key-detailpanel-ok { border-left-color: var(--ts-ok) !important; }
+.st-key-detailpanel-warning { border-left-color: var(--ts-warning) !important; }
+.st-key-detailpanel-alert { border-left-color: var(--ts-alert) !important; }
+.st-key-detailpanel-unknown { border-left-color: var(--ts-unknown) !important; }
+.ts-det-head { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
+.ts-det-title { font-size: 1.05rem; font-weight: 600; color: var(--ts-text); }
+.ts-det-reason { font-size: 0.95rem; line-height: 1.5; color: var(--ts-text); margin: 0.2rem 0 0.6rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+dl.ts-dl { padding: 0; display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; font-size: 0.82rem; }
+dl.ts-dl dt { color: var(--ts-text-2); margin: 0 !important; padding: 0 !important; }
+dl.ts-dl { margin: 0 !important; padding: 0 !important; }
+dl.ts-dl dd { margin: 0; color: var(--ts-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+table.ts-table td.ts-wrap { white-space: normal; overflow-wrap: anywhere; }
+.st-key-detsteps [data-testid="stMarkdownContainer"] h1, .st-key-detsteps [data-testid="stMarkdownContainer"] h2,
+.st-key-detsteps [data-testid="stMarkdownContainer"] h3 { font-size: 1rem !important; font-weight: 600; padding: 0 0 0.4rem 0; }
+.st-key-detsteps [data-testid="stMarkdownContainer"] p, .st-key-detsteps [data-testid="stMarkdownContainer"] li { font-size: 0.85rem; line-height: 1.55; }
+/* tooltip-ul hartii poate iesi peste marginea hartii, in loc sa fie taiat */
+[data-testid="stDeckGlJsonChart"] > div, [data-testid="stDeckGlJsonChart"] .deck-widgets-root > div { overflow: visible !important; }
+[data-testid="stDeckGlJsonChart"] canvas { border-radius: 6px; }
+/* coloana hartii deasupra coloanei cronologiei, ca tooltip-ul sa acopere graficul de alaturi */
+[data-testid="stColumn"]:has([data-testid="stDeckGlJsonChart"]),
+[data-testid="stElementContainer"]:has([data-testid="stDeckGlJsonChart"]) { position: relative; z-index: 20; }
+[class*="st-key-pick_"] button p { font-size: 0.75rem; }
+/* bara laterala inchisa: butonul de redeschidere sta deasupra barei de sus, nu peste ea */
+.stApp:has([data-testid="stExpandSidebarButton"]) [data-testid="stMainBlockContainer"] { padding-top: 3.1rem !important; }
+
+/* ---------- incident: surse corelate (banner sobru, banda colorata in stanga) ---------- */
+[class*="st-key-corr-"] { background: var(--ts-surface); border-left-width: 3px !important; }
+[class*="st-key-corr-high-"] { border-left-color: var(--ts-alert) !important; }
+[class*="st-key-corr-medium-"] { border-left-color: var(--ts-warning) !important; }
+.ts-corr-head { display: flex; align-items: center; gap: 0.6rem; }
+.ts-corr-head .ts-label { color: var(--ts-text); }
+.ts-corr-title { font-size: 1.1rem; font-weight: 600; color: var(--ts-text); margin-top: 0.25rem; }
+.ts-corr-explain { font-size: 0.82rem; color: var(--ts-text-2); margin-top: 0.1rem; }
+.ts-corr-pills { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.55rem; }
+.ts-corr-pills .ts-pill { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.ts-pill-time { font-family: var(--ts-mono); opacity: 0.85; }
+.ts-pill-time:empty { display: none; }
+.ts-corr-note { font-size: 0.78rem; color: var(--ts-text-2); margin-top: 0.45rem; }
+ul.ts-corr-reasons { margin: 0.35rem 0 0 0; padding-left: 1.1rem; font-size: 0.8rem; color: var(--ts-text-2); }
+ul.ts-corr-reasons b { color: var(--ts-text); font-weight: 500; }
+[class*="st-key-corrsteps-"] [data-testid="stMarkdownContainer"] h2 { font-size: 1rem !important; }

@@ -39,6 +39,8 @@ Starea:
 
 `lat` și `lon` din eveniment sunt centrul amprentei produsului (`GeoFootprint`), nu poziția noastră.
 
+`details.reason_en` are același motiv ca `reason`, în engleză, construit din aceleași valori (pentru dashboard-ul în engleză); `reason` rămâne în română.
+
 ## Limite
 
 - **Lanțul certificatului nu e verificat** până la o rădăcină de încredere (urma conține doar certificatul final). În locul lui, cheia publică a certificatului e **fixată** în `TRACE_KEY_PINS` din `cop_verify.py` (SHA-256 peste SubjectPublicKeyInfo). Un certificat autosemnat cu CN-ul corect și o urmă falsă dau cel mult `warning` („cheie necunoscută”), nu `ok`. Când CDSE schimbă certificatul (cel actual expiră pe 30 decembrie 2026), `verify` dă `warning`. Cheia nouă se adaugă după verificare manuală: `meta NAME` afișează hash-ul cheii.

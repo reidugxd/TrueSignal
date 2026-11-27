@@ -68,6 +68,7 @@ class SampleTest(unittest.TestCase):
             self.assertEqual(d["detections"], d["with_ais"])
             self.assertEqual(d["pass_time"], e["time"])
             self.assertEqual(d["without_ais_positions"], [])
+            self.assertTrue(d.get("reason_en"))
 
     def test_dark_is_warning_with_positions(self):
         ev = gfw.run(args(sample="dark"), now=NOW)
@@ -76,6 +77,9 @@ class SampleTest(unittest.TestCase):
         self.assertEqual((d["detections"], d["with_ais"], d["without_ais"]), (5, 3, 2))
         self.assertEqual(d["without_ais_positions"][0], {"lat": 44.10, "lon": 28.88, "detections": 1})
         self.assertIn("nu e automat un atac", ev[1]["reason"])
+        self.assertEqual(d["reason_en"], "Sentinel-1 pass 2026-11-19 15 UTC: 2 of 5 vessels detected without AIS "
+                         "in port/anchorage (to check: AIS off, small or state vessel, or missed match; "
+                         "not automatically an attack)")
         self.assertEqual(ev[1]["time"], "2026-11-19T15:00:00Z")
 
     def test_samples_are_marked_simulated(self):
@@ -91,11 +95,13 @@ class NoDataTest(unittest.TestCase):
         self.assertEqual(len(ev), 1)
         self.assertEqual(ev[0]["status"], "unknown")
         self.assertIn("GFW_API_TOKEN", ev[0]["reason"])
+        self.assertIn("GFW_API_TOKEN", ev[0]["details"]["reason_en"])
         self.assertNotIn("simulated", ev[0]["details"])
 
     def test_empty_response_is_unknown_not_ok(self):
         ev = gfw.build_events([], [], dt.date(2026, 11, 1), dt.date(2026, 11, 14), "x", False, NOW)
         self.assertEqual([e["status"] for e in ev], ["unknown"])
+        self.assertTrue(ev[0]["details"].get("reason_en"))
 
     def test_rows_without_detections_are_ignored(self):
         rows = [{"date": "2026-11-16T04", "detections": 0, "lat": 44.1, "lon": 28.8}, {"date": "bad", "detections": 1}]
@@ -109,6 +115,7 @@ class NoDataTest(unittest.TestCase):
             ev = gfw.run(args(), now=NOW, session=s)
         self.assertEqual(ev[0]["status"], "unknown")
         self.assertIn("HTTP 403", ev[0]["reason"])
+        self.assertIn("HTTP 403", ev[0]["details"]["reason_en"])
         self.assertNotIn(FAKE_TOKEN, json.dumps(ev))
 
     def test_malformed_response_is_unknown(self):

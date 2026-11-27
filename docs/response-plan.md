@@ -114,6 +114,26 @@ La o trecere Sentinel-1 peste port și radă, Global Fishing Watch a detectat na
 **Atribuire:** datele de detecție vin de la Global Fishing Watch („Powered by Global Fishing Watch”, CC BY-NC 4.0).
 <!-- /plan -->
 
+<!-- plan:gnss-interference -->
+## Interferență GNSS probabilă: mai multe surse de navigație se degradează împreună
+
+Dashboard-ul arată un banner de incident când, la același loc și în aceeași fereastră (implicit 30 de minute), cel puțin două surse independente din grupul GNSS se degradează: Galileo OSNMA, EGNOS și nave fără AIS (indiciu de navigație afectată). Două surse dau încredere medie, trei dau încredere ridicată. Luate separat, sursele pot părea explicabile. Împreună, seamănă cu Novorossiysk 2017, unde fiecare receptor spunea că totul e în regulă.
+
+**Se tratează ca un singur incident, nu ca alerte separate.** Pașii de mai jos înlocuiesc, pe durata incidentului, pașii fiecărei surse (Galileo, EGNOS, nave fără AIS), fără să-i anuleze.
+
+**Cine e anunțat:** dispecerul de serviciu și responsabilul de securitate, imediat. Autoritatea: la terminalul din port, VTS-ul și căpitănia portului; la parcul eolian, dispecerul energetic (centrul de dispecerat al rețelei).
+
+**Primele 15 minute**
+1. Se deschide un singur incident, cu ora primei surse degradate și lista surselor din banner. Se salvează fișa verdictului fiecărui loc afectat.
+2. **Toate locurile din zonă** trec pe surse fără GNSS, nu doar locul cu banner: ceasul local sau sincronizarea prin rețea, radarul, VHF, pilotajul, reperele vizuale. Poziția și timpul din GNSS nu se mai folosesc pentru decizii.
+3. Se anunță autoritatea (VTS sau căpitănia portului, ori dispecerul energetic): zona, ora de început, sursele care se degradează, încrederea.
+4. Responsabilul de securitate pregătește **avertizarea timpurie NIS2 în 24 de ore** (vezi „Raportarea incidentelor” mai jos): ora primei alerte, sursele implicate și întrebarea dacă pare cauzat de acțiuni răuvoitoare.
+
+**Revenire:** după ce toate sursele implicate dau `ok` continuu cel puțin 30 de minute și bannerul dispare, cu acordul responsabilului de securitate. Se revine loc cu loc, întâi la locul cu încrederea cea mai mică. Dacă interferența revine în aceeași zi, se rămâne pe surse fără GNSS până la analiza incidentului.
+
+**Dovezi:** fișele verdictului tuturor locurilor afectate, cronologia surselor din fereastra incidentului, logurile OSNMAlib, fișierele EMS, trecerea Sentinel-1, răspunsul autorității și ora fiecărui pas.
+<!-- /plan -->
+
 <!-- plan:warning -->
 ## `warning`: verificare incompletă sau îndoielnică
 

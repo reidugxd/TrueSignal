@@ -8,11 +8,12 @@ grava dintre surse: alert > warning > unknown > ok.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 
 from events import SEVERITY, SOURCES
+from i18n import event_reason, norm_lang, tr
 from plan import plan_key
 
 SITE_INFO = {
@@ -53,6 +54,28 @@ LIMITS = {
                 "cannot support an alert. Non-commercial licence (CC BY-NC 4.0).",
 }
 
+LIMITS_RO = {
+    "galileo": "OSNMA autentifică datele de navigație, nu măsurarea distanței: o repetare cu întârziere mică "
+               "(meaconing) nu e prinsă. Fără receptor pe loc, fluxul global nu spune nimic despre semnalul local. "
+               "Nu e în timp real: un tag se verifică după cel puțin 30 s, iar ceasul e presupus (nu verificat) "
+               "la cel mult 15 s de GST.",
+    "copernicus": "Încrederea e în CDSE: o modificare făcută înainte de urma CREATE nu se vede. Lanțul "
+                  "certificatului nu e verificat până la o rădăcină; cheia e fixată în schimb.",
+    "kineis": "Placa nu are ceas: ora mesajului nu e semnată (recepția poate întârzia câteva minute, până la "
+              "aproximativ 15). Cine are acces fizic la placă poate extrage cheia.",
+    "cams": "Senzorul de lumină nu e calibrat; pragurile sunt reglate pe date simulate. Nu prinde o înregistrare "
+            "redată care urmează soarele.",
+    "egnos": "EGNOS v2 augmentează doar GPS L1 (nu Galileo, GLONASS sau L5). Mesajele vin prin internet (EDAS), "
+             "nu de la un receptor pe loc: bruiajul, falsificarea sau multipath-ul local nu se văd, iar mesajele "
+             "SBAS L1 nu sunt autentificate. Zona de serviciu se oprește la 40° E (estul Mării Negre e în afară). "
+             "Datele sunt SIMULATE până la aprobarea contului EDAS.",
+    "maritime": "Doar nave mari (Sentinel-1 ~20 m; majoritatea navelor sub 15 m nu se văd). Nu e în timp real: "
+                "datele GFW vin la ~3-5 zile după trecere, iar Sentinel-1 nu trece în fiecare zi și nu acoperă "
+                "mereu toată zona. Falsificarea AIS nu e detectată direct. Obiectele la mai puțin de 1 km de mal "
+                "nu sunt clasificate. Pozițiile sunt centre de celule de 0,01°. Niciodată `alert`: o singură "
+                "sursă întârziată nu poate susține o alertă. Licență necomercială (CC BY-NC 4.0).",
+}
+
 # Vechimea maxima implicita a ultimului eveniment, pe sursa, in minute (C1). Peste ea, sursa e `unknown`.
 # maritime: GFW publica trecerile Sentinel-1 cu ~3-5 zile intarziere, deci limita e 7 zile.
 STALE_DEFAULT_MIN = {"galileo": 2, "kineis": 15, "cams": 15, "copernicus": 24 * 60, "egnos": 5,
@@ -83,7 +106,7 @@ def _stream_state(group: pd.DataFrame, limit_min: float, now: datetime) -> dict:
             i -= 1
         since = group.iloc[i]["time"].to_pydatetime()
     return {"status": status, "reason": reason, "event": ev.to_dict(), "stale": stale,
-            "since": since, "age_s": age_s, "count": len(group)}
+            "since": since, "age_s": age_s, "count": len(group), "limit_min": limit_min}
 
 
 def site_verdict(df: pd.DataFrame, site: str, now: datetime, stale_min: dict[str, float]) -> dict:
@@ -114,6 +137,124 @@ def site_verdict(df: pd.DataFrame, site: str, now: datetime, stale_min: dict[str
     return {"site": site, "status": status, "sources": out, "live": live, "total": len(out)}
 
 
+def stream_reason(st: dict, lang: str = "en") -> str:
+    """Motivul unui sir in limba aleasa (cel vechi e scris de dashboard, restul vine din eveniment)."""
+    ev = st["event"]
+    if st["stale"]:
+        t = pd.Timestamp(ev["time"]).tz_convert("UTC")
+        return tr(lang, "reason_stale", limit=st["limit_min"], status=ev["status"], time=f"{t:%Y-%m-%d %H:%M:%S}")
+    return event_reason(ev.get("reason"), ev.get("details"), lang)
+
+
+def source_reason(sv: dict, lang: str = "en") -> str:
+    """Motivul starii unei surse la un loc, in limba aleasa."""
+    if not sv["streams"]:
+        return tr(lang, "reason_no_events")
+    return stream_reason(sv["streams"][sv["decided_by"]], lang)
+
+
+# ---------------------------------------------------------------- corelarea intre surse
+#
+# Valoarea mai multor straturi apare cand se degradeaza IMPREUNA (Novorossiysk 2017: fiecare receptor spunea
+# „safe”, iar luate separat sursele pareau normale). Corelarea NU schimba verdictul pe loc (e deja cel mai grav
+# dintre surse): il explica si il ridica la nivel de incident.
+#
+# Reguli, pe un loc, intr-o fereastra (implicit 30 min, care se termina la `now`):
+#  - Se iau evenimentele locului si cele globale (fara `site`), ca la verdict. Evenimentele altor locuri nu conteaza.
+#  - O sursa e degradata daca are in fereastra un eveniment `alert` sau `warning`, ori un `unknown` care vine DUPA
+#    un `ok` al aceluiasi sir (loc sau global) din fereastra. Un `unknown` fara `ok` inainte (sursa care inca
+#    porneste) nu conteaza. Ora sursei e primul eveniment degradat din fereastra.
+#  - `maritime` (nave fara AIS) e date intarziate: GFW publica trecerea Sentinel-1 la 3-5 zile dupa ea, deci ora
+#    evenimentului nu poate cadea in fereastra. Conteaza daca ultima trecere a locului e `warning`/`alert` si nu e
+#    mai veche decat limita ei de vechime (7 zile). E un indiciu de navigatie afectata, nu o masuratoare.
+#  - „Probable GNSS interference”: cel putin 2 surse independente din {galileo, egnos, maritime} degradate.
+#    Galileo OSNMA si EGNOS sunt sisteme diferite; navele fara AIS vin din radar, nu din GNSS.
+#  - „Possible field compromise”: kineis si cams degradate amandoua la acelasi loc, cu `alert` sau `warning`
+#    (mesaj respins plus senzor neplauzibil). Aici un `unknown` nu ajunge: CAMS tace oricum cand Kineis tace.
+#  - Increderea: 2 surse = medium, 3 sau mai multe = high.
+
+CORRELATION_WINDOW_MIN = 30
+DELAYED_SOURCES = {"maritime"}
+CORRELATION_RULES = {
+    "gnss_interference": {"sources": ["galileo", "egnos", "maritime"], "unknown_after_ok": True,
+                          "plan": "gnss-interference"},
+    "field_compromise": {"sources": ["kineis", "cams"], "unknown_after_ok": False, "plan": "kineis"},
+}
+
+
+def _onset(sub: pd.DataFrame, start: datetime, now: datetime, unknown_after_ok: bool) -> dict | None:
+    """Primul eveniment degradat din fereastra [start, now] al unei surse (sirurile loc si global separat)."""
+    best = None
+    for _, stream in sub.groupby(sub["site"].fillna("__global__"), sort=False):
+        stream = stream[stream["time"] <= now]
+        win = stream[stream["time"] >= start]
+        seen_ok = False
+        for i, ev in win.iterrows():
+            if ev["status"] == "ok":
+                seen_ok = True
+            elif ev["status"] in ("alert", "warning") or (ev["status"] == "unknown" and unknown_after_ok and seen_ok):
+                if best is None or ev["time"] < best["time"]:
+                    best = ev.to_dict()
+                    # de cand e degradata: inceputul sirului de evenimente degradate, chiar daca e inainte de fereastra
+                    st = stream.loc[:i, "status"].to_numpy()
+                    j = len(st) - 1
+                    while j > 0 and st[j - 1] in ("alert", "warning"):
+                        j -= 1
+                    best["since"] = stream.loc[:i].iloc[j]["time"]
+                break
+    return best
+
+
+def _latest_delayed(sub: pd.DataFrame, now: datetime, max_age_min: float) -> dict | None:
+    """Ultima trecere a unei surse intarziate (maritime), daca e degradata si nu e veche."""
+    sub = sub[sub["time"] <= now]
+    if sub.empty:
+        return None
+    ev = sub.iloc[-1]
+    age_min = (now - ev["time"].to_pydatetime()).total_seconds() / 60
+    if ev["status"] in ("alert", "warning") and (not max_age_min or age_min <= max_age_min):
+        return ev.to_dict()
+    return None
+
+
+def correlate(events: pd.DataFrame, site: str, now: datetime, window_min: float = CORRELATION_WINDOW_MIN,
+              stale_min: dict[str, float] | None = None) -> list[dict]:
+    """Corelarile de la un loc (vezi regulile de mai sus). Functie pura: aceleasi date, acelasi rezultat."""
+    if events.empty:
+        return []
+    stale_min = STALE_DEFAULT_MIN if stale_min is None else stale_min
+    start = now - timedelta(minutes=window_min)
+    scope = events[(events["site"] == site) | events["site"].isna()]
+    out = []
+    for kind, rule in CORRELATION_RULES.items():
+        involved = []
+        for src in rule["sources"]:
+            sub = scope[scope["source"] == src]
+            if sub.empty:
+                continue
+            if src in DELAYED_SOURCES:
+                ev = _latest_delayed(sub, now, stale_min.get(src, STALE_DEFAULT_MIN.get(src, 0)))
+            else:
+                ev = _onset(sub, start, now, rule["unknown_after_ok"])
+            if ev is not None:
+                involved.append({"source": src, "status": ev["status"], "time": ev["time"],
+                                 "since": ev.get("since", ev["time"]),
+                                 "reason": ev.get("reason") or "", "details": ev.get("details") or {},
+                                 "scope": "global" if not isinstance(ev.get("site"), str) else "site",
+                                 "delayed": src in DELAYED_SOURCES, "simulated": bool(ev.get("simulated"))})
+        if len(involved) < 2:
+            continue
+        timed = [x["time"] for x in involved if not x["delayed"]] or [x["time"] for x in involved]
+        out.append({
+            "type": kind, "site": site, "sources": involved,
+            "confidence": "high" if len(involved) >= 3 else "medium",
+            "window_min": window_min, "first": min(timed), "last": max(timed), "plan_key": rule["plan"],
+            "title": {lg: tr(lg, f"corr_{kind}", site=tr(lg, f"site_{site}")) for lg in ("en", "ro")},
+            "simulated": any(x["simulated"] for x in involved),
+        })
+    return out
+
+
 # ---------------------------------------------------------------- fisa verdictului
 
 EVIDENCE_KEYS = {
@@ -137,8 +278,12 @@ def _iso(t) -> str | None:
     return pd.Timestamp(t).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def verdict_sheet(v: dict, now: datetime, clock: str, events_dir: str, plans: dict[str, str]) -> dict:
-    """Fisa verdictului (JSON): ce surse, ce stare, de cand, ce e simulat, ce dovezi, ce nu stim."""
+def verdict_sheet(v: dict, now: datetime, clock: str, events_dir: str, plans: dict[str, str],
+                  lang: str = "en") -> dict:
+    """Fisa verdictului (JSON): ce surse, ce stare, de cand, ce e simulat, ce dovezi, ce nu stim.
+
+    Cheile raman in engleza; textele (motive, limite, regula, decizia) sunt in limba aleasa."""
+    lang = norm_lang(lang)
     info = SITE_INFO[v["site"]]
     sources = []
     for s, sv in v["sources"].items():
@@ -147,72 +292,75 @@ def verdict_sheet(v: dict, now: datetime, clock: str, events_dir: str, plans: di
             ev = st["event"]
             d = ev.get("details") or {}
             streams.append({
-                "scope": kind, "status": st["status"], "reason": st["reason"], "stale": st["stale"],
+                "scope": kind, "status": st["status"], "reason": stream_reason(st, lang), "stale": st["stale"],
                 "last_event_time": _iso(ev["time"]), "since": _iso(st["since"]),
                 "events_in_scope": st["count"], "simulated": bool(ev.get("simulated")),
                 "provenance": f"{ev.get('file')}:{ev.get('line')}",
                 "evidence": {k: d[k] for k in EVIDENCE_KEYS.get(s, []) if k in d},
                 **({"drill": d["drill"]} if "drill" in d else {}),
             })
-        entry = {"source": s, "status": sv["status"], "reason": sv["reason"], "since": _iso(sv["since"]),
+        entry = {"source": s, "status": sv["status"], "reason": source_reason(sv, lang), "since": _iso(sv["since"]),
                  "monitored_at_site": sv["monitored"], "simulated": sv["simulated"], "streams": streams,
-                 "known_limits": LIMITS.get(s, "")}
+                 "known_limits": (LIMITS_RO if lang == "ro" else LIMITS).get(s, "")}
         if sv["status"] in ("alert", "warning", "unknown"):
             entry["response_plan_key"] = plan_key(plans, s, sv["status"])
         sources.append(entry)
     sim = [x["source"] for x in sources if x["simulated"]]
     return {
-        "sheet": "TrueSignal verdict sheet",
-        "site": v["site"], "site_name": info["name"], "site_lat": info["lat"], "site_lon": info["lon"],
+        "sheet": "TrueSignal verdict sheet", "lang": lang,
+        "site": v["site"], "site_name": tr(lang, f"site_{v['site']}"), "site_lat": info["lat"], "site_lon": info["lon"],
         "verdict": v["status"],
-        "sources_live": f"{v['live']} of {v['total']}",
+        "sources_live": f"{v['live']} {tr(lang, 'sh_of')} {v['total']}",
         "generated_at": _iso(datetime.now(timezone.utc)),
         "evaluated_at": _iso(now), "clock": clock, "events_dir": events_dir,
-        "rule": "worst of the site's sources; per source, worst of the latest site event and the latest global "
-                "event, each with its freshness limit (alert > warning > unknown > ok)",
+        "rule": tr(lang, "sh_rule_text"),
         "simulated_sources": sim,
         "sources": sources,
-        "human_decision": "TrueSignal gives the verdict and the evidence; the operator decides. "
-                          "Confirmed by: ________ at ________",
-        "disclaimer": "Evidence draft for audit and incident reporting; not NIS2 compliance.",
+        "human_decision": tr(lang, "sh_human"),
+        "disclaimer": tr(lang, "sh_disclaimer"),
         "response_plan": {x["response_plan_key"]: plans.get(x["response_plan_key"], "")
                           for x in sources if "response_plan_key" in x},
     }
 
 
 def sheet_markdown(sheet: dict) -> str:
-    L = [f"# Verdict sheet: {sheet['site_name']} (`{sheet['site']}`)", "",
-         f"- **Verdict:** `{sheet['verdict']}` · sources live: {sheet['sources_live']}",
-         f"- Evaluated at: {sheet['evaluated_at']} ({sheet['clock']}) · generated {sheet['generated_at']}",
-         f"- Events: `{sheet['events_dir']}`",
-         f"- Rule: {sheet['rule']}",
-         f"- Simulated sources: {', '.join(sheet['simulated_sources']) or 'none'}", "",
-         "| Source | Status | Since (UTC) | Scope | Simulated | Reason |", "| --- | --- | --- | --- | --- | --- |"]
+    lang = norm_lang(sheet.get("lang", "en"))
+
+    def t(key: str) -> str:
+        return tr(lang, key)
+
+    L = [f"# {t('sh_title')}: {sheet['site_name']} (`{sheet['site']}`)", "",
+         f"- **{t('sh_verdict')}:** `{sheet['verdict']}` · {t('sh_live')}: {sheet['sources_live']}",
+         f"- {t('sh_evaluated')}: {sheet['evaluated_at']} ({sheet['clock']}) · {t('sh_generated')} {sheet['generated_at']}",
+         f"- {t('sh_events')}: `{sheet['events_dir']}`",
+         f"- {t('sh_rule')}: {sheet['rule']}",
+         f"- {t('sh_simulated')}: {', '.join(sheet['simulated_sources']) or t('sh_none')}", "",
+         t("sh_th"), "| --- | --- | --- | --- | --- | --- |"]
     for x in sheet["sources"]:
-        scopes = ", ".join(f"{s['scope']}={s['status']}" for s in x["streams"]) or "none"
+        scopes = ", ".join(f"{s['scope']}={s['status']}" for s in x["streams"]) or t("sh_none")
         reason = str(x["reason"]).replace("|", "/").replace("\n", " ")
         L.append(f"| {x['source']} | `{x['status']}` | {x['since'] or '–'} | {scopes} | "
-                 f"{'yes' if x['simulated'] else 'no'} | {reason} |")
-    L += ["", "## Evidence per source", ""]
+                 f"{t('yes') if x['simulated'] else t('no')} | {reason} |")
+    L += ["", f"## {t('sh_evidence')}", ""]
     for x in sheet["sources"]:
         L.append(f"### {x['source']}: `{x['status']}`")
         for s in x["streams"]:
-            L.append(f"- {s['scope']}: `{s['status']}`, last event {s['last_event_time']}, since {s['since']}, "
-                     f"{s['events_in_scope']} event(s), {'SIMULATED' if s['simulated'] else 'real'}, "
-                     f"from `{s['provenance']}`")
+            L.append(f"- {s['scope']}: `{s['status']}`, {t('sh_last')} {s['last_event_time']}, {t('sh_since')} "
+                     f"{s['since']}, {s['events_in_scope']} {t('sh_events_n')}, "
+                     f"{t('sh_sim') if s['simulated'] else t('sh_real')}, {t('sh_from')} `{s['provenance']}`")
             if s["evidence"]:
-                L.append(f"  - evidence: `{json.dumps(s['evidence'], ensure_ascii=False)[:600]}`")
+                L.append(f"  - {t('sh_ev')}: `{json.dumps(s['evidence'], ensure_ascii=False)[:600]}`")
             if s.get("drill"):
-                L.append(f"  - drill: `{json.dumps(s['drill'], ensure_ascii=False)[:400]}`")
+                L.append(f"  - {t('sh_drill')}: `{json.dumps(s['drill'], ensure_ascii=False)[:400]}`")
         if not x["streams"]:
-            L.append("- no events")
-        L.append(f"- what we do not know: {x['known_limits']}")
+            L.append(f"- {t('sh_no_events')}")
+        L.append(f"- {t('sh_unknown')}: {x['known_limits']}")
         L.append("")
     if sheet["response_plan"]:
-        L += ["## Response plan (docs/response-plan.md)", ""]
+        L += [f"## {t('sh_plan')}", ""]
         for k, text in sheet["response_plan"].items():
             L += [text.strip(), ""]
     if any(x["source"] == "maritime" for x in sheet["sources"]):
-        L += ["Vessel detections: Powered by Global Fishing Watch. https://globalfishingwatch.org", ""]
-    L += ["## Decision", "", sheet["human_decision"], "", f"_{sheet['disclaimer']}_", ""]
+        L += [t("sh_gfw"), ""]
+    L += [f"## {t('sh_decision')}", "", sheet["human_decision"], "", f"_{sheet['disclaimer']}_", ""]
     return "\n".join(L)

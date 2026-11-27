@@ -112,20 +112,22 @@ def parse_cams_csv(path: Path, step_min: int) -> pd.DataFrame:
     return pd.DataFrame(data).set_index("time").sort_index()
 
 
-def fetch_cams(lat: float, lon: float, d0: date, d1: date) -> tuple[pd.DataFrame | None, str, str]:
-    """Întoarce (df, ref_source, motiv). df are coloanele ghi_clear și ghi_all (W/m²)."""
+def fetch_cams(lat: float, lon: float, d0: date, d1: date) -> tuple[pd.DataFrame | None, str, str, str]:
+    """Întoarce (df, ref_source, motiv, motiv în engleză). df are coloanele ghi_clear și ghi_all (W/m²)."""
     yesterday = datetime.now(timezone.utc).date() - timedelta(days=1)
     if d0 > yesterday:
-        return None, "", "CAMS ADS are date doar până ieri (latență ~1 zi)"
+        return (None, "", "CAMS ADS are date doar până ieri (latență ~1 zi)",
+                "CAMS ADS only has data up to yesterday (~1 day latency)")
     d1 = min(d1, yesterday)
     try:
         client = ads_client()
     except ImportError:
-        return None, "", "pachetul cdsapi lipsește"
+        return None, "", "pachetul cdsapi lipsește", "cdsapi package missing"
     if client is None:
-        return None, "", "lipsește CDSAPI_KEY în .env din rădăcina repo-ului"
+        return (None, "", "lipsește CDSAPI_KEY în .env din rădăcina repo-ului",
+                "CDSAPI_KEY missing from .env in the repo root")
     CACHE.mkdir(exist_ok=True)
-    errors = []
+    errors, errors_en = [], []
     for sky in ("observed_cloud", "clear"):
         target = CACHE / f"{DATASET}_{sky}_{lat:.4f}_{lon:.4f}_{d0}_{d1}_{STEP_MIN}min.csv"
         if not target.exists():
@@ -144,18 +146,22 @@ def fetch_cams(lat: float, lon: float, d0: date, d1: date) -> tuple[pd.DataFrame
                 target.unlink(missing_ok=True)
                 lines = [l.strip() for l in str(e).splitlines() if l.strip()]
                 msg = lines[0][:120] + (f" ({lines[1][:120]})" if len(lines) > 1 else "")
+                msg_en = msg
                 if "licence" in str(e).lower():
                     msg += " -> acceptă licența CC-BY pe pagina setului cams-solar-radiation-timeseries, tab-ul Download"
+                    msg_en += " -> accept the CC-BY licence on the cams-solar-radiation-timeseries page, Download tab"
                 errors.append(f"{sky}: {msg}")
+                errors_en.append(f"{sky}: {msg_en}")
                 continue
         try:
             df = parse_cams_csv(target, STEP_MIN)
         except Exception as e:
             errors.append(f"{sky}: {e}")
+            errors_en.append(f"{sky}: {e}")
             continue
         src = f"CAMS ADS {DATASET} ({'McClear + all-sky' if sky == 'observed_cloud' else 'McClear clear-sky'})"
-        return df, src, ""
-    return None, "", "CAMS ADS eșuat: " + " | ".join(errors)
+        return df, src, "", ""
+    return None, "", "CAMS ADS eșuat: " + " | ".join(errors), "CAMS ADS failed: " + " | ".join(errors_en)
 
 
 def local_clearsky(lat: float, lon: float, times: pd.DatetimeIndex) -> tuple[pd.DataFrame, str]:
@@ -223,16 +229,18 @@ def evaluate(kineis: list[dict], reference: str) -> list[dict]:
     results = []
     for (lat, lon, day), evs in sorted(groups.items(), key=lambda kv: str(kv[0])):
         evs.sort(key=lambda e: e["_t"])
-        ref_df, ref_src, why = None, "", ""
+        ref_df, ref_src, why, why_en = None, "", "", ""
         if lat is None or lon is None:
             why = "evenimentul kineis nu are lat/lon și lipsesc DEVICE_LAT/DEVICE_LON în .env"
+            why_en = "kineis event has no lat/lon and DEVICE_LAT/DEVICE_LON are missing from .env"
         else:
             if reference in ("auto", "cams"):
-                ref_df, ref_src, why = fetch_cams(lat, lon, day, day)
+                ref_df, ref_src, why, why_en = fetch_cams(lat, lon, day, day)
             if ref_df is None and reference in ("auto", "local"):
                 times = pd.date_range(pd.Timestamp(day, tz="UTC"), periods=24 * 60 // STEP_MIN + 1, freq=f"{STEP_MIN}min")
                 ref_df, ref_src = local_clearsky(lat, lon, times)
                 why = (why + "; " if why else "") + "folosesc rezerva locală"
+                why_en = (why_en + "; " if why_en else "") + "using the local fallback"
 
         rows = []
         for ev in evs:
@@ -259,6 +267,7 @@ def evaluate(kineis: list[dict], reference: str) -> list[dict]:
         rho = spearman([r["ref"] for r in day_rows], [r["light"] for r in day_rows]) if len(day_rows) >= MIN_PATTERN_N else math.nan
 
         ref_label = "CAMS" if ref_src.startswith("CAMS") else "local (nu CAMS)"
+        ref_label_en = "CAMS" if ref_src.startswith("CAMS") else "local (not CAMS)"
         for r in rows:
             ev, light = r["ev"], r["light"]
             d = ev.get("details") or {}
@@ -280,19 +289,26 @@ def evaluate(kineis: list[dict], reference: str) -> list[dict]:
             if d.get("scenario"):
                 details["scenario"] = d["scenario"]
 
+            # reason (română) și reason_en (engleză) se construiesc din aceleași valori
             if not valid_light(r):
                 status, reason = "unknown", "mesajul kineis nu are details.light valid"
+                reason_en = "kineis message has no valid details.light"
             elif math.isnan(r["ref"]):
                 status, reason = "unknown", f"date CAMS lipsă ({why or 'în afara intervalului'})"
+                reason_en = f"CAMS data missing ({why_en or 'outside the time range'})"
             elif r["elev"] < NIGHT_ELEV_DEG:
                 if light > NIGHT_BRIGHT_RAW:
                     status, reason = "warning", f"lumină {light}/255 noaptea (sursă artificială, senzor mutat sau date false)"
+                    reason_en = f"light {light}/255 at night (artificial source, moved sensor or false data)"
                 else:
                     status, reason = "ok", "noapte, senzor întunecat"
+                    reason_en = "night, sensor dark"
             elif r["ref"] < DAY_REF_WM2:
                 status, reason = "ok", "soare jos (răsărit/apus), comparație slabă"
+                reason_en = "low sun (sunrise/sunset), weak comparison"
             elif light <= DARK_RAW:
                 status, reason = "alert", f"senzor întunecat ziua: lumină {light}/255, clear-sky {ref_label} {r['ref']:.0f} W/m²"
+                reason_en = f"sensor dark during daytime: light {light}/255, clear-sky {ref_label_en} {r['ref']:.0f} W/m²"
             else:
                 ratio = (light / 255) / (r["ref"] / ref_max)
                 details["ratio"] = round(ratio, 3)
@@ -302,12 +318,17 @@ def evaluate(kineis: list[dict], reference: str) -> list[dict]:
                 if not math.isnan(ratio_med) and ratio < RATIO_DROP * ratio_med:
                     if not math.isnan(cloud_idx) and cloud_idx < CLOUDY_INDEX:
                         status, reason = "ok", "lumină scăzută, explicată de nori (CAMS all-sky)"
+                        reason_en = "low light, explained by clouds (CAMS all-sky)"
                     else:
                         status, reason = "warning", "lumină mult sub tiparul zilei (nori sau senzor parțial acoperit)"
+                        reason_en = "light far below the day's pattern (clouds or partly covered sensor)"
                 elif not math.isnan(rho) and rho < MIN_RHO:
                     status, reason = "warning", f"lumina nu urmează soarele în ziua asta (Spearman {rho:.2f})"
+                    reason_en = f"light does not follow the sun on this day (Spearman {rho:.2f})"
                 else:
                     status, reason = "ok", f"zi, lumina urmează tiparul clear-sky {ref_label}"
+                    reason_en = f"daytime, light follows the clear-sky {ref_label_en} pattern"
+            details["reason_en"] = reason_en
 
             results.append({
                 "time": ev["time"],
