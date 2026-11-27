@@ -1,0 +1,232 @@
+"""Ajutor pentru drill/run_drill.sh: pune iesirea REALA a modulelor pe ceasul exercitiului.
+
+Nu inventeaza evenimente. Ia liniile scrise de module si schimba doar:
+  - `time`: ora pe ceasul exercitiului (ora originala ramane in details.drill.original_time);
+  - `site`: locul pe care il joaca evenimentul (sau global);
+  - la Copernicus: lat/lon trec din amprenta produsului in details.drill.product_footprint.
+
+Subcomenzi:
+  galileo   IN OUT --t0 T --anchor first|first-alert --anchor-at MIN --until MIN [--after MIN] [--site S]
+  copernicus IN OUT --t0 T --at MIN [--site S] [--simulated]
+  cams      IN KINEIS OUT    copiaza liniile noi din IN, cu `site` luat din mesajul kineis verificat
+  verdict   DIR [--json]     verdictul pe loc, cu acelasi cod ca dashboard-ul (ruleaza cu dashboard/.venv)
+  plan      DIR              pasii de raspuns pentru sursele in alerta (docs/response-plan.md)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+SUBFRAME_S = 30  # un subcadru Galileo I/NAV = 30 s GST
+
+
+def parse_t(s: str) -> datetime:
+    return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def iso(t: datetime) -> str:
+    return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def read_jsonl(p: Path) -> list[dict]:
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip().startswith("{")]
+
+
+def append(out: Path, events: list[dict]) -> None:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("a", encoding="utf-8") as f:
+        for e in events:
+            f.write(json.dumps(e, ensure_ascii=False) + "\n")
+
+
+def cmd_galileo(a) -> int:
+    evs = read_jsonl(Path(a.inp))
+    if not evs:
+        sys.exit(f"EROARE: {a.inp} nu are evenimente Galileo")
+    if a.anchor == "first-alert":
+        idx = next((i for i, e in enumerate(evs) if e["status"] == "alert"), None)
+        if idx is None:
+            sys.exit("EROARE: rularea cu --tamper-svid nu a dat nicio alerta")
+    else:  # primul subcadru verificat (dupa pornirea OSNMAlib)
+        idx = next((i for i, e in enumerate(evs) if e["status"] == "ok"), 0)
+    t0 = parse_t(a.t0)
+    anchor = t0 + timedelta(minutes=a.anchor_at)
+    lo = t0 + timedelta(minutes=a.after) if a.after is not None else None
+    hi = t0 + timedelta(minutes=a.until)
+    out = []
+    for i, e in enumerate(evs):
+        t = anchor + timedelta(seconds=(i - idx) * SUBFRAME_S)
+        if t > hi or (lo is not None and t <= lo):
+            continue
+        e = dict(e)
+        d = dict(e.get("details") or {})
+        d["drill"] = {"original_time": e["time"], "subframe_index": i,
+                      "note": "real OSNMAlib output on a real recording, replayed on the drill clock"}
+        e["details"] = d
+        e["time"] = iso(t)
+        if a.site:
+            e["site"] = a.site
+        else:
+            e.pop("site", None)
+        out.append(e)
+    append(Path(a.out), out)
+    st = {}
+    for e in out:
+        st[e["status"]] = st.get(e["status"], 0) + 1
+    print(f"  galileo {'site=' + a.site if a.site else 'global'}: {len(out)} subcadre "
+          f"({', '.join(f'{k}={v}' for k, v in sorted(st.items())) or '-'}), "
+          f"ultimul {out[-1]['time'] + ' ' + out[-1]['status'] if out else '-'}")
+    return 0
+
+
+def cmd_copernicus(a) -> int:
+    lines = [x for x in Path(a.inp).read_text(encoding="utf-8").splitlines() if x.strip().startswith("{")]
+    if not lines:
+        sys.exit(f"EROARE: cop_verify.py nu a dat un eveniment in {a.inp}")
+    e = json.loads(lines[-1])
+    d = dict(e.get("details") or {})
+    drill = {"original_time": e["time"],
+             "note": "real cop_verify.py result; the product (tile in the name) stands in for the site's image"}
+    if "lat" in e:
+        drill["product_footprint"] = {"lat": e.pop("lat"), "lon": e.pop("lon")}
+    if a.simulated:
+        d["simulated"] = True
+        drill["attack"] = "copy modified on purpose by cop_verify.py tamper (staged attack)"
+    d["drill"] = drill
+    e["details"] = d
+    e["time"] = iso(parse_t(a.t0) + timedelta(minutes=a.at))
+    if a.site:
+        e["site"] = a.site
+        sys.path.insert(0, str(REPO / "dashboard"))
+        try:
+            from verdict import SITE_INFO  # noqa: PLC0415
+            e["lat"], e["lon"] = SITE_INFO[a.site]["lat"], SITE_INFO[a.site]["lon"]
+        except ImportError:
+            pass
+    append(Path(a.out), [e])
+    print(f"  copernicus {'site=' + a.site if a.site else 'global'}: {e['status']}: {e['reason']}")
+    return 0
+
+
+def cmd_cams(a) -> int:
+    """cams/check.py nu copiaza `site` din evenimentul kineis: fara asta, alerta CAMS a unui loc ar fi globala."""
+    sites = {}
+    for k in read_jsonl(Path(a.kineis)):
+        d = k.get("details") or {}
+        sites[(k.get("time"), d.get("counter"))] = k.get("site")
+    out = Path(a.out)
+    have = {(e["time"], (e.get("details") or {}).get("kineis_counter")) for e in read_jsonl(out)} if out.exists() else set()
+    new = []
+    for e in read_jsonl(Path(a.inp)):
+        d = e.get("details") or {}
+        key = (e["time"], d.get("kineis_counter"))
+        if key in have:
+            continue
+        site = sites.get((d.get("kineis_time"), d.get("kineis_counter")))
+        if site:
+            e["site"] = site
+        d["drill"] = {"note": "real cams/check.py output; `site` copied from the source kineis event"}
+        e["details"] = d
+        new.append(e)
+    append(out, new)
+    print(f"  cams: {len(new)} evenimente noi ({', '.join(sorted({e['status'] for e in new})) or '-'}), "
+          f"site din mesajul kineis")
+    return 0
+
+
+def _verdicts(directory: Path):
+    sys.path.insert(0, str(REPO / "dashboard"))
+    from events import SITES, load_events  # noqa: PLC0415
+    from verdict import STALE_DEFAULT_MIN as STALE, site_verdict  # noqa: PLC0415
+
+    res = load_events(directory)
+    now = res.events["time"].max().to_pydatetime() if not res.events.empty else datetime.now(timezone.utc)
+    return now, {s: site_verdict(res.events, s, now, STALE) for s in SITES}, res
+
+
+def cmd_verdict(a) -> int:
+    now, vs, res = _verdicts(Path(a.dir))
+    if a.json:
+        print(json.dumps({s: {"status": v["status"], "sources": {k: x["status"] for k, x in v["sources"].items()}}
+                          for s, v in vs.items()}))
+        return 0
+    print(f"  ceasul exercitiului: {now:%Y-%m-%d %H:%M:%S} UTC · {len(res.events)} evenimente"
+          + (f" · {len(res.rejected)} linii ignorate" if res.rejected else ""))
+    for s, v in vs.items():
+        parts = ", ".join(f"{src}={sv['status']}" + ("*" if sv["simulated"] else "")
+                          for src, sv in v["sources"].items())
+        print(f"  VERDICT {s:20s} {v['status'].upper():8s} ({parts})")
+    print("  (* = include date simulate)")
+    bad = []
+    for item in filter(None, (a.expect or "").split(",")):
+        key, _, want = item.partition("=")
+        site, _, src = key.partition(".")
+        got = vs[site]["status"] if not src else vs[site]["sources"].get(src, {}).get("status", "absent")
+        if got != want:
+            bad.append(f"{key}: astept {want}, este {got}")
+    if bad:
+        print("  VERIFICARE ESUATA: " + "; ".join(bad))
+        return 1
+    if a.expect:
+        print(f"  verificare: verdictele asteptate ({a.expect})")
+    return 0
+
+
+def cmd_plan(a) -> int:
+    sys.path.insert(0, str(REPO / "dashboard"))
+    from plan import load_plans  # noqa: PLC0415
+
+    _, vs, _ = _verdicts(Path(a.dir))
+    plans = load_plans()
+    shown = set()
+    for s, v in vs.items():
+        for src, sv in v["sources"].items():
+            if sv["status"] == "ok":
+                continue
+            key = src if sv["status"] == "alert" else sv["status"]
+            print(f"\n=== {s}: {src} {sv['status']} -> docs/response-plan.md, plan:{key}")
+            if key in shown:
+                print("  (aceiasi pasi ca mai sus)")
+                continue
+            shown.add(key)
+            for line in plans.get(key, "LIPSESTE din docs/response-plan.md").splitlines():
+                print("  " + line)
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    g = sub.add_parser("galileo")
+    g.add_argument("inp"), g.add_argument("out")
+    g.add_argument("--t0", required=True)
+    g.add_argument("--anchor", choices=["first", "first-alert"], default="first")
+    g.add_argument("--anchor-at", type=float, default=0.0, help="minutul din exercitiu al subcadrului ancora")
+    g.add_argument("--after", type=float, default=None, help="doar subcadrele de dupa acest minut")
+    g.add_argument("--until", type=float, required=True, help="doar subcadrele pana la acest minut")
+    g.add_argument("--site", default=None)
+    c = sub.add_parser("copernicus")
+    c.add_argument("inp"), c.add_argument("out")
+    c.add_argument("--t0", required=True)
+    c.add_argument("--at", type=float, required=True)
+    c.add_argument("--site", default=None)
+    c.add_argument("--simulated", action="store_true")
+    m = sub.add_parser("cams")
+    m.add_argument("inp"), m.add_argument("kineis"), m.add_argument("out")
+    v = sub.add_parser("verdict")
+    v.add_argument("dir")
+    v.add_argument("--json", action="store_true")
+    v.add_argument("--expect", default="", help="de exemplu constanta-terminal=alert,dobrogea-wind.kineis=ok")
+    p = sub.add_parser("plan")
+    p.add_argument("dir")
+    a = ap.parse_args()
+    return {"galileo": cmd_galileo, "copernicus": cmd_copernicus, "cams": cmd_cams, "verdict": cmd_verdict, "plan": cmd_plan}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

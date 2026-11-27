@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+# Exercitiul de criza pe doua locuri (docs/strategy.md, sectiunea 7), cu lanturile reale ale modulelor.
+#
+#   drill/run_drill.sh                  pas cu pas: Enter intre pasi (prezentare live)
+#   drill/run_drill.sh --pause 20       pauza de 20 s intre pasi, fara Enter
+#   drill/run_drill.sh --fast           fara pauze
+#   drill/run_drill.sh --stop-after 2   se opreste dupa pasul 2 (pentru verificare pe dashboard)
+#   drill/run_drill.sh --start 2026-11-26T10:00:00Z   ora T0 a exercitiului (implicit: ieri, 10:00 UTC)
+#
+# Scrie DOAR in data/events-drill/ (sterse si refacute la fiecare rulare) si in data/bridge-state-sim.json
+# (starea simularilor Kineis). Nu atinge data/events/, .env si nici placa.
+# Dashboard: ./dashboard/run.sh drill  (sau „data/events-drill” din bara laterala).
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$REPO"
+OUT="data/events-drill"
+WORK="$OUT/.work"
+PY_DASH="dashboard/.venv/bin/python"
+PY_GAL="galileo/.venv/bin/python"
+PY_COP="copernicus/.venv/bin/python"
+PY_CAMS="cams/.venv/bin/python"
+P="S2C_MSIL1C_20261101T151221_N0513_R139_T16DDJ_20261102T150522"
+ZIP_OK="copernicus/downloads/$P.SAFE.zip"
+ZIP_BAD="copernicus/downloads/$P.tampered.SAFE.zip"
+SITE_PORT="constanta-terminal"
+SITE_WIND="dobrogea-wind"
+# Locul declarat al kitului de teren in exercitiu (parcul eolian). Doar in mediul decodorului, nu in .env.
+WIND_LAT=44.580
+WIND_LON=28.550
+
+MODE="enter"; PAUSE=0; STOP_AFTER=99; START=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --fast) MODE="fast"; shift;;
+    --pause) MODE="sleep"; PAUSE="$2"; shift 2;;
+    --stop-after) STOP_AFTER="$2"; shift 2;;
+    --start) START="$2"; shift 2;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0;;
+    *) echo "Optiune necunoscuta: $1 (vezi --help)" >&2; exit 2;;
+  esac
+done
+if [ "$MODE" = "enter" ] && [ ! -t 0 ]; then MODE="fast"; fi
+
+for py in "$PY_DASH" "$PY_GAL" "$PY_COP" "$PY_CAMS"; do
+  [ -x "$py" ] || { echo "EROARE: lipseste $py (vezi README-ul modulului)" >&2; exit 1; }
+done
+for f in "$ZIP_OK" "$ZIP_BAD"; do
+  [ -f "$f" ] || { echo "EROARE: lipseste $f (vezi copernicus/README.md: download, apoi tamper)" >&2; exit 1; }
+done
+
+# T0: implicit ieri, 10:00 UTC (zi, iar CAMS are date reale doar pana ieri).
+if [ -z "$START" ]; then
+  START="$(python3 -c 'from datetime import datetime,timedelta,timezone as z; print((datetime.now(z.utc)-timedelta(days=1)).strftime("%Y-%m-%dT10:00:00Z"))')"
+fi
+python3 -c "import sys,datetime; datetime.datetime.strptime(sys.argv[1],'%Y-%m-%dT%H:%M:%SZ')" "$START" \
+  || { echo "EROARE: --start trebuie sa fie de forma 2026-11-26T10:00:00Z" >&2; exit 2; }
+tplus() { python3 -c "import sys;from datetime import datetime,timedelta as d;print((datetime.strptime(sys.argv[1],'%Y-%m-%dT%H:%M:%SZ')+d(minutes=float(sys.argv[2]))).strftime(sys.argv[3] if len(sys.argv)>3 else '%Y-%m-%dT%H:%M:%SZ'))" "$START" "$@"; }
+
+# Cheie HMAC doar pentru exercitiu: aleatoare, numai in mediul acestui proces, neafisata si nescrisa pe disc.
+# Decodorul o ia din mediu inaintea celei din .env. Pe date simulate merge orice cheie (bridge/README.md).
+# Fiind noua la fiecare rulare, decodorul porneste contorul simularii de la zero: rulari repetabile.
+KINEIS_HMAC_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+export KINEIS_HMAC_KEY
+
+say()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
+run()  { printf '  \033[36m$ %s\033[0m\n' "$*"; "$@"; }
+pause() {
+  case "$MODE" in
+    fast) ;;
+    sleep) echo "  ... $PAUSE s"; sleep "$PAUSE";;
+    enter) read -r -p "  [Enter] pasul urmator " _;;
+  esac
+}
+verdict() { "$PY_DASH" drill/replay.py verdict "$OUT" --expect "$1"; }
+gal_window() {  # $1 = de la minutul (exclusiv), $2 = pana la minutul (inclusiv)
+  local after=()
+  [ -n "$1" ] && after=(--after "$1")
+  python3 drill/replay.py galileo "$WORK/galileo_clean.jsonl" "$OUT/galileo.jsonl" --t0 "$START" \
+    --anchor first --anchor-at 0 ${after[@]+"${after[@]}"} --until "$2"
+  python3 drill/replay.py galileo "$WORK/galileo_tamper19.jsonl" "$OUT/galileo.jsonl" --t0 "$START" \
+    --anchor first-alert --anchor-at 21 ${after[@]+"${after[@]}"} --until "$2" --site "$SITE_PORT"
+}
+decode() {  # mesajele simulate de pe stdin -> decodorul real -> $OUT/kineis.jsonl
+  DEVICE_LAT=$WIND_LAT DEVICE_LON=$WIND_LON python3 bridge/decoder.py stdin \
+    --state data/bridge-state-sim.json --site "$SITE_WIND" --events "$OUT/kineis.jsonl"
+}
+cams_check() {  # CAMS real pe evenimentele kineis rezultate; `site` vine din mesajul kineis (vezi replay.py cams)
+  run "$PY_CAMS" cams/check.py --input "$OUT/kineis.jsonl" --out "$WORK/cams_raw.jsonl" || true
+  python3 drill/replay.py cams "$WORK/cams_raw.jsonl" "$OUT/kineis.jsonl" "$OUT/cams.jsonl"
+}
+done_step() { [ "$1" -ge "$STOP_AFTER" ] && { say "Oprit dupa pasul $1 (--stop-after)."; exit 0; }; return 0; }
+
+say "TrueSignal: exercitiu de criza pe doua locuri (T0 = $START, mod $MODE)"
+echo "  Locuri: $SITE_PORT (terminalul din portul Constanta), $SITE_WIND (parcul eolian, kitul Kineis)"
+echo "  Iesire: $OUT/  ·  dashboard: ./dashboard/run.sh drill"
+rm -rf "$OUT"
+mkdir -p "$WORK"
+
+say "Pregatire: lanturile reale ruleaza o data, iesirea lor e pusa pe ceasul exercitiului"
+echo "  Galileo: OSNMAlib pe inregistrarea reala Septentrio, curata (global) si cu E19 modificat (simulat, terminalul)."
+run "$PY_GAL" galileo/run_osnma.py sbf --out "$WORK/galileo_clean.jsonl" | tail -1
+run "$PY_GAL" galileo/run_osnma.py sbf --tamper-svid 19 --out "$WORK/galileo_tamper19.jsonl" | tail -1
+echo "  Kineis: simulatorul lui reidu semneaza 6 mesaje (3 bune, 1 modificat, 1 repetat, 1 bun), la 10 min."
+printf '  \033[36m$ %s\033[0m\n' "python3 bridge/simulate.py demo --start $START > $WORK/kineis_demo_msgs.jsonl"
+python3 bridge/simulate.py demo --start "$START" > "$WORK/kineis_demo_msgs.jsonl"
+
+# ---------------------------------------------------------------- pasul 0
+say "Pasul 0 · T0 .. T0+20 min · ambele locuri · totul normal"
+gal_window "" 20
+run "$PY_COP" copernicus/cop_verify.py verify "$ZIP_OK" --no-write > "$WORK/cop_original.txt" || true
+python3 drill/replay.py copernicus "$WORK/cop_original.txt" "$OUT/copernicus.jsonl" --t0 "$START" --at 1
+printf '  \033[36m$ %s\033[0m\n' "head -3 kineis_demo_msgs.jsonl | python3 bridge/decoder.py stdin --state data/bridge-state-sim.json --site $SITE_WIND --events $OUT/kineis.jsonl"
+head -3 "$WORK/kineis_demo_msgs.jsonl" | decode
+cams_check
+verdict "$SITE_PORT=ok,$SITE_PORT.kineis=absent,$SITE_PORT.cams=absent,$SITE_WIND=ok"
+done_step 0; pause
+
+# ---------------------------------------------------------------- pasul 1
+say "Pasul 1 · T0+21 min · $SITE_PORT · OSNMA nu mai verifica tag-urile lui E19 (falsificare simulata)"
+gal_window 20 22
+verdict "$SITE_PORT=alert,$SITE_PORT.galileo=alert,$SITE_WIND=ok,$SITE_WIND.galileo=ok"
+done_step 1; pause
+
+# ---------------------------------------------------------------- pasul 2
+say "Pasul 2 · T0+24 min · $SITE_PORT · imaginea Sentinel-2 primita pentru raport e modificata"
+gal_window 22 24
+run "$PY_COP" copernicus/cop_verify.py verify "$ZIP_BAD" --no-write > "$WORK/cop_tampered.txt" || true
+python3 drill/replay.py copernicus "$WORK/cop_tampered.txt" "$OUT/copernicus.jsonl" --t0 "$START" --at 24 \
+  --site "$SITE_PORT" --simulated
+verdict "$SITE_PORT=alert,$SITE_PORT.copernicus=alert,$SITE_WIND=ok,$SITE_WIND.copernicus=ok"
+done_step 2; pause
+
+# ---------------------------------------------------------------- pasul 3
+say "Pasul 3 · T0+30 .. T0+40 min · $SITE_WIND · un mesaj Kineis modificat, apoi unul vechi retrimis"
+gal_window 24 40
+printf '  \033[36m$ %s\033[0m\n' "sed -n 4,5p kineis_demo_msgs.jsonl | python3 bridge/decoder.py stdin ... --site $SITE_WIND"
+sed -n 4,5p "$WORK/kineis_demo_msgs.jsonl" | decode
+cams_check
+verdict "$SITE_PORT=alert,$SITE_WIND=alert,$SITE_WIND.kineis=alert"
+done_step 3; pause
+
+# ---------------------------------------------------------------- pasul 4
+COVER="$(tplus 55 %H:%M)-$(tplus 85 %H:%M)"
+say "Pasul 4 · T0+50 .. T0+70 min · $SITE_WIND · senzorul e acoperit ziua ($COVER UTC), desi mesajele sunt autentice"
+gal_window 40 70
+printf '  \033[36m$ %s\033[0m\n' "sed -n 6p kineis_demo_msgs.jsonl | python3 bridge/decoder.py stdin ... --site $SITE_WIND"
+sed -n 6p "$WORK/kineis_demo_msgs.jsonl" | decode
+printf '  \033[36m$ %s\033[0m\n' "python3 bridge/simulate.py day --start $(tplus 60) --hours 0.17 --step 10 --covered $COVER | python3 bridge/decoder.py stdin ... --site $SITE_WIND"
+python3 bridge/simulate.py day --start "$(tplus 60)" --hours 0.17 --step 10 --covered "$COVER" | decode
+cams_check
+verdict "$SITE_PORT=alert,$SITE_PORT.cams=absent,$SITE_WIND=alert,$SITE_WIND.kineis=ok,$SITE_WIND.cams=alert"
+done_step 4; pause
+
+# ---------------------------------------------------------------- pasul 5
+say "Pasul 5 · ambele locuri · operatorul urmeaza planul de raspuns (docs/response-plan.md)"
+"$PY_DASH" drill/replay.py plan "$OUT"
+verdict "$SITE_PORT=alert,$SITE_WIND=alert"
+
+say "Gata. Simulat: falsificarea E19, copia Sentinel modificata, toate mesajele Kineis. Real: OSNMAlib pe o"
+echo "  inregistrare reala, verificarea Copernicus pe un produs real, decodorul HMAC, CAMS/pvlib pe ora si locul mesajelor."
+echo "  Fisa verdictului per loc: butoanele de export din dashboard."

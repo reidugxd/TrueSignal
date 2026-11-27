@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pandas as pd
 
-SOURCES = ["galileo", "copernicus", "kineis", "cams"]
+SOURCES = ["galileo", "copernicus", "kineis", "cams", "egnos"]
+# Locurile monitorizate (contracts/README.md, „Locuri”). Un eveniment fara `site` e global.
+SITES = ["constanta-terminal", "dobrogea-wind"]
 STATUSES = ["ok", "warning", "alert", "unknown"]
 # Ordinea de gravitate, pentru starea generala: alert > warning > unknown > ok.
 SEVERITY = {"ok": 0, "unknown": 1, "warning": 2, "alert": 3}
@@ -17,7 +19,7 @@ SEVERITY = {"ok": 0, "unknown": 1, "warning": 2, "alert": 3}
 # Toleranta pentru ceasuri usor decalate; peste ea, un `time` din viitor e respins (C2).
 MAX_FUTURE = timedelta(minutes=5)
 
-COLUMNS = ["time", "source", "status", "reason", "lat", "lon", "simulated", "details", "file", "line"]
+COLUMNS = ["time", "source", "site", "status", "reason", "lat", "lon", "simulated", "details", "file", "line"]
 
 
 @dataclass
@@ -69,6 +71,10 @@ def parse_line(raw: str, now: datetime | None = None) -> tuple[dict | None, str 
         return None, f"time invalid: {obj.get('time')!r}"
     if now is not None and t > now + MAX_FUTURE:
         return None, f"time in viitor: {obj.get('time')!r} (acum {now:%Y-%m-%dT%H:%M:%SZ})"
+    site = obj.get("site")
+    if site is not None and site not in SITES:
+        # nu o tratam ca globala: alerta unui loc necunoscut nu trebuie sa se intinda peste toate locurile
+        return None, f"site necunoscut: {site!r}"
     details = obj.get("details")
     if not isinstance(details, dict):
         details = {}
@@ -79,6 +85,7 @@ def parse_line(raw: str, now: datetime | None = None) -> tuple[dict | None, str 
     return {
         "time": t,
         "source": source,
+        "site": site,
         "status": status,
         "reason": reason if isinstance(reason, str) else "",
         "lat": lat,

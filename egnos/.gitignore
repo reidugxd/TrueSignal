@@ -1,0 +1,5 @@
+cache/
+__pycache__/
+sim/
+# documentatie EDAS pentru utilizatori inregistrati (nu se publica)
+docs/

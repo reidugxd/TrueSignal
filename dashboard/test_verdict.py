@@ -1,0 +1,118 @@
+"""Teste pentru verdictul pe loc: python -m unittest dashboard/test_verdict.py (din dashboard/.venv)."""
+
+import json
+import sys
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import pandas as pd  # noqa: E402
+
+from events import parse_line  # noqa: E402
+from plan import load_plans  # noqa: E402
+from verdict import sheet_markdown, site_verdict, verdict_sheet  # noqa: E402
+
+NOW = datetime(2026, 11, 28, 10, 30, tzinfo=timezone.utc)
+LIMITS = {"galileo": 2, "copernicus": 1440, "kineis": 15, "cams": 15, "egnos": 5}
+
+
+def frame(*events):
+    rows = []
+    for i, e in enumerate(events):
+        ev, why = parse_line(json.dumps(e))
+        assert ev is not None, why
+        ev["file"], ev["line"] = "t.jsonl", i + 1
+        rows.append(ev)
+    df = pd.DataFrame(rows)
+    df["time"] = pd.to_datetime(df["time"], utc=True)
+    return df.sort_values("time", kind="stable").reset_index(drop=True)
+
+
+def ev(src, status, t, site=None, **details):
+    e = {"time": t, "source": src, "status": status, "reason": f"{src} {status}", "details": details}
+    if site:
+        e["site"] = site
+    return e
+
+
+ALL_OK = [ev("galileo", "ok", "2026-11-28T10:29:30Z"), ev("copernicus", "ok", "2026-11-28T10:00:00Z"),
+          ev("kineis", "ok", "2026-11-28T10:25:00Z", site="dobrogea-wind"),
+          ev("cams", "ok", "2026-11-28T10:25:00Z", site="dobrogea-wind")]
+
+
+class Verdict(unittest.TestCase):
+    def test_all_ok_both_sites(self):
+        df = frame(*ALL_OK)
+        self.assertEqual(site_verdict(df, "constanta-terminal", NOW, LIMITS)["status"], "ok")
+        v = site_verdict(df, "dobrogea-wind", NOW, LIMITS)
+        self.assertEqual(v["status"], "ok")
+        self.assertEqual((v["live"], v["total"]), (4, 4))
+
+    def test_site_alert_stays_on_its_site(self):
+        df = frame(*ALL_OK, ev("galileo", "alert", "2026-11-28T10:29:00Z", site="constanta-terminal"))
+        self.assertEqual(site_verdict(df, "constanta-terminal", NOW, LIMITS)["status"], "alert")
+        self.assertEqual(site_verdict(df, "dobrogea-wind", NOW, LIMITS)["status"], "ok")
+
+    def test_global_ok_does_not_hide_site_alert(self):
+        # alerta locului e mai veche decat ultimul ok global: ramane alert
+        df = frame(ev("galileo", "alert", "2026-11-28T10:29:00Z", site="constanta-terminal"),
+                   ev("galileo", "ok", "2026-11-28T10:29:30Z"), ev("copernicus", "ok", "2026-11-28T10:00:00Z"))
+        v = site_verdict(df, "constanta-terminal", NOW, LIMITS)
+        self.assertEqual(v["sources"]["galileo"]["status"], "alert")
+        self.assertEqual(v["sources"]["galileo"]["decided_by"], "site")
+
+    def test_global_alert_reaches_every_site(self):
+        df = frame(*ALL_OK, ev("copernicus", "alert", "2026-11-28T10:10:00Z"))
+        for s in ("constanta-terminal", "dobrogea-wind"):
+            self.assertEqual(site_verdict(df, s, NOW, LIMITS)["status"], "alert")
+
+    def test_severity_order(self):
+        df = frame(*ALL_OK[:2], ev("kineis", "warning", "2026-11-28T10:25:00Z", site="dobrogea-wind"))
+        v = site_verdict(df, "dobrogea-wind", NOW, LIMITS)
+        self.assertEqual(v["sources"]["cams"]["status"], "unknown")  # monitorizata, fara evenimente
+        self.assertEqual(v["status"], "warning")  # warning > unknown
+
+    def test_stale_source_is_unknown(self):
+        df = frame(ev("galileo", "ok", "2026-11-28T10:20:00Z"), ev("copernicus", "ok", "2026-11-28T10:00:00Z"))
+        v = site_verdict(df, "constanta-terminal", NOW, LIMITS)
+        self.assertEqual(v["sources"]["galileo"]["status"], "unknown")
+        self.assertEqual(v["status"], "unknown")
+
+    def test_unmonitored_source_ignored_until_it_has_events(self):
+        df = frame(*ALL_OK)
+        self.assertNotIn("kineis", site_verdict(df, "constanta-terminal", NOW, LIMITS)["sources"])
+        df = frame(*ALL_OK, ev("egnos", "alert", "2026-11-28T10:29:00Z"))
+        self.assertEqual(site_verdict(df, "constanta-terminal", NOW, LIMITS)["status"], "alert")
+
+    def test_since_is_start_of_current_status(self):
+        df = frame(ev("galileo", "ok", "2026-11-28T10:28:00Z", site="constanta-terminal"),
+                   ev("galileo", "alert", "2026-11-28T10:28:30Z", site="constanta-terminal"),
+                   ev("galileo", "alert", "2026-11-28T10:29:30Z", site="constanta-terminal"))
+        v = site_verdict(df, "constanta-terminal", NOW, LIMITS)
+        self.assertEqual(pd.Timestamp(v["sources"]["galileo"]["since"]), pd.Timestamp("2026-11-28T10:28:30Z"))
+
+    def test_unknown_site_rejected(self):
+        ev_, why = parse_line(json.dumps(ev("kineis", "ok", "2026-11-28T10:00:00Z", site="elsewhere")))
+        self.assertIsNone(ev_)
+        self.assertIn("site", why)
+
+    def test_sheet_has_plan_and_simulated(self):
+        df = frame(*ALL_OK, ev("cams", "alert", "2026-11-28T10:28:00Z", site="dobrogea-wind", simulated=True))
+        plans = load_plans()
+        sheet = verdict_sheet(site_verdict(df, "dobrogea-wind", NOW, LIMITS), NOW, "test", "t", plans)
+        self.assertEqual(sheet["verdict"], "alert")
+        self.assertEqual(sheet["simulated_sources"], ["cams"])
+        self.assertIn("cams", sheet["response_plan"])
+        self.assertTrue(sheet["response_plan"]["cams"])
+        self.assertIn("Verdict sheet", sheet_markdown(sheet))
+
+    def test_plan_has_every_alert_type(self):
+        plans = load_plans()
+        for k in ("galileo", "copernicus", "kineis", "cams", "egnos", "warning", "unknown"):
+            self.assertIn(k, plans)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,62 @@
+# Exercițiul de criză pe două locuri
+
+Scenariul din `docs/strategy.md`, secțiunea 7, jucat pe terminalul din portul Constanța (`constanta-terminal`) și pe parcul eolian din Dobrogea (`dobrogea-wind`), cu lanțurile **reale** ale modulelor.
+
+## Pornire
+
+```bash
+./dashboard/run.sh drill            # dashboard-ul pe data/events-drill/, într-un terminal
+drill/run_drill.sh                  # alt terminal: Enter între pași (prezentare live)
+drill/run_drill.sh --pause 20       # pauză de 20 s între pași, fără Enter
+drill/run_drill.sh --fast           # fără pauze (~25 s, din care Copernicus cere rețea)
+drill/run_drill.sh --stop-after 2   # se oprește după pasul 2
+drill/run_drill.sh --start 2026-11-26T10:00:00Z   # T0; implicit ieri, 10:00 UTC
+```
+
+Fără terminal interactiv, modul cu Enter devine `--fast`.
+
+Cere mediile modulelor deja create (`galileo/.venv`, `copernicus/.venv`, `cams/.venv`, `dashboard/.venv`), plus produsul Copernicus și copia lui modificată în `copernicus/downloads/` (vezi `copernicus/README.md`).
+
+## Ce scrie
+
+- `data/events-drill/*.jsonl`: șterse și refăcute la fiecare rulare. `data/events/`, cu datele reale, nu e atins.
+- `data/events-drill/.work/`: ieșirea brută a modulelor, înainte să fie pusă pe ceasul exercițiului.
+- `data/bridge-state-sim.json`: starea simulărilor Kineis (aceeași ca în `bridge/README.md`).
+
+**Cheia Kineis.** Scriptul generează la fiecare rulare o cheie HMAC doar pentru exercițiu. Cheia stă numai în mediul procesului: nu e afișată, nu e scrisă pe disc și nu atinge `.env`. Decodorul o ia din mediu înaintea celei din `.env`. Fiind nouă la fiecare rulare, decodorul pornește contorul simulării de la zero, deci rularea e repetabilă. Pe date simulate merge orice cheie. Pentru placa reală contează doar cheia din `.env`.
+
+## Pașii
+
+Ceasul exercițiului începe la T0. Dashboard-ul îl folosește ca „acum”, iar limitele de vechime rămân pornite.
+
+| Pas | Ceas | Loc | Ce rulează | Verdict așteptat (verificat de script) |
+| --- | --- | --- | --- | --- |
+| pregătire | | | `galileo/run_osnma.py sbf` (curat) și `sbf --tamper-svid 19`; `bridge/simulate.py demo --start T0` | |
+| 0 | T0 .. +20 min | ambele | Galileo: subcadrele reale. `cop_verify.py verify` pe original. Mesajele Kineis 1–3 prin `bridge/decoder.py --site dobrogea-wind`. `cams/check.py` | Constanța `ok` (2 din 2), Dobrogea `ok` (4 din 4) |
+| 1 | +21 min | Constanța | tag-urile lui E19 nu se mai verifică | Constanța `alert` (Galileo), Dobrogea `ok` |
+| 2 | +24 min | Constanța | `cop_verify.py verify` pe copia modificată (banda B04) | Constanța `alert` (Galileo, Copernicus), Dobrogea `ok` |
+| 3 | +30 .. +40 min | Dobrogea | mesajul Kineis 4 (modificat) și 5 (vechi, retrimis) | Dobrogea `alert` (Kineis); CAMS devine `unknown`, vechi: mesajele respinse nu primesc verificare CAMS |
+| 4 | +50 .. +70 min | Dobrogea | mesajul 6 (bun), apoi `simulate.py day --covered`: mesaje autentice cu senzorul acoperit. `cams/check.py` | Dobrogea `alert` (CAMS: senzor întunecat ziua), Kineis `ok`; Constanța `alert` |
+| 5 | | ambele | pașii din `docs/response-plan.md` pentru fiecare sursă în alertă | neschimbat |
+
+După fiecare pas, scriptul calculează verdictul cu același cod ca dashboard-ul (`dashboard/verdict.py`). Dacă nu e cel așteptat, scrie `VERIFICARE ESUATA` și se oprește.
+
+## Ce e real și ce e simulat
+
+| Sursă | Real | Simulat | `site` |
+| --- | --- | --- | --- |
+| Galileo, global | OSNMAlib pe înregistrarea reală Septentrio (12 dec. 2025), verificare reală | doar ora: subcadrele (30 s) sunt puse pe ceasul exercițiului | global: joacă rolul fluxului galmon, intră la ambele locuri |
+| Galileo, terminal | aceeași verificare reală | efemeridele lui E19 modificate (`--tamper-svid 19`), marcat `simulated` | `constanta-terminal` |
+| Copernicus | `cop_verify.py verify` real, pe un produs Sentinel-2 real, cu catalogul și urma semnată CDSE | copia modificată (atac jucat, marcat `simulated`). Produsul e tile-ul T16DDJ, nu portul Constanța: ține locul imaginii portului | original global; copia la `constanta-terminal` |
+| Kineis | decodorul real (HMAC, contor) | toate mesajele (`simulate.py`), marcate `simulated` | `dobrogea-wind` |
+| CAMS | `cams/check.py` real, cu CAMS ADS (McClear și all-sky) când e cheie și rețea, altfel pvlib local, marcat în `ref_source` | preia `simulated` de la mesajele Kineis | `dobrogea-wind`, copiat din mesajul Kineis |
+
+Ce schimbă `replay.py` în ieșirea modulelor, și nimic altceva: `time` (ora originală rămâne în `details.drill.original_time`), `site`, iar la Copernicus `lat`/`lon` (amprenta reală a produsului rămâne în `details.drill.product_footprint`).
+
+**Decizia pentru Galileo.** Alerta Galileo are `site: constanta-terminal`, nu e globală. O falsificare globală ar fi dus și parcul eolian în `alert`, contrar scenariului. Modificarea modelează ce ar vedea un receptor OSNMA din port. Nu avem un asemenea receptor, de aceea alerta e marcată `simulated`. Fluxul global rămâne `ok`, iar dashboard-ul nu lasă un `ok` global să ascundă alerta locului.
+
+## Ce nu e testat
+
+- Modul cu Enter și `--pause` nu au fost rulate (doar `--fast` și `--stop-after`).
+- Fără rețea, `cop_verify.py` folosește metadatele din cache și dă cel mult `warning`, iar CAMS trece pe pvlib. Scriptul s-ar opri atunci cu `VERIFICARE ESUATA` la pasul 0.
+- Un `--start` noaptea face CAMS să nu dea `alert` la pasul 4 (pe întuneric, un senzor întunecat e normal).

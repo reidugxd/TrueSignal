@@ -1,6 +1,6 @@
 # Dashboard TrueSignal
 
-Dashboard Streamlit pentru cele patru surse din contract (`galileo`, `copernicus`, `kineis`, `cams`): starea fiecărei surse, starea generală, cronologia evenimentelor, lumina senzorului Kineis, lista alertelor, harta și liniile ignorate.
+Dashboard Streamlit pentru sursele din contract (`galileo`, `copernicus`, `kineis`, `cams`, plus `egnos` extra): **verdictul pe fiecare loc** (`constanta-terminal`, `dobrogea-wind`), filtrul pe loc, starea fiecărei surse, cronologia, lumina senzorului Kineis, alertele cu pașii de răspuns din `docs/response-plan.md`, harta cu cele două locuri, fișa verdictului exportabilă și liniile ignorate.
 
 ## Pornire
 
@@ -18,11 +18,17 @@ Cu datele de probă selectate din start:
 ./dashboard/run.sh mock
 ```
 
+Pe exercițiul de criză (`drill/run_drill.sh` scrie în `data/events-drill/`):
+
+```bash
+./dashboard/run.sh drill
+```
+
 Alte opțiuni Streamlit merg după, de exemplu `./dashboard/run.sh --server.port 8502`.
 
 ## Ce citește
 
-- Implicit `data/events/*.jsonl` (formatul din `contracts/README.md`). Din bara laterală se poate trece pe `dashboard/mock/`.
+- Implicit `data/events/*.jsonl` (formatul din `contracts/README.md`). Din bara laterală se poate trece pe `data/events-drill/` (exercițiul) sau pe `dashboard/mock/`.
 - `dashboard/mock/` are evenimente simulate pentru toate sursele, cu toate statusurile, plus câteva linii invalide puse intenționat, ca să se vadă că sunt ignorate.
 - Fișierele se recitesc la fiecare reîmprospătare (implicit la 5 s, se schimbă din bara laterală). Liniile noi apar fără reîncărcarea paginii.
 
@@ -34,7 +40,13 @@ Alte opțiuni Streamlit merg după, de exemplu `./dashboard/run.sh --server.port
 - Pe datele live, o linie cu `time` mai târziu de acum + 5 min e respinsă și apare în „Ignored lines”: altfel ar rămâne mereu „ultimul” eveniment și ar ascunde alertele de după.
 - În modul mock, „acum” este ceasul demo (ultimul eveniment din `dashboard/mock/`), iar limitele de vechime sunt oprite implicit.
 - `reason` se afișează ca text simplu, fără Markdown, pentru că vine din fișiere pe care le poate scrie oricine are acces local.
-- Starea generală e cea mai gravă: `alert` > `warning` > `unknown` > `ok`.
+- **Verdictul pe loc** (`verdict.py`): pentru fiecare loc și sursă se iau separat ultimul eveniment al locului și ultimul eveniment global (fără `site`), fiecare cu limita lui de vechime; starea sursei e cea mai gravă dintre ele, iar verdictul locului e cea mai gravă dintre surse: `alert` > `warning` > `unknown` > `ok`. Un `ok` global nu ascunde o alertă a locului. Sursele monitorizate pe loc: terminalul `galileo`, `copernicus`; parcul eolian `galileo`, `copernicus`, `kineis`, `cams`. O sursă monitorizată fără evenimente e `unknown`. Una nemonitorizată intră în verdict doar dacă are evenimente pentru loc.
+- Starea generală e cea mai gravă dintre verdictele locurilor afișate.
+- Filtrul „Site” arată un singur loc: verdictul lui, sursele lui (ale locului plus cele globale), cronologia și alertele lui.
+- Lângă fiecare sursă care nu e `ok` și sub lista de alerte apar pașii din `docs/response-plan.md` (secțiunile marcate `<!-- plan:... -->`, citite de `plan.py`).
+- **Fișa verdictului** (butoanele de sub fiecare loc, Markdown sau JSON): verdictul, regula, ce surse, ce stare, de când, local sau global, ce e simulat, dovezile din `details` cu fișierul și linia, ce nu știm despre fiecare sursă, pașii de răspuns și un loc pentru decizia omului. E o ciornă de dovezi pentru audit, nu conformitate NIS2.
+- Pe exercițiu, „acum” e ceasul exercițiului (ultimul eveniment din `data/events-drill/`), iar limitele de vechime rămân pornite.
+- O linie cu `site` necunoscut e ignorată, nu tratată ca globală.
 - Evenimentele cu `details.simulated: true` sunt marcate 🧪 SIMULATED pe carduri, triunghi în cronologie, coloană în tabele și pe hartă. Se pot ascunde din bara laterală.
 - Liniile invalide nu opresc aplicația. Apar în „Ignored lines” cu fișierul, linia și motivul.
 - Pe hartă apare cel mai recent eveniment pentru fiecare sursă și loc. Sursele din același loc sunt decalate puțin, ca să se vadă toate. Harta de fundal se încarcă de pe internet.
@@ -43,5 +55,8 @@ Alte opțiuni Streamlit merg după, de exemplu `./dashboard/run.sh --server.port
 
 - `app.py`: interfața.
 - `events.py`: citirea și validarea liniilor.
+- `verdict.py`: verdictul pe loc, locurile (`SITE_INFO`), limitele de vechime implicite și fișa verdictului.
+- `plan.py`: citește pașii din `docs/response-plan.md`.
+- `test_verdict.py`: teste (`cd dashboard && .venv/bin/python -m unittest test_verdict.py`).
 - `run.sh`: pornirea, cu crearea mediului la nevoie.
 - `mock/`: date de probă.
