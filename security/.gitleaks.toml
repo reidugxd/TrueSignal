@@ -1,0 +1,26 @@
+# Config gitleaks pentru TrueSignal (gitleaks 8.30).
+# Regulile implicite rămân active; doar excludem foldere mari sau generate,
+# plus fișierele care TREBUIE să conțină secrete și sunt ignorate de git (.env, secrets.h).
+# Pentru ele, security/scan.sh verifică separat că sunt ignorate și că nu apar în istoric.
+
+title = "TrueSignal gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Foldere generate sau de terți și secretele locale (verificate separat)"
+paths = [
+  '''(^|/)\.venv/''',
+  '''(^|/)__pycache__/''',
+  '''^galileo/vendor/''',
+  '''^galileo/\.runs/''',
+  '''^copernicus/downloads/''',
+  '''^cams/cache/''',
+  '''^cams/sim/''',
+  '''^data/''',
+  '''^security/reports/''',
+  '''(^|/)\.env$''',
+  '''^firmware/TrueSignal/secrets\.h$''',
+  '''^\.git/''',
+]
