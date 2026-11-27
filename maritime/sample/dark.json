@@ -1,0 +1,110 @@
+{
+ "_truesignal": {
+  "simulated": true,
+  "scenario": "dark",
+  "interval": [
+   "2026-11-08",
+   "2026-11-22"
+  ],
+  "format": "GFW API v3 4Wings report, format=JSON, group-by=FLAG, temporal-resolution=HOURLY, spatial-resolution=HIGH; o cerere cu filters[0]=matched='true', una cu matched='false'",
+  "note": "a doua trecere are 2 nave fără AIS în radă -> warning"
+ },
+ "matched=true": {
+  "total": 1,
+  "limit": null,
+  "offset": null,
+  "nextOffset": null,
+  "metadata": {},
+  "entries": [
+   {
+    "public-global-sar-presence:v5.0": [
+     {
+      "date": "2026-11-16 04:00",
+      "detections": 1,
+      "flag": "MLT",
+      "lat": 44.12,
+      "lon": 28.78,
+      "vesselIDs": 1
+     },
+     {
+      "date": "2026-11-16 04:00",
+      "detections": 1,
+      "flag": "LBR",
+      "lat": 44.14,
+      "lon": 28.82,
+      "vesselIDs": 1
+     },
+     {
+      "date": "2026-11-16 04:00",
+      "detections": 1,
+      "flag": "MLT",
+      "lat": 44.09,
+      "lon": 28.86,
+      "vesselIDs": 1
+     },
+     {
+      "date": "2026-11-16 04:00",
+      "detections": 1,
+      "flag": "PAN",
+      "lat": 44.17,
+      "lon": 28.74,
+      "vesselIDs": 1
+     },
+     {
+      "date": "2026-11-19 15:00",
+      "detections": 1,
+      "flag": "MLT",
+      "lat": 44.12,
+      "lon": 28.79,
+      "vesselIDs": 1
+     },
+     {
+      "date": "2026-11-19 15:00",
+      "detections": 1,
+      "flag": "MHL",
+      "lat": 44.06,
+      "lon": 28.84,
+      "vesselIDs": 1
+     },
+     {
+      "date": "2026-11-19 15:00",
+      "detections": 1,
+      "flag": "TUR",
+      "lat": 44.15,
+      "lon": 28.9,
+      "vesselIDs": 1
+     }
+    ]
+   }
+  ]
+ },
+ "matched=false": {
+  "total": 1,
+  "limit": null,
+  "offset": null,
+  "nextOffset": null,
+  "metadata": {},
+  "entries": [
+   {
+    "public-global-sar-presence:v5.0": [
+     {
+      "date": "2026-11-19 15:00",
+      "detections": 1,
+      "flag": "",
+      "lat": 44.1,
+      "lon": 28.88,
+      "vesselIDs": 1
+     },
+     {
+      "date": "2026-11-19 15:00",
+      "detections": 1,
+      "flag": "",
+      "lat": 44.03,
+      "lon": 28.95,
+      "vesselIDs": 1
+     }
+    ]
+   }
+  ]
+ }
+}
