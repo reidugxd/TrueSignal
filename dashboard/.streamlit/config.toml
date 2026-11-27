@@ -1,0 +1,42 @@
+# Tema TrueSignal: consola de operatiuni, intunecata (dashboard/README.md, „Aspect”).
+# Culorile de status si clasele CSS stau in dashboard/style.css; paleta e aceeasi in ambele fisiere.
+
+[theme]
+base = "dark"
+primaryColor = "#6CB4D9"              # singurul accent: cyan desaturat
+backgroundColor = "#0B0F14"
+secondaryBackgroundColor = "#131A23"   # suprafete: widget-uri, carduri
+textColor = "#E6EDF3"
+borderColor = "#243140"
+showWidgetBorder = true
+showSidebarBorder = true
+dataframeBorderColor = "#243140"
+dataframeHeaderBackgroundColor = "#131A23"
+dataframeHeaderTextColor = "#9AA7B4"
+linkColor = "#6CB4D9"
+linkUnderline = false
+baseRadius = "6px"
+buttonRadius = "6px"
+baseFontSize = 14
+# Inter si JetBrains Mono din Google Fonts; fara retea raman fonturile sistemului.
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap, SFMono-Regular, Menlo, monospace"
+codeBackgroundColor = "#18212C"
+codeTextColor = "#C9D4DF"
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+headingFontSizes = ["1.5rem", "1.125rem", "1rem", "0.95rem", "0.9rem", "0.85rem"]
+# Statusuri desaturate (aceleasi ca in style.css)
+greenColor = "#3FB68B"
+orangeColor = "#D9A441"
+yellowColor = "#D9A441"
+redColor = "#E5534B"
+grayColor = "#8B96A3"
+blueColor = "#6CB4D9"
+
+[theme.sidebar]
+backgroundColor = "#0E131A"
+secondaryBackgroundColor = "#131A23"
+
+[client]
+# Fara meniul Streamlit si fara butonul „Deploy” (restul se ascunde din style.css)
+toolbarMode = "minimal"
