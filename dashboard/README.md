@@ -10,7 +10,7 @@ Din rădăcina repo-ului:
 ./dashboard/run.sh
 ```
 
-Deschide <http://localhost:8501>. La prima rulare scriptul creează `dashboard/.venv` (Python 3.12, `uv`) și instalează `requirements.txt`.
+Deschide <http://127.0.0.1:8501>. Serverul ascultă doar pe `127.0.0.1`, deci nu se vede din rețea (Wi-Fi-ul hackathonului). La prima rulare scriptul creează `dashboard/.venv` (Python 3.12, `uv`) și instalează `requirements.txt`.
 
 Cu datele de probă selectate din start:
 
@@ -29,7 +29,11 @@ Alte opțiuni Streamlit merg după, de exemplu `./dashboard/run.sh --server.port
 ## Reguli de afișare
 
 - Starea unei surse e statusul ultimului ei eveniment. O sursă fără evenimente e `unknown`, niciodată `ok`.
-- Opțional, o sursă al cărei ultim eveniment e mai vechi de N minute devine `unknown` (bara laterală, 0 = dezactivat).
+- O sursă al cărei ultim eveniment e mai vechi decât limita ei devine `unknown` (activ implicit pe datele live): galileo 2 min, kineis 15 min, cams 15 min, copernicus 24 h. Afară, la trecerile satelitului, kineis și cams au nevoie de o limită mai mare (aproximativ 2 × intervalul dintre treceri): din bara laterală sau cu `TRUESIGNAL_STALE_MIN="kineis=200,cams=200" ./dashboard/run.sh`. 0 oprește limita pentru o sursă.
+- O redare dintr-o înregistrare (de exemplu `galileo/run_osnma.py sbf`) are ora înregistrării, deci apare `unknown` (vechi) pe datele live. Pentru demo se oprește limita sursei respective din bara laterală.
+- Pe datele live, o linie cu `time` mai târziu de acum + 5 min e respinsă și apare în „Ignored lines”: altfel ar rămâne mereu „ultimul” eveniment și ar ascunde alertele de după.
+- În modul mock, „acum” este ceasul demo (ultimul eveniment din `dashboard/mock/`), iar limitele de vechime sunt oprite implicit.
+- `reason` se afișează ca text simplu, fără Markdown, pentru că vine din fișiere pe care le poate scrie oricine are acces local.
 - Starea generală e cea mai gravă: `alert` > `warning` > `unknown` > `ok`.
 - Evenimentele cu `details.simulated: true` sunt marcate 🧪 SIMULATED pe carduri, triunghi în cronologie, coloană în tabele și pe hartă. Se pot ascunde din bara laterală.
 - Liniile invalide nu opresc aplicația. Apar în „Ignored lines” cu fișierul, linia și motivul.

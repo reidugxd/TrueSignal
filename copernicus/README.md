@@ -6,7 +6,7 @@ Verifică dacă un produs Sentinel descărcat din Copernicus Data Space Ecosyste
 
 ```bash
 uv venv --python 3.12 copernicus/.venv
-uv pip install --python copernicus/.venv/bin/python -r copernicus/requirements.txt
+uv pip install --python copernicus/.venv/bin/python --require-hashes -r copernicus/requirements.txt
 ```
 
 Datele de acces stau în `.env` din **rădăcina repo-ului** (ignorat de git), cu `CDSE_USERNAME` și `CDSE_PASSWORD`. Contul se creează pe <https://dataspace.copernicus.eu>. Variabilele pot veni și direct din mediu. Fără ele, `download` se oprește cu o eroare clară. `meta` și `verify` nu au nevoie de cont.
@@ -30,8 +30,9 @@ Alte comenzi: `search` (produse S2 L1C mici, recente), `meta NUME` (doar partea 
 3. **Fiecare fișier din SAFE**: BLAKE3 pentru fiecare fișier listat în `contents` din urma semnată, comparat cu fișierul din arhivă. Așa se vede exact ce bandă a fost modificată, chiar dacă atacatorul a refăcut corect arhiva ZIP.
 
 Starea:
-- `ok`: toate sumele corespund și semnătura e validă.
-- `alert`: o sumă diferă, lipsește un fișier, semnătura nu se verifică, sau catalogul și urma semnată nu sunt de acord.
+- `ok`: toate sumele corespund, semnătura e validă, cu cheia fixată, iar metadatele sunt luate online.
+- `warning`: toate sumele corespund, dar metadatele vin din cache sau semnătura e făcută cu o cheie care nu e fixată.
+- `alert`: o sumă diferă (față de catalog sau de urma semnată), lipsește un fișier, semnătura nu se verifică, sau catalogul și urma semnată nu sunt de acord.
 - `unknown`: metadatele nu pot fi luate, lipsește urma CREATE sau lista de fișiere. Niciodată `ok` din date incomplete.
 
 `tamper` face o copie în care schimbă un bit dintr-un octet, la mijlocul benzii B04 (`--band` pentru alta), și rescrie arhiva corect (CRC recalculat). Arhiva se deschide normal, dar imaginea e falsificată.
@@ -40,9 +41,9 @@ Starea:
 
 ## Limite
 
-- **Lanțul certificatului nu e verificat** până la o rădăcină de încredere. Verificăm semnătura, perioada de valabilitate și numele din certificat. Cine controlează răspunsul Trace (de exemplu un MITM fără TLS valid) ar putea pune alt certificat cu același CN. Protecția reală vine din HTTPS spre `trace.dataspace.copernicus.eu`.
+- **Lanțul certificatului nu e verificat** până la o rădăcină de încredere (urma conține doar certificatul final). În locul lui, cheia publică a certificatului e **fixată** în `TRACE_KEY_PINS` din `cop_verify.py` (SHA-256 peste SubjectPublicKeyInfo). Un certificat autosemnat cu CN-ul corect și o urmă falsă dau cel mult `warning` („cheie necunoscută”), nu `ok`. Când CDSE schimbă certificatul (cel actual expiră pe 30 decembrie 2026), `verify` dă `warning`. Cheia nouă se adaugă după verificare manuală: `meta NAME` afișează hash-ul cheii.
 - Încrederea e în CDSE: dacă produsul e alterat înainte de înregistrarea urmei CREATE, nu vedem.
-- Dacă rețeaua cade, `verify` folosește metadatele salvate anterior în `downloads/*.meta.json` și o spune în `details.metadata_source`. Cache-ul e local și nu e protejat; doar semnătura urmei, reverificată la fiecare rulare, îl face greu de falsificat.
+- Dacă rețeaua cade, `verify` folosește metadatele salvate anterior în `downloads/*.meta.json` și o spune în `details.metadata_source`. Cache-ul e local și nu e protejat, deci un rezultat din cache e cel mult `warning`, niciodată `ok`.
 - Testat doar pe produse Sentinel-2 L1C `.SAFE.zip`. Sentinel-5P (`.nc`) și produsele `.SEN3` au alte nume în Trace; netestate.
 - Tokenul Keycloak expiră în 10 minute. Descărcarea unui produs mare poate depăși asta (aici, 3,4 MB, nu e cazul).
-- Redirectul de descărcare păstrează antetul `Authorization` (echivalentul `curl --location-trusted`), doar spre domenii `*.dataspace.copernicus.eu`.
+- Redirectul de descărcare păstrează antetul `Authorization` (echivalentul `curl --location-trusted`), doar pe `https` și doar spre `dataspace.copernicus.eu` sau subdomeniile lui.

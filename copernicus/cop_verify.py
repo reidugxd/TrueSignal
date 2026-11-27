@@ -25,7 +25,7 @@ import blake3
 import requests
 from cryptography import x509
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 from dotenv import load_dotenv
 
@@ -39,6 +39,15 @@ DOWNLOAD = "https://download.dataspace.copernicus.eu/odata/v1/Products({id})/$va
 TRACE = "https://trace.dataspace.copernicus.eu/api/v1/traces/name/{name}"
 TOKEN = "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token"
 TRACE_CERT_CN = "trace.dataspace.copernicus.eu"
+# Cheile publice (SHA-256 peste SubjectPublicKeyInfo DER) acceptate pentru semnaturile Traceability (C5).
+# Lantul pana la CA nu e verificat (urma contine doar certificatul final), deci fixam cheia: un
+# certificat autosemnat cu CN-ul corect nu mai trece. Cand CDSE schimba certificatul, semnatura
+# valida cu o cheie noua da `warning`; dupa verificare manuala (`meta`, issuer, perioada) se adauga aici.
+TRACE_KEY_PINS = {
+    # CN=trace.dataspace.copernicus.eu, emis de GeoTrust TLS RSA CA G1, valid 2025-12-19 .. 2026-12-30
+    "84b646237ddc710cde9ce0a6c41a6bc1b1e931222726858a5a7d97864c6dfec7",
+}
+CDSE_DOMAIN = "dataspace.copernicus.eu"
 TIMEOUT = 60
 
 
@@ -97,7 +106,8 @@ def get_meta(safe: str, offline_ok: bool = True) -> tuple[dict, list, str]:
 # ---------------------------------------------------------------- verificari
 
 def file_hashes(path: Path) -> tuple[str, str]:
-    b3, md5 = blake3.blake3(), hashlib.md5()
+    # MD5 doar ca a doua comparatie cu catalogul; verificarea principala e BLAKE3 + urma semnata (C8).
+    b3, md5 = blake3.blake3(), hashlib.md5(usedforsecurity=False)
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             b3.update(chunk)
@@ -105,12 +115,18 @@ def file_hashes(path: Path) -> tuple[str, str]:
     return b3.hexdigest(), md5.hexdigest()
 
 
+def spki_sha256(cert: x509.Certificate) -> str:
+    der = cert.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    return hashlib.sha256(der).hexdigest()
+
+
 def verify_trace_signature(tr: dict) -> tuple[bool, str, dict]:
     """RSA-SHA256 (PKCS#1 v1.5) peste signature.message, cu certificatul din urma.
 
     La fel ca trace-cli (signature.go): semnatura + certificat valid la momentul semnarii.
     In plus verificam ca certificatul e emis pentru trace.dataspace.copernicus.eu.
-    Lantul de certificate pana la o radacina de incredere NU e verificat.
+    Lantul de certificate pana la o radacina de incredere NU e verificat; in locul lui, apelantul
+    compara info["cert_key_pinned"] cu TRACE_KEY_PINS (C5).
     """
     sig = tr.get("signature") or {}
     if sig.get("algorithm") != "RSA-SHA256":
@@ -119,7 +135,9 @@ def verify_trace_signature(tr: dict) -> tuple[bool, str, dict]:
     cn = cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)
     cn = cn[0].value if cn else ""
     info = {"cert_cn": cn, "cert_issuer": cert.issuer.rfc4514_string(),
-            "cert_not_after": cert.not_valid_after_utc.isoformat()}
+            "cert_not_after": cert.not_valid_after_utc.isoformat(),
+            "cert_key_sha256": spki_sha256(cert)}
+    info["cert_key_pinned"] = info["cert_key_sha256"] in TRACE_KEY_PINS
     ts = datetime.fromisoformat(tr["timestamp"].replace("Z", "+00:00"))
     if not (cert.not_valid_before_utc <= ts <= cert.not_valid_after_utc):
         return False, "certificatul nu era valid la momentul semnarii", info
@@ -138,12 +156,16 @@ def verify(zip_path: Path, safe: str) -> dict:
     details: dict = {"product": safe, "file": zip_path.name}
     problems: list[str] = []   # -> alert
     gaps: list[str] = []       # -> unknown
+    doubts: list[str] = []     # -> cel mult warning (C5)
 
     try:
         cat, traces, src = get_meta(safe)
     except Exception as e:  # noqa: BLE001
         return event("unknown", f"metadate indisponibile: {e}", None, None, details)
     details["metadata_source"] = src
+    if src != "online":
+        # downloads/*.meta.json nu e protejat: din cache rezultatul nu poate fi mai bun de warning (C5)
+        doubts.append(f"metadate din cache local, nu online ({src})")
     lat, lon = centroid(cat)
 
     # 1. Suma de control din catalog, peste .SAFE.zip ca intreg
@@ -173,10 +195,14 @@ def verify(zip_path: Path, safe: str) -> dict:
         if not ok:
             problems.append(why)
         else:
+            if not info.get("cert_key_pinned"):
+                doubts.append("urma e semnata cu o cheie necunoscuta (nu e in TRACE_KEY_PINS)")
             signed = json.loads(tr["signature"]["message"])  # folosim DOAR continutul semnat
             if sums.get("BLAKE3") and signed.get("hash") != sums["BLAKE3"]:
                 problems.append("catalogul si urma semnata nu sunt de acord asupra sumei")
             checks["trace_blake3"] = signed.get("hash") == b3
+            if not checks["trace_blake3"]:  # C6
+                problems.append("arhiva difera de suma din urma semnata")
 
     # 3. BLAKE3 pe fiecare fisier din SAFE, fata de lista semnata
     if signed and signed.get("contents"):
@@ -208,8 +234,10 @@ def verify(zip_path: Path, safe: str) -> dict:
         return event("alert", "; ".join(problems), lat, lon, details)
     if gaps or not checks.get("trace_signature"):
         return event("unknown", "; ".join(gaps) or "verificare incompleta", lat, lon, details)
-    return event("ok", f"arhiva si {details.get('files_checked', 0)} fisiere corespund catalogului si urmei semnate",
-                 lat, lon, details)
+    match = f"arhiva si {details.get('files_checked', 0)} fisiere corespund catalogului si urmei semnate"
+    if doubts:
+        return event("warning", f"{match}, dar: " + "; ".join(doubts), lat, lon, details)
+    return event("ok", match, lat, lon, details)
 
 
 def centroid(cat: dict) -> tuple[float | None, float | None]:
@@ -257,10 +285,12 @@ def download(safe: str) -> Path:
     for _ in range(5):
         r = s.get(url, stream=True, allow_redirects=False, timeout=TIMEOUT)
         if r.status_code in (301, 302, 303, 307, 308):
-            url = r.headers["Location"]
-            host = requests.utils.urlparse(url).hostname or ""
-            if not host.endswith("dataspace.copernicus.eu"):
-                sys.exit(f"redirect refuzat spre {host}")
+            url = requests.compat.urljoin(url, r.headers["Location"])
+            u = requests.utils.urlparse(url)
+            host = (u.hostname or "").lower()
+            # tokenul Bearer pleaca doar pe https, spre CDSE sau subdomeniile lui (C7)
+            if u.scheme != "https" or not (host == CDSE_DOMAIN or host.endswith("." + CDSE_DOMAIN)):
+                sys.exit(f"redirect refuzat spre {u.scheme}://{host}")
             continue
         break
     r.raise_for_status()
@@ -328,7 +358,9 @@ def main():
                           "Checksum": cat["Checksum"], "trace_events": [t["event"] for t in tr]}, indent=1))
         create = [t for t in tr if t.get("event") == "CREATE"]
         if create:
-            print("semnatura CREATE:", verify_trace_signature(create[0])[:2])
+            ok, why, info = verify_trace_signature(create[0])
+            print("semnatura CREATE:", (ok, why), "cheie", info.get("cert_key_sha256"),
+                  "fixata" if info.get("cert_key_pinned") else "NEFIXATA (vezi TRACE_KEY_PINS)")
     elif a.cmd == "download":
         download(base_name(a.name))
     elif a.cmd == "tamper":

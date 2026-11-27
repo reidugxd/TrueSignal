@@ -1,0 +1,7 @@
+# Specificația dependențelor. requirements.txt e generat din ea, cu versiuni fixe și hash-uri (C11):
+#   cd cams && uv pip compile requirements.in --python-version 3.12 --generate-hashes -o requirements.txt
+cdsapi>=0.7.7
+pvlib>=0.11
+pandas>=2.2
+h5py>=3.10
+python-dotenv>=1.0

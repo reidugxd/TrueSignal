@@ -10,7 +10,7 @@ acoperit, mutat sau date false la sursă. Scrie câte un eveniment `cams` pentru
 ```bash
 cd cams
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -r requirements.txt
+uv pip install --python .venv/bin/python --require-hashes -r requirements.txt
 .venv/bin/python check.py          # citește data/events/kineis.jsonl, adaugă în data/events/cams.jsonl
 ```
 
@@ -139,5 +139,5 @@ contează forma curbei, nu scara.
 
 - `check.py`: verificarea, scrie `data/events/cams.jsonl`
 - `simulate_kineis.py`: generatorul de serii `kineis` simulate
-- `requirements.txt`, `.gitignore` (`.venv/`, `.env`, `cache/`, `sim/`)
+- `requirements.in` (specificația) și `requirements.txt` (generat, cu versiuni fixe și hash-uri), `.gitignore` (`.venv/`, `.env`, `cache/`, `sim/`)
 - `../contracts/samples/cams.jsonl`: câteva linii de probă (noapte ok, zi ok, alert, unknown)

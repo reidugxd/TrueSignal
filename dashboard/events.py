@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -13,6 +13,9 @@ SOURCES = ["galileo", "copernicus", "kineis", "cams"]
 STATUSES = ["ok", "warning", "alert", "unknown"]
 # Ordinea de gravitate, pentru starea generala: alert > warning > unknown > ok.
 SEVERITY = {"ok": 0, "unknown": 1, "warning": 2, "alert": 3}
+
+# Toleranta pentru ceasuri usor decalate; peste ea, un `time` din viitor e respins (C2).
+MAX_FUTURE = timedelta(minutes=5)
 
 COLUMNS = ["time", "source", "status", "reason", "lat", "lon", "simulated", "details", "file", "line"]
 
@@ -43,8 +46,12 @@ def _coord(value, limit: float) -> float | None:
     return v if -limit <= v <= limit else None
 
 
-def parse_line(raw: str) -> tuple[dict | None, str | None]:
-    """Intoarce (eveniment, None) sau (None, motivul respingerii)."""
+def parse_line(raw: str, now: datetime | None = None) -> tuple[dict | None, str | None]:
+    """Intoarce (eveniment, None) sau (None, motivul respingerii).
+
+    Cu `now`, un eveniment cu `time` mai tarziu de now + MAX_FUTURE e respins: altfel ar ramane
+    mereu „ultimul” si n-ar deveni niciodata vechi, ascunzand alertele care vin dupa el.
+    """
     try:
         obj = json.loads(raw)
     except json.JSONDecodeError as e:
@@ -60,6 +67,8 @@ def parse_line(raw: str) -> tuple[dict | None, str | None]:
     t = _parse_time(obj.get("time"))
     if t is None:
         return None, f"time invalid: {obj.get('time')!r}"
+    if now is not None and t > now + MAX_FUTURE:
+        return None, f"time in viitor: {obj.get('time')!r} (acum {now:%Y-%m-%dT%H:%M:%SZ})"
     details = obj.get("details")
     if not isinstance(details, dict):
         details = {}
@@ -79,7 +88,8 @@ def parse_line(raw: str) -> tuple[dict | None, str | None]:
     }, None
 
 
-def load_events(directory: Path) -> LoadResult:
+def load_events(directory: Path, now: datetime | None = None) -> LoadResult:
+    """Citeste *.jsonl din `directory`. Cu `now`, respinge evenimentele din viitor (vezi parse_line)."""
     rows: list[dict] = []
     rejected: list[dict] = []
     files = sorted(directory.glob("*.jsonl")) if directory.is_dir() else []
@@ -92,7 +102,7 @@ def load_events(directory: Path) -> LoadResult:
         for n, raw in enumerate(text.splitlines(), start=1):
             if not raw.strip():
                 continue
-            ev, why = parse_line(raw)
+            ev, why = parse_line(raw, now)
             if ev is None:
                 rejected.append({"file": path.name, "line": n, "reason": why, "text": raw[:200]})
             else:

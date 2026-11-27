@@ -110,11 +110,11 @@ fi
 # ---------------------------------------------------------------- 4. dependențe (opțional)
 say "4. Dependențe Python (opțional, dacă pip-audit e instalat)"
 if command -v pip-audit >/dev/null 2>&1; then
-  for d in bridge cams copernicus dashboard; do
+  for d in bridge cams copernicus dashboard galileo; do
     [ -f "$d/requirements.txt" ] && { pip-audit -r "$d/requirements.txt" --progress-spinner off && ok "$d: fără vulnerabilități cunoscute" || note "$d: vezi mai sus"; }
   done
 else
-  note "pip-audit nu e instalat; versiunile nu sunt fixate (>=). Vezi docs/threat-model.md, riscul R11."
+  note "pip-audit nu e instalat (rulează înainte de demo). cams, copernicus, dashboard, galileo au requirements.txt cu versiuni fixe și hash-uri; bridge încă nu (folderul lui reidu)."
 fi
 
 say "Gata. Rapoarte în $OUT/ (nu intră în git)."

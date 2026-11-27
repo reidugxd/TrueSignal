@@ -34,12 +34,12 @@ Granițele de încredere:
 | --- | --- | --- | --- |
 | R1 | Cheia HMAC poate fi citită din flash-ul plăcii | **Mare** | acceptat pentru demo; cheia trebuie schimbată la predarea kitului |
 | R2 | Ștergerea EEPROM sau a stării decodorului: totul e respins, iar resetarea redeschide repetarea | **Mare** | parțial acoperit |
-| R3 | O sursă care tace rămâne pe ultimul status | **Mare** | opțiunea există, dar e **oprită implicit** |
+| R3 | O sursă care tace rămâne pe ultimul status | **Mare** | **acoperit** în dashboard: limite implicite pe sursă, `time` din viitor respins (C1, C2) |
 | R4 | Galileo: galmon arată mecanismul, nu e detecție locală; retransmiterea nu e prinsă | **Mare** (ca afirmație în pitch) | documentat, nu e acoperit tehnic |
-| R5 | Copernicus: certificatul din Trace nu e verificat până la o rădăcină; cache-ul offline se poate falsifica | Medie | parțial acoperit |
+| R5 | Copernicus: certificatul din Trace nu e verificat până la o rădăcină; cache-ul offline se poate falsifica | Medie | acoperit: cheia fixată, cache cel mult `warning` (C5–C7) |
 | R6 | HMAC trunchiat la 64 de biți | Mică | acceptat |
-| R7 | Evenimentele locale nu sunt semnate; dashboard-ul ascultă pe toate interfețele | Medie | neacoperit |
-| R8 | Dependențe nefixate, cod de terți luat fără hash | Medie | neacoperit |
+| R7 | Evenimentele locale nu sunt semnate; dashboard-ul ascultă pe toate interfețele | Medie | parțial: dashboard doar pe `127.0.0.1`, `reason` ca text (C3, C4); evenimentele tot nesemnate |
+| R8 | Dependențe nefixate, cod de terți luat fără hash | Medie | parțial: hash-uri în cams, copernicus, dashboard, galileo; SHA OSNMAlib verificat (C10, C11); deschis: `bridge/`, biblioteca KIM (F7), `pip-audit` |
 | R9 | Conturi: CDSE, ADS, Verhaert, GitHub, Discord | Medie | parțial acoperit |
 | R10 | `.env` și `secrets.h` doar local, inclusiv în istoric | Mică (verificat) | **acoperit**: scanările dau 0 secrete |
 | R11 | CAMS ca referință externă: plauzibil nu înseamnă autentic | Mică | documentat |

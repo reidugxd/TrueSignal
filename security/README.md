@@ -31,7 +31,7 @@ Fișiere:
 | Secrete locale | `.env` ignorat, cu permisiunile 600; `firmware/TrueSignal/secrets.h` ignorat (nu există încă local); niciun `.env`, `secrets.h`, `.pem` sau `.key` urmărit sau în istoric (7 commit-uri) |
 | `gitleaks git` | **0 secrete** în istoric |
 | `gitleaks dir` | **0 secrete** în fișierele curente |
-| semgrep (51 de fișiere, 0 erori) | 1 rezultat: `insecure-hash-algorithm-md5` în `copernicus/cop_verify.py:100`. E fals pozitiv în context: MD5 e doar a doua comparație cu catalogul, iar BLAKE3 și urma semnată sunt verificarea principală (vezi `findings.md` C8). |
+| semgrep (51 de fișiere, 0 erori) | 1 rezultat: `insecure-hash-algorithm-md5` în `copernicus/cop_verify.py:100`. E fals pozitiv în context: MD5 e doar a doua comparație cu catalogul, iar BLAKE3 și urma semnată sunt verificarea principală (vezi `findings.md` C8). După C8 (`usedforsecurity=False`): 0 rezultate. |
 | semgrep `.ino` | 0 rezultate |
 | pip-audit | **nu a rulat** (nu e instalat) |
 

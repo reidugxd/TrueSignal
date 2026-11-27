@@ -33,6 +33,17 @@ COLORS = {"ok": "#1a9850", "warning": "#f39c12", "alert": "#d73027", "unknown": 
 ICONS = {"ok": "✅", "warning": "⚠️", "alert": "🚨", "unknown": "❔"}
 RGB = {k: [int(v[i : i + 2], 16) for i in (1, 3, 5)] for k, v in COLORS.items()}
 
+# Vechimea maxima a ultimului eveniment, pe sursa (C1). Peste ea, sursa devine `unknown`.
+# galileo: galmon da o epoca la ~30-90 s; kineis: 15 min pe serial (afara: ~2 x intervalul dintre
+# treceri, se schimba din bara laterala sau cu TRUESIGNAL_STALE_MIN); cams urmeaza kineis;
+# copernicus: o verificare pe zi.
+STALE_DEFAULT_MIN = {"galileo": 2, "kineis": 15, "cams": 15, "copernicus": 24 * 60}
+# Suprascriere din mediu, de exemplu TRUESIGNAL_STALE_MIN="kineis=200,cams=200".
+for _item in filter(None, os.environ.get("TRUESIGNAL_STALE_MIN", "").split(",")):
+    _k, _, _v = _item.partition("=")
+    if _k.strip() in STALE_DEFAULT_MIN and _v.strip().isdigit():
+        STALE_DEFAULT_MIN[_k.strip()] = int(_v)
+
 st.set_page_config(page_title="TrueSignal", page_icon="🛰️", layout="wide")
 
 # ---------- sidebar ----------
@@ -45,8 +56,18 @@ with st.sidebar:
     st.caption(f"`{events_dir}`")
     refresh = st.select_slider("Auto-refresh (s)", options=[0, 2, 5, 10, 30, 60], value=5,
                                help="0 = off")
-    stale_min = st.number_input("Mark source unknown if last event is older than (min)",
-                                min_value=0, value=0, step=5, help="0 = off")
+    mock_mode = events_dir == DIRS["dashboard/mock (demo)"]
+    # Datele de proba au ore fixe: acolo „acum” e ceasul demo (ultimul eveniment din mock), fara
+    # respingerea orelor din viitor, iar limitele de vechime sunt oprite implicit.
+    check_fresh = st.checkbox("Mark silent sources unknown (freshness limits)", value=not mock_mode,
+                              help="Recommended for live data: a source that goes silent (jamming, "
+                                   "module stopped) must not stay green.")
+    with st.expander("Freshness limit per source (min)", expanded=False):
+        stale_min = {s: st.number_input(LABELS[s], min_value=0, value=STALE_DEFAULT_MIN[s], step=1,
+                                        key=f"stale_{s}", help="0 = off for this source")
+                     for s in SOURCES}
+    if not check_fresh:
+        stale_min = {s: 0 for s in SOURCES}
     hide_sim = st.checkbox("Hide simulated events", value=False)
 
 
@@ -63,16 +84,22 @@ def details_text(src: str, d: dict) -> str:
 
 
 def render() -> None:
-    res = load_events(events_dir)
+    now = datetime.now(timezone.utc)
+    if mock_mode:
+        res = load_events(events_dir)
+        if not res.events.empty:
+            now = res.events["time"].max().to_pydatetime()
+    else:
+        res = load_events(events_dir, now=now)  # respinge `time` din viitor (C2)
     df = res.events
     if hide_sim and not df.empty:
         df = df[~df["simulated"]]
-    now = datetime.now(timezone.utc)
 
     st.title("🛰️ TrueSignal: integrity monitor")
-    st.caption(f"Updated {now:%Y-%m-%d %H:%M:%S} UTC · {len(df)} events from "
+    st.caption(("Demo clock " if mock_mode else "Updated ") + f"{now:%Y-%m-%d %H:%M:%S} UTC · {len(df)} events from "
                f"{len(res.files)} file(s) in `{events_dir.relative_to(REPO)}`"
-               + (f" · auto-refresh every {refresh}s" if refresh else ""))
+               + (f" · auto-refresh every {refresh}s" if refresh else "")
+               + (" · freshness limits off" if not any(stale_min.values()) else ""))
     if not events_dir.is_dir():
         st.warning(f"Folder `{events_dir}` does not exist yet. All sources are `unknown`.")
 
@@ -83,8 +110,9 @@ def render() -> None:
         ev = latest[s]
         if ev is None:
             states[s] = ("unknown", "no events", None)
-        elif stale_min and (now - ev["time"].to_pydatetime()).total_seconds() > stale_min * 60:
-            states[s] = ("unknown", f"stale: last event {ev['status']} at {ev['time']:%H:%M} UTC", ev)
+        elif stale_min[s] and (now - ev["time"].to_pydatetime()).total_seconds() > stale_min[s] * 60:
+            states[s] = ("unknown", f"stale (> {stale_min[s]} min): last event {ev['status']} "
+                                    f"at {ev['time']:%Y-%m-%d %H:%M} UTC", ev)
         else:
             states[s] = (ev["status"], ev["reason"], ev)
 
@@ -97,7 +125,7 @@ def render() -> None:
         with col.container(border=True):
             st.markdown(f"**{ICONS[status]} {LABELS[s]}**")
             st.markdown(badge(status), unsafe_allow_html=True)
-            st.write(reason or "–")
+            st.text(reason or "–")  # text simplu: reason vine din fisiere, nu se interpreteaza Markdown (C4)
             if ev is not None:
                 extra = details_text(s, ev["details"])
                 st.caption(f"{ev['time']:%Y-%m-%d %H:%M:%S} UTC" + (f" · {extra}" if extra else ""))
