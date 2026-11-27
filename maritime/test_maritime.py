@@ -14,7 +14,7 @@ from unittest import mock
 import gfw
 
 NOW = dt.datetime(2026, 11, 27, 18, 0, 0, tzinfo=dt.timezone.utc)
-FAKE_TOKEN = "tok-SECRET-123"
+FAKE_TOKEN = "tok-SECRET-123"  # gitleaks:allow (token fals de test)
 
 
 def args(**kw):
