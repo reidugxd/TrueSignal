@@ -24,7 +24,7 @@ DEVICE_LON=26.10
 DEVICE_SITE=dobrogea-wind   # opțional: locul monitorizat, câmpul `site` din contract
 ```
 
-Doar biblioteca standard Python. Pentru citirea de pe USB: `uv pip install -r bridge/requirements.txt` (pyserial).
+Doar biblioteca standard Python. Pentru citirea de pe USB, o dată: `uv venv bridge/.venv && uv pip install --python bridge/.venv/bin/python -r bridge/requirements.txt` (pyserial). Apoi modul `serial` se rulează cu `bridge/.venv/bin/python`.
 
 ## Rulare
 

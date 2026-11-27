@@ -31,13 +31,14 @@ Octeții 0–8 sunt la fel ca în exemplul organizatorilor, deci convertorul ABC
 
 1. Verifică senzorul de temperatură: dacă kitul are DHT11, pune `#define TS_USE_DHT11 1` (DHT11 e pe D3, iar D3 e și trezirea KIM1, deci poate da probleme).
 2. KIM1 pe placă, antena conectată, USB la laptop. Upload.
-3. Test pe serial, fără satelit: închide Serial Monitor din IDE și rulează `python3 bridge/decoder.py serial /dev/cu.usbserial-XXXX`. La fiecare 60 s, sau la apăsarea butonului, trebuie să apară `OK HMAC valid, contor nou`.
+3. Test pe serial, fără satelit: închide Serial Monitor din IDE și rulează `bridge/.venv/bin/python bridge/decoder.py serial /dev/cu.usbserial-XXXX --site dobrogea-wind` (portul îl vezi cu `ls /dev/cu.*` după ce conectezi placa). La fiecare 60 s, sau la apăsarea butonului, trebuie să apară `OK HMAC valid, contor nou`.
 4. Pe platformă: dispozitiv nou, Connectivity → Kineis Satellite, ID-ul KIM1, convertorul ABCL din repo-ul organizatorilor.
 5. Afară, la trecerea satelitului. Ia `RAW_DATA` din platformă și verifică: `python3 bridge/decoder.py hex <RAW_DATA>`.
 6. **Înainte să predai kitul**, în ordinea asta:
    1. Încarcă `firmware/Wipe/Wipe.ino`. Umple tot flash-ul aplicației cu zerouri și șterge EEPROM-ul. Un sketch gol nu ajunge: bootloader-ul rescrie doar paginile pe care le folosește. Arduino IDE trebuie să arate peste 31 000 de octeți folosiți, iar Serial Monitor „Wipe gata”.
    2. Pe platformă: **Device Settings → Connectivity → Disconnect**.
-   3. Pe Mac: `python3 bridge/make_key.py --rotate`. Cheia care a fost pe placă nu mai e folosită.
+   3. Cheia rămâne în `.env` până după demo, pentru că mesajele reale primite în ora cu kitul se verifică doar cu ea. Ajunge la noi necompromisă, pentru că Wipe a șters-o de pe placă înainte de predare. După hackathon: `python3 bridge/make_key.py --rotate`.
+7. Salvează fiecare `RAW_DATA` real, cu ora din platformă, în `bridge/recorded/real.jsonl`, câte o linie `{"raw": "...", "time": "..."}`. Mesajele nu sunt secrete și le putem arăta în demo cu `decoder.py stdin`.
 
 ## Limite
 
