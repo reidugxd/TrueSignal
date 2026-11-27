@@ -13,13 +13,15 @@ from datetime import datetime, timezone
 import pandas as pd
 
 from events import SEVERITY, SOURCES
+from plan import plan_key
 
 SITE_INFO = {
     "constanta-terminal": {
         "name": "Constanța port terminal",
         "lat": 44.155, "lon": 28.640,
-        "sources": ["galileo", "copernicus"],
-        "note": "Cargo terminal. No field sensor here: Kineis/CAMS are not monitored at this site.",
+        "sources": ["galileo", "copernicus", "maritime"],
+        "note": "Cargo terminal. No field sensor here: Kineis/CAMS are not monitored at this site. "
+                "Vessels without AIS: Sentinel-1 detections via Global Fishing Watch.",
     },
     "dobrogea-wind": {
         "name": "Dobrogea wind farm",
@@ -44,10 +46,17 @@ LIMITS = {
              "(EDAS), not from a receiver on site: local jamming, spoofing or multipath are not seen, and SBAS L1 "
              "messages are not authenticated. The service area ends at 40° E (eastern Black Sea outside). "
              "Data are SIMULATED until the EDAS account is approved.",
+    "maritime": "Large vessels only (Sentinel-1 ~20 m; most vessels under 15 m are missed). Not real time: "
+                "GFW data arrive ~3-5 days after the pass, and Sentinel-1 does not pass every day nor always "
+                "cover the whole area. AIS spoofing is not detected directly. Objects within 1 km of the shore "
+                "are not classified. Positions are 0.01 deg cell centres. Never `alert`: one delayed source "
+                "cannot support an alert. Non-commercial licence (CC BY-NC 4.0).",
 }
 
 # Vechimea maxima implicita a ultimului eveniment, pe sursa, in minute (C1). Peste ea, sursa e `unknown`.
-STALE_DEFAULT_MIN = {"galileo": 2, "kineis": 15, "cams": 15, "copernicus": 24 * 60, "egnos": 5}
+# maritime: GFW publica trecerile Sentinel-1 cu ~3-5 zile intarziere, deci limita e 7 zile.
+STALE_DEFAULT_MIN = {"galileo": 2, "kineis": 15, "cams": 15, "copernicus": 24 * 60, "egnos": 5,
+                     "maritime": 7 * 24 * 60}
 
 
 def worst(statuses) -> str:
@@ -115,6 +124,9 @@ EVIDENCE_KEYS = {
     "kineis": ["counter", "verified", "light", "raw", "time_unsigned", "osnma"],
     "cams": ["light", "ghi_clear_wm2", "ghi_allsky_wm2", "sun_elevation_deg", "ref_source", "kineis_counter",
              "kineis_time", "note"],
+    "maritime": ["detections", "with_ais", "without_ais", "pass_time", "pass_time_resolution",
+                 "without_ais_positions", "with_ais_cells", "with_ais_vessels", "dataset", "area", "interval",
+                 "data_source", "attribution"],
     "egnos": ["geo_status", "geos", "data_source", "input", "location_source", "scenario", "window_s"],
 }
 
@@ -146,7 +158,7 @@ def verdict_sheet(v: dict, now: datetime, clock: str, events_dir: str, plans: di
                  "monitored_at_site": sv["monitored"], "simulated": sv["simulated"], "streams": streams,
                  "known_limits": LIMITS.get(s, "")}
         if sv["status"] in ("alert", "warning", "unknown"):
-            entry["response_plan_key"] = s if sv["status"] == "alert" else sv["status"]
+            entry["response_plan_key"] = plan_key(plans, s, sv["status"])
         sources.append(entry)
     sim = [x["source"] for x in sources if x["simulated"]]
     return {
@@ -200,5 +212,7 @@ def sheet_markdown(sheet: dict) -> str:
         L += ["## Response plan (docs/response-plan.md)", ""]
         for k, text in sheet["response_plan"].items():
             L += [text.strip(), ""]
+    if any(x["source"] == "maritime" for x in sheet["sources"]):
+        L += ["Vessel detections: Powered by Global Fishing Watch. https://globalfishingwatch.org", ""]
     L += ["## Decision", "", sheet["human_decision"], "", f"_{sheet['disclaimer']}_", ""]
     return "\n".join(L)

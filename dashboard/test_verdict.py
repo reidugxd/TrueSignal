@@ -38,6 +38,7 @@ def ev(src, status, t, site=None, **details):
 
 
 ALL_OK = [ev("galileo", "ok", "2026-11-28T10:29:30Z"), ev("copernicus", "ok", "2026-11-28T10:00:00Z"),
+          ev("maritime", "ok", "2026-11-28T10:00:00Z", site="constanta-terminal"),
           ev("kineis", "ok", "2026-11-28T10:25:00Z", site="dobrogea-wind"),
           ev("cams", "ok", "2026-11-28T10:25:00Z", site="dobrogea-wind")]
 
@@ -120,9 +121,32 @@ class Verdict(unittest.TestCase):
         self.assertIn("GPS L1 only", eg["known_limits"])
         self.assertIn("MT0", sheet["response_plan"]["egnos"])
 
+    def test_maritime_warning_at_terminal_with_specific_plan(self):
+        from verdict import STALE_DEFAULT_MIN
+        # trecerea e de acum 3 zile (intarzierea GFW): cu limita implicita de 7 zile nu e veche
+        base = [e for e in ALL_OK if e["source"] != "maritime"]
+        df = frame(*base, ev("maritime", "warning", "2026-11-25T10:00:00Z", site="constanta-terminal",
+                               detections=5, without_ais=2, without_ais_positions=[{"lat": 44.1, "lon": 28.88,
+                                                                                    "detections": 1}]))
+        v = site_verdict(df, "constanta-terminal", NOW, STALE_DEFAULT_MIN)
+        self.assertEqual(v["sources"]["maritime"]["status"], "warning")
+        self.assertEqual(v["status"], "warning")
+        self.assertNotIn("maritime", site_verdict(df, "dobrogea-wind", NOW, STALE_DEFAULT_MIN)["sources"])
+        sheet = verdict_sheet(v, NOW, "test", "t", load_plans())
+        mar = next(x for x in sheet["sources"] if x["source"] == "maritime")
+        self.assertEqual(mar["response_plan_key"], "maritime-warning")
+        self.assertIn("VTS", sheet["response_plan"]["maritime-warning"])
+        self.assertEqual(mar["streams"][0]["evidence"]["without_ais"], 2)
+        self.assertIn("Global Fishing Watch", sheet_markdown(sheet))
+
+    def test_maritime_monitored_at_terminal(self):
+        df = frame(*[e for e in ALL_OK if e["source"] != "maritime"])
+        v = site_verdict(df, "constanta-terminal", NOW, LIMITS)
+        self.assertEqual(v["sources"]["maritime"]["status"], "unknown")  # monitorizata, fara treceri
+
     def test_plan_has_every_alert_type(self):
         plans = load_plans()
-        for k in ("galileo", "copernicus", "kineis", "cams", "egnos", "warning", "unknown"):
+        for k in ("galileo", "copernicus", "kineis", "cams", "egnos", "maritime-warning", "warning", "unknown"):
             self.assertIn(k, plans)
 
 

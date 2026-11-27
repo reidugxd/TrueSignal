@@ -94,6 +94,26 @@ Alerta vine dintr-un GEO EGNOS care emite MT0 („Don't use”) sau dintr-un sat
 **Limită:** EGNOS v2 augmentează doar GPS L1 și ajunge la noi prin internet (EDAS), nu de la un receptor din port. E o unealtă de supraveghere, nu de navigație. Pentru apropierea de port, cadrul oficial e ESMAS.
 <!-- /plan -->
 
+<!-- plan:maritime-warning -->
+## Nave fără AIS `warning`: radarul vede nave care nu transmit AIS (Sentinel-1, GFW)
+
+La o trecere Sentinel-1 peste port și radă, Global Fishing Watch a detectat nave pe care nu le-a putut potrivi cu nicio poziție AIS. Sursa nu dă niciodată `alert`: datele vin cu 3–5 zile întârziere și o singură sursă nu susține o alertă. **Nu e automat un atac:** AIS-ul poate fi oprit legal sau din greșeală, nava poate fi militară, de stat sau mică, potrivirea poate fi ratată, iar o geamandură sau o platformă poate fi detectată greșit.
+
+**Cine e anunțat:** dispecerul de serviciu. Verificarea o face VTS-ul sau căpitănia portului. **Fără escaladare automată:** responsabilul de securitate e anunțat doar dacă verificarea nu explică detecția.
+
+**Primele 15 minute**
+1. Se notează trecerea (`pass_time`, cu întârzierea ei), numărul de nave fără AIS și pozițiile lor (`without_ais_positions`, centre de celule de 1 km, puncte mov pe hartă).
+2. Se întreabă VTS-ul sau căpitănia portului: ce nave erau atunci în acele celule, conform jurnalului VTS și radarului de coastă.
+3. Se verifică dacă detecția se repetă în aceeași celulă la mai multe treceri. Poate fi un obiect fix pe care GFW nu l-a filtrat.
+4. Se compară cu celelalte surse ale terminalului (Galileo, EGNOS), pentru aceeași perioadă.
+
+**Revenire:** detecția explicată (navă cunoscută cu AIS oprit, obiect fix) se notează în jurnal, cu explicația. Sursa revine la `ok` la prima trecere fără nave fără AIS. O detecție neexplicată, repetată, se trece responsabilului de securitate.
+
+**Dovezi:** evenimentul trecerii (`detections`, `with_ais`, `without_ais`, `interval`, `dataset`), răspunsul VTS, fișa verdictului.
+
+**Atribuire:** datele de detecție vin de la Global Fishing Watch („Powered by Global Fishing Watch”, CC BY-NC 4.0).
+<!-- /plan -->
+
 <!-- plan:warning -->
 ## `warning`: verificare incompletă sau îndoielnică
 

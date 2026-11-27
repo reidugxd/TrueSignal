@@ -9,6 +9,7 @@ Subcomenzi:
   galileo   IN OUT --t0 T --anchor first|first-alert --anchor-at MIN --until MIN [--after MIN] [--site S]
   copernicus IN OUT --t0 T --at MIN [--site S] [--simulated]
   window    IN OUT --t0 T --until MIN [--after MIN]   copiaza liniile cu ora in fereastra (deja pe ceasul exercitiului)
+  maritime  IN OUT --t0 T --at MIN [--lag-days 3] [--last-only]   trecerile GFW, cu intarzierea lor
   cams      IN KINEIS OUT    copiaza liniile noi din IN, cu `site` luat din mesajul kineis verificat
   verdict   DIR [--json]     verdictul pe loc, cu acelasi cod ca dashboard-ul (ruleaza cu dashboard/.venv)
   plan      DIR              pasii de raspuns pentru sursele in alerta (docs/response-plan.md)
@@ -130,6 +131,35 @@ def cmd_window(a) -> int:
     return 0
 
 
+def cmd_maritime(a) -> int:
+    """maritime/gfw.py: o trecere Sentinel-1 pe eveniment. Pastram distanta dintre treceri si o intarziere
+    realista: ultima trecere e la (T0 + at) - lag zile, cum ar aparea in GFW la minutul `at` al exercitiului."""
+    evs = read_jsonl(Path(a.inp))
+    if not evs:
+        sys.exit(f"EROARE: {a.inp} nu are evenimente maritime")
+    evs.sort(key=lambda e: e["time"])
+    if a.last_only:
+        evs = evs[-1:]
+    shift = (parse_t(a.t0) + timedelta(minutes=a.at) - timedelta(days=a.lag_days)) - parse_t(evs[-1]["time"])
+    out = []
+    for e in evs:
+        e = dict(e)
+        d = dict(e.get("details") or {})
+        d["drill"] = {"original_time": e["time"], "original_pass_time": d.get("pass_time"),
+                      "lag_days": a.lag_days,
+                      "note": "real maritime/gfw.py output; pass moved to the drill clock, keeping the GFW delay"}
+        e["time"] = iso(parse_t(e["time"]) + shift)
+        if d.get("pass_time"):
+            d["pass_time"] = e["time"]
+        e["details"] = d
+        out.append(e)
+    append(Path(a.out), out)
+    for e in out:
+        print(f"  maritime site={e.get('site', 'global')}: trecere {e['time']} {e['status']}: "
+              f"{e['details'].get('detections')} nave, {e['details'].get('without_ais')} fara AIS")
+    return 0
+
+
 def cmd_cams(a) -> int:
     """cams/check.py nu copiaza `site` din evenimentul kineis: fara asta, alerta CAMS a unui loc ar fi globala."""
     sites = {}
@@ -196,7 +226,7 @@ def cmd_verdict(a) -> int:
 
 def cmd_plan(a) -> int:
     sys.path.insert(0, str(REPO / "dashboard"))
-    from plan import load_plans  # noqa: PLC0415
+    from plan import load_plans, plan_key  # noqa: PLC0415
 
     _, vs, _ = _verdicts(Path(a.dir))
     plans = load_plans()
@@ -205,7 +235,7 @@ def cmd_plan(a) -> int:
         for src, sv in v["sources"].items():
             if sv["status"] == "ok":
                 continue
-            key = src if sv["status"] == "alert" else sv["status"]
+            key = plan_key(plans, src, sv["status"])
             print(f"\n=== {s}: {src} {sv['status']} -> docs/response-plan.md, plan:{key}")
             if key in shown:
                 print("  (aceiasi pasi ca mai sus)")
@@ -239,6 +269,12 @@ def main() -> int:
     w.add_argument("--after", type=float, default=None)
     w.add_argument("--until", type=float, required=True)
     w.add_argument("--label", default="evenimente")
+    mt = sub.add_parser("maritime")
+    mt.add_argument("inp"), mt.add_argument("out")
+    mt.add_argument("--t0", required=True)
+    mt.add_argument("--at", type=float, required=True)
+    mt.add_argument("--lag-days", type=float, default=3.0)
+    mt.add_argument("--last-only", action="store_true")
     m = sub.add_parser("cams")
     m.add_argument("inp"), m.add_argument("kineis"), m.add_argument("out")
     v = sub.add_parser("verdict")
@@ -248,7 +284,7 @@ def main() -> int:
     p = sub.add_parser("plan")
     p.add_argument("dir")
     a = ap.parse_args()
-    return {"galileo": cmd_galileo, "copernicus": cmd_copernicus, "cams": cmd_cams, "window": cmd_window, "verdict": cmd_verdict, "plan": cmd_plan}[a.cmd](a)
+    return {"galileo": cmd_galileo, "copernicus": cmd_copernicus, "cams": cmd_cams, "window": cmd_window, "maritime": cmd_maritime, "verdict": cmd_verdict, "plan": cmd_plan}[a.cmd](a)
 
 
 if __name__ == "__main__":

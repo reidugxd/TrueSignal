@@ -21,6 +21,7 @@ PY_GAL="galileo/.venv/bin/python"
 PY_COP="copernicus/.venv/bin/python"
 PY_CAMS="cams/.venv/bin/python"
 PY_EGN="egnos/.venv/bin/python"
+PY_MAR="maritime/.venv/bin/python"
 P="S2C_MSIL1C_20261101T151221_N0513_R139_T16DDJ_20261102T150522"
 ZIP_OK="copernicus/downloads/$P.SAFE.zip"
 ZIP_BAD="copernicus/downloads/$P.tampered.SAFE.zip"
@@ -43,7 +44,7 @@ while [ $# -gt 0 ]; do
 done
 if [ "$MODE" = "enter" ] && [ ! -t 0 ]; then MODE="fast"; fi
 
-for py in "$PY_DASH" "$PY_GAL" "$PY_COP" "$PY_CAMS" "$PY_EGN"; do
+for py in "$PY_DASH" "$PY_GAL" "$PY_COP" "$PY_CAMS" "$PY_EGN" "$PY_MAR"; do
   [ -x "$py" ] || { echo "EROARE: lipseste $py (vezi README-ul modulului)" >&2; exit 1; }
 done
 for f in "$ZIP_OK" "$ZIP_BAD"; do
@@ -118,16 +119,21 @@ run "$PY_EGN" egnos/simulate.py --scenario lost --start "$(tplus 25)" --minutes 
 run "$PY_EGN" egnos/monitor.py --ems "$WORK/egnos_normal.ems" "$WORK/egnos_lost.ems" --site "$SITE_PORT" \
   --out "$WORK/egnos.jsonl" --replace | tail -1
 
+echo "  Nave fara AIS: maritime/gfw.py pe raspunsurile GFW de proba (simulate; fara retea si fara token)."
+run "$PY_MAR" maritime/gfw.py --sample normal --out "$WORK/maritime_normal.jsonl" --replace | tail -1
+run "$PY_MAR" maritime/gfw.py --sample dark --out "$WORK/maritime_dark.jsonl" --replace | tail -1
+
 # ---------------------------------------------------------------- pasul 0
 say "Pasul 0 · T0 .. T0+20 min · ambele locuri · totul normal"
 gal_window "" 20
 egn_window "" 20
+python3 drill/replay.py maritime "$WORK/maritime_normal.jsonl" "$OUT/maritime.jsonl" --t0 "$START" --at 0
 run "$PY_COP" copernicus/cop_verify.py verify "$ZIP_OK" --no-write > "$WORK/cop_original.txt" || true
 python3 drill/replay.py copernicus "$WORK/cop_original.txt" "$OUT/copernicus.jsonl" --t0 "$START" --at 1
 printf '  \033[36m$ %s\033[0m\n' "head -3 kineis_demo_msgs.jsonl | python3 bridge/decoder.py stdin --state data/bridge-state-sim.json --site $SITE_WIND --events $OUT/kineis.jsonl"
 head -3 "$WORK/kineis_demo_msgs.jsonl" | decode
 cams_check
-verdict "$SITE_PORT=ok,$SITE_PORT.egnos=ok,$SITE_PORT.kineis=absent,$SITE_PORT.cams=absent,$SITE_WIND=ok,$SITE_WIND.egnos=absent"
+verdict "$SITE_PORT=ok,$SITE_PORT.egnos=ok,$SITE_PORT.maritime=ok,$SITE_WIND.maritime=absent,$SITE_PORT.kineis=absent,$SITE_PORT.cams=absent,$SITE_WIND=ok,$SITE_WIND.egnos=absent"
 done_step 0; pause
 
 # ---------------------------------------------------------------- pasul 1
@@ -151,22 +157,28 @@ done_step 2; pause
 say "Pasul 3 · T0+28 .. T0+30 min · $SITE_PORT · EGNOS: GEO-ul PRN 136 emite MT0, apoi UDREI 15 pe sateliti GPS (simulat)"
 gal_window 24 30
 egn_window 24 30
-verdict "$SITE_PORT=alert,$SITE_PORT.egnos=alert,$SITE_WIND=ok,$SITE_WIND.egnos=absent"
+verdict "$SITE_PORT=alert,$SITE_PORT.egnos=alert,$SITE_PORT.maritime=ok,$SITE_WIND=ok,$SITE_WIND.egnos=absent"
 done_step 3; pause
 
-# ---------------------------------------------------------------- pasul 4 (Kineis)
-say "Pasul 4 · T0+30 .. T0+40 min · $SITE_WIND · un mesaj Kineis modificat, apoi unul vechi retrimis"
+# ---------------------------------------------------------------- pasul 4 (nave fara AIS, extra)
+say "Pasul 4 · T0+30 min · $SITE_PORT · GFW publica o trecere Sentinel-1 de acum 3 zile: 2 nave fara AIS in rada (simulat)"
+python3 drill/replay.py maritime "$WORK/maritime_dark.jsonl" "$OUT/maritime.jsonl" --t0 "$START" --at 30 --last-only
+verdict "$SITE_PORT=alert,$SITE_PORT.maritime=warning,$SITE_WIND=ok,$SITE_WIND.maritime=absent"
+done_step 4; pause
+
+# ---------------------------------------------------------------- pasul 5 (Kineis)
+say "Pasul 5 · T0+30 .. T0+40 min · $SITE_WIND · un mesaj Kineis modificat, apoi unul vechi retrimis"
 gal_window 30 40
 egn_window 30 40
 printf '  \033[36m$ %s\033[0m\n' "sed -n 4,5p kineis_demo_msgs.jsonl | python3 bridge/decoder.py stdin ... --site $SITE_WIND"
 sed -n 4,5p "$WORK/kineis_demo_msgs.jsonl" | decode
 cams_check
-verdict "$SITE_PORT=alert,$SITE_PORT.egnos=alert,$SITE_WIND=alert,$SITE_WIND.kineis=alert"
-done_step 4; pause
+verdict "$SITE_PORT=alert,$SITE_PORT.egnos=alert,$SITE_PORT.maritime=warning,$SITE_WIND=alert,$SITE_WIND.kineis=alert"
+done_step 5; pause
 
-# ---------------------------------------------------------------- pasul 5 (CAMS)
+# ---------------------------------------------------------------- pasul 6 (CAMS)
 COVER="$(tplus 55 %H:%M)-$(tplus 85 %H:%M)"
-say "Pasul 5 · T0+50 .. T0+70 min · $SITE_WIND · senzorul e acoperit ziua ($COVER UTC), desi mesajele sunt autentice"
+say "Pasul 6 · T0+50 .. T0+70 min · $SITE_WIND · senzorul e acoperit ziua ($COVER UTC), desi mesajele sunt autentice"
 gal_window 40 70
 egn_window 40 70
 printf '  \033[36m$ %s\033[0m\n' "sed -n 6p kineis_demo_msgs.jsonl | python3 bridge/decoder.py stdin ... --site $SITE_WIND"
@@ -175,13 +187,13 @@ printf '  \033[36m$ %s\033[0m\n' "python3 bridge/simulate.py day --start $(tplus
 python3 bridge/simulate.py day --start "$(tplus 60)" --hours 0.17 --step 10 --covered "$COVER" | decode
 cams_check
 verdict "$SITE_PORT=alert,$SITE_PORT.egnos=alert,$SITE_PORT.cams=absent,$SITE_WIND=alert,$SITE_WIND.kineis=ok,$SITE_WIND.cams=alert"
-done_step 5; pause
+done_step 6; pause
 
-# ---------------------------------------------------------------- pasul 6
-say "Pasul 6 · ambele locuri · operatorul urmeaza planul de raspuns (docs/response-plan.md)"
+# ---------------------------------------------------------------- pasul 7
+say "Pasul 7 · ambele locuri · operatorul urmeaza planul de raspuns (docs/response-plan.md)"
 "$PY_DASH" drill/replay.py plan "$OUT"
 verdict "$SITE_PORT=alert,$SITE_WIND=alert"
 
-say "Gata. Simulat: falsificarea E19, copia Sentinel modificata, mesajele EGNOS si toate mesajele Kineis. Real: OSNMAlib pe o"
+say "Gata. Simulat: falsificarea E19, copia Sentinel modificata, mesajele EGNOS, raspunsurile GFW si toate mesajele Kineis. Real: OSNMAlib pe o"
 echo "  inregistrare reala, verificarea Copernicus pe un produs real, decodorul HMAC, CAMS/pvlib pe ora si locul mesajelor."
 echo "  Fisa verdictului per loc: butoanele de export din dashboard."

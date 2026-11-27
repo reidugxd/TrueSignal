@@ -16,7 +16,7 @@ import pydeck as pdk
 import streamlit as st
 
 from events import SEVERITY, SITES, SOURCES, STATUSES, load_events
-from plan import PLAN_FILE, load_plans
+from plan import PLAN_FILE, load_plans, plan_key
 from verdict import SITE_INFO, STALE_DEFAULT_MIN, sheet_markdown, site_verdict, verdict_sheet, worst
 
 HERE = Path(__file__).resolve().parent
@@ -34,7 +34,10 @@ LABELS = {
     "kineis": "Kineis field telemetry",
     "cams": "CAMS plausibility",
     "egnos": "EGNOS integrity (extra)",
+    "maritime": "Vessels without AIS (Sentinel-1 / GFW)",
 }
+# Atribuirea ceruta de GFW oriunde apar datele lor (maritime/README.md, „Atribuire”).
+GFW_ATTRIBUTION = "Powered by [Global Fishing Watch](https://globalfishingwatch.org)."
 COLORS = {"ok": "#1a9850", "warning": "#f39c12", "alert": "#d73027", "unknown": "#8c8c8c"}
 ICONS = {"ok": "✅", "warning": "⚠️", "alert": "🚨", "unknown": "❔"}
 RGB = {k: [int(v[i : i + 2], 16) for i in (1, 3, 5)] for k, v in COLORS.items()}
@@ -88,6 +91,9 @@ def badge(status: str, big: bool = False) -> str:
 
 
 def details_text(src: str, d: dict) -> str:
+    if src == "maritime":
+        return (f"pass={d.get('pass_time', '–')} · detections={d.get('detections', '–')} · "
+                f"with AIS={d.get('with_ais', '–')} · without AIS={d.get('without_ais', '–')}")
     if src == "kineis":
         return f"light={d.get('light', '–')} · counter={d.get('counter', '–')}"
     keep = {k: v for k, v in d.items() if k not in ("simulated", "drill")}
@@ -98,12 +104,8 @@ def fmt_t(t) -> str:
     return "–" if t is None else f"{pd.Timestamp(t):%Y-%m-%d %H:%M:%S} UTC"
 
 
-def plan_key(status: str, source: str) -> str:
-    return source if status == "alert" else status
-
-
 def show_plan(plans: dict, status: str, source: str, where: str, expanded: bool = False) -> None:
-    key = plan_key(status, source)
+    key = plan_key(plans, source, status)
     with st.expander(f"{ICONS[status]} Response plan: {LABELS[source]} {status} · {where}", expanded=expanded):
         if key in plans:
             st.markdown(plans[key])  # Markdown din repo (docs/response-plan.md), nu din evenimente
@@ -163,6 +165,8 @@ def render() -> None:
                              "site / global": scopes, "simulated": "🧪 yes" if sv["simulated"] else "",
                              "reason": sv["reason"]})
             st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+            if "maritime" in v["sources"]:
+                st.caption("Vessel detections (Sentinel-1, ~3–5 days delay): " + GFW_ATTRIBUTION)
             for src, sv in v["sources"].items():
                 if sv["status"] != "ok":
                     show_plan(plans, sv["status"], src, info["name"], expanded=sv["status"] == "alert")
@@ -201,6 +205,8 @@ def render() -> None:
                 st.caption(f"{fmt_t(ev['time'])}" + (f" · {extra}" if extra else ""))
             if sv["simulated"]:
                 st.markdown("🧪 **SIMULATED**")
+            if src == "maritime":
+                st.caption(GFW_ATTRIBUTION)
             n = sum(x["count"] for x in sv["streams"].values())
             st.caption(f"{n} event(s)")
 
@@ -305,12 +311,33 @@ def render() -> None:
                 radius_min_pixels=6, radius_max_pixels=20, pickable=True, stroked=True,
                 get_line_color=[255, 255, 255], line_width_min_pixels=1,
             ))
+        # navele fara AIS de la ultima trecere Sentinel-1 a fiecarui loc (centre de celule de 0,01°)
+        dark = []
+        for s in shown_sites:
+            mv = verdicts[s]["sources"].get("maritime")
+            for kind, stream in (mv or {}).get("streams", {}).items():
+                ev = stream["event"]
+                for pos in (ev["details"] or {}).get("without_ais_positions") or []:
+                    try:
+                        dark.append({"lon": float(pos["lon"]), "lat": float(pos["lat"]),
+                                     "name": f"vessel without AIS ({int(pos.get('detections', 1))} detection(s))",
+                                     "label": f"Sentinel-1 pass {ev['details'].get('pass_time', '')} · GFW"
+                                              + (" · SIMULATED" if ev["simulated"] else "")})
+                    except (KeyError, TypeError, ValueError):
+                        continue
+        if dark:
+            layers.append(pdk.Layer("ScatterplotLayer", data=pd.DataFrame(dark), get_position=["lon", "lat"],
+                                    get_fill_color=[123, 50, 148], get_radius=400, radius_min_pixels=5,
+                                    radius_max_pixels=12, stroked=True, get_line_color=[255, 255, 255],
+                                    line_width_min_pixels=1, pickable=True))
         vs = pdk.ViewState(latitude=float(sites_df["lat"].mean()), longitude=float(sites_df["lon"].mean()),
                            zoom=7.6 if len(shown_sites) > 1 else 9)
         st.pydeck_chart(pdk.Deck(layers=layers, initial_view_state=vs, map_style=None,
                                  tooltip={"text": "{name}\n{label}"}))
         st.caption("Large circles: site verdict. Small dots: latest event per source with lat/lon. "
-                   "Events without lat/lon (e.g. Galileo) count in the verdict but are not drawn.")
+                   "Events without lat/lon (e.g. Galileo) count in the verdict but are not drawn."
+                   + (" Purple dots: vessels without AIS at the latest Sentinel-1 pass. " + GFW_ATTRIBUTION
+                      if dark else ""))
 
     with st.expander(f"All events ({len(view)})"):
         all_t = pd.DataFrame({
