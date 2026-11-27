@@ -1,0 +1,349 @@
+"""Integritatea unui produs Copernicus (CDSE): catalog OData + Traceability semnat.
+
+Comenzi:
+  search                  produse Sentinel-2 L1C mici, online
+  meta NAME               ia (anonim) catalogul si urma CREATE, le salveaza in downloads/
+  download NAME           descarca .SAFE.zip (cere CDSE_USERNAME/CDSE_PASSWORD in .env)
+  tamper ZIP [--file B04] copie cu un octet schimbat intr-un fisier de banda
+  verify ZIP [--name NAME] verifica si scrie un eveniment in data/events/copernicus.jsonl
+
+NAME e numele produsului, cu sau fara .SAFE / .SAFE.zip.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import sys
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+import blake3
+import requests
+from cryptography import x509
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding
+from dotenv import load_dotenv
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
+DOWNLOADS = HERE / "downloads"
+EVENTS = REPO / "data" / "events" / "copernicus.jsonl"
+
+CATALOG = "https://catalogue.dataspace.copernicus.eu/odata/v1/Products"
+DOWNLOAD = "https://download.dataspace.copernicus.eu/odata/v1/Products({id})/$value"
+TRACE = "https://trace.dataspace.copernicus.eu/api/v1/traces/name/{name}"
+TOKEN = "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token"
+TRACE_CERT_CN = "trace.dataspace.copernicus.eu"
+TIMEOUT = 60
+
+
+def base_name(name: str) -> str:
+    """S2..._xxx.SAFE.zip / .SAFE / fara sufix -> S2..._xxx.SAFE"""
+    name = Path(name).name
+    for suf in (".zip", ".SAFE"):
+        if name.endswith(suf):
+            name = name[: -len(suf)]
+    if name.endswith(".tampered"):
+        name = name[: -len(".tampered")]
+    return name + ".SAFE"
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# ---------------------------------------------------------------- metadate
+
+def fetch_catalog(safe: str) -> dict:
+    r = requests.get(CATALOG, params={"$filter": f"Name eq '{safe}'", "$expand": "Attributes"}, timeout=TIMEOUT)
+    r.raise_for_status()
+    vals = r.json().get("value", [])
+    if not vals:
+        raise LookupError(f"produsul {safe} nu e in catalog")
+    return vals[0]
+
+
+def fetch_trace(safe: str) -> list:
+    r = requests.get(TRACE.format(name=safe + ".zip"), headers={"accept": "application/json"}, timeout=TIMEOUT)
+    r.raise_for_status()
+    return r.json()
+
+
+def meta_path(safe: str) -> Path:
+    return DOWNLOADS / f"{safe}.meta.json"
+
+
+def get_meta(safe: str, offline_ok: bool = True) -> tuple[dict, list, str]:
+    """Catalog + urme, online; daca reteaua cade, din cache (si se spune asta)."""
+    try:
+        cat, trace = fetch_catalog(safe), fetch_trace(safe)
+        DOWNLOADS.mkdir(exist_ok=True)
+        meta_path(safe).write_text(json.dumps({"catalog": cat, "trace": trace, "fetched": now_iso()}, indent=1))
+        return cat, trace, "online"
+    except (requests.RequestException, LookupError) as e:
+        p = meta_path(safe)
+        if offline_ok and p.exists():
+            m = json.loads(p.read_text())
+            print(f"[warn] metadate online indisponibile ({e}); folosesc cache din {m['fetched']}", file=sys.stderr)
+            return m["catalog"], m["trace"], f"cache {m['fetched']}"
+        raise
+
+
+# ---------------------------------------------------------------- verificari
+
+def file_hashes(path: Path) -> tuple[str, str]:
+    b3, md5 = blake3.blake3(), hashlib.md5()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            b3.update(chunk)
+            md5.update(chunk)
+    return b3.hexdigest(), md5.hexdigest()
+
+
+def verify_trace_signature(tr: dict) -> tuple[bool, str, dict]:
+    """RSA-SHA256 (PKCS#1 v1.5) peste signature.message, cu certificatul din urma.
+
+    La fel ca trace-cli (signature.go): semnatura + certificat valid la momentul semnarii.
+    In plus verificam ca certificatul e emis pentru trace.dataspace.copernicus.eu.
+    Lantul de certificate pana la o radacina de incredere NU e verificat.
+    """
+    sig = tr.get("signature") or {}
+    if sig.get("algorithm") != "RSA-SHA256":
+        return False, f"algoritm de semnatura necunoscut: {sig.get('algorithm')}", {}
+    cert = x509.load_der_x509_certificate(base64.b64decode(sig["certificate"]))
+    cn = cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)
+    cn = cn[0].value if cn else ""
+    info = {"cert_cn": cn, "cert_issuer": cert.issuer.rfc4514_string(),
+            "cert_not_after": cert.not_valid_after_utc.isoformat()}
+    ts = datetime.fromisoformat(tr["timestamp"].replace("Z", "+00:00"))
+    if not (cert.not_valid_before_utc <= ts <= cert.not_valid_after_utc):
+        return False, "certificatul nu era valid la momentul semnarii", info
+    if cn != TRACE_CERT_CN:
+        return False, f"certificat emis pentru {cn!r}, nu {TRACE_CERT_CN}", info
+    try:
+        cert.public_key().verify(base64.b64decode(sig["signature"]), sig["message"].encode(),
+                                 padding.PKCS1v15(), hashes.SHA256())
+    except InvalidSignature:
+        return False, "semnatura urmei nu se verifica", info
+    return True, "semnatura valida", info
+
+
+def verify(zip_path: Path, safe: str) -> dict:
+    lat = lon = None
+    details: dict = {"product": safe, "file": zip_path.name}
+    problems: list[str] = []   # -> alert
+    gaps: list[str] = []       # -> unknown
+
+    try:
+        cat, traces, src = get_meta(safe)
+    except Exception as e:  # noqa: BLE001
+        return event("unknown", f"metadate indisponibile: {e}", None, None, details)
+    details["metadata_source"] = src
+    lat, lon = centroid(cat)
+
+    # 1. Suma de control din catalog, peste .SAFE.zip ca intreg
+    b3, md5 = file_hashes(zip_path)
+    details["blake3"] = b3
+    sums = {c.get("Algorithm"): c.get("Value") for c in cat.get("Checksum") or []}
+    checks = {}
+    if sums.get("BLAKE3"):
+        checks["catalog_blake3"] = sums["BLAKE3"] == b3
+    if sums.get("MD5"):
+        checks["catalog_md5"] = sums["MD5"] == md5
+    if not checks:
+        gaps.append("catalogul nu are suma de control")
+    elif not all(checks.values()):
+        problems.append("suma de control a arhivei difera de catalog")
+
+    # 2. Urma CREATE semnata
+    create = [t for t in traces if t.get("event") == "CREATE"]
+    signed = None
+    if not create:
+        gaps.append("nu exista urma CREATE in Traceability")
+    else:
+        tr = create[0]
+        ok, why, info = verify_trace_signature(tr)
+        details.update(info)
+        checks["trace_signature"] = ok
+        if not ok:
+            problems.append(why)
+        else:
+            signed = json.loads(tr["signature"]["message"])  # folosim DOAR continutul semnat
+            if sums.get("BLAKE3") and signed.get("hash") != sums["BLAKE3"]:
+                problems.append("catalogul si urma semnata nu sunt de acord asupra sumei")
+            checks["trace_blake3"] = signed.get("hash") == b3
+
+    # 3. BLAKE3 pe fiecare fisier din SAFE, fata de lista semnata
+    if signed and signed.get("contents"):
+        expected = {c["path"]: c["hash"] for c in signed["contents"]}
+        changed, missing = [], []
+        with zipfile.ZipFile(zip_path) as z:
+            names = set(z.namelist())
+            for path, h in expected.items():
+                if path not in names:
+                    missing.append(path)
+                    continue
+                hb = blake3.blake3()
+                with z.open(path) as f:
+                    for chunk in iter(lambda: f.read(1 << 20), b""):
+                        hb.update(chunk)
+                if hb.hexdigest() != h:
+                    changed.append(path)
+        details["files_checked"] = len(expected)
+        details["files_changed"] = [p.split("/")[-1] for p in changed]
+        details["files_missing"] = [p.split("/")[-1] for p in missing]
+        if changed or missing:
+            problems.append(f"{len(changed)} fisiere modificate, {len(missing)} lipsa"
+                            + (f": {', '.join(details['files_changed'] + details['files_missing'])}"))
+    elif signed:
+        gaps.append("urma semnata nu listeaza fisierele")
+
+    details["checks"] = checks
+    if problems:
+        return event("alert", "; ".join(problems), lat, lon, details)
+    if gaps or not checks.get("trace_signature"):
+        return event("unknown", "; ".join(gaps) or "verificare incompleta", lat, lon, details)
+    return event("ok", f"arhiva si {details.get('files_checked', 0)} fisiere corespund catalogului si urmei semnate",
+                 lat, lon, details)
+
+
+def centroid(cat: dict) -> tuple[float | None, float | None]:
+    try:
+        ring = cat["GeoFootprint"]["coordinates"][0]
+        if cat["GeoFootprint"]["type"] == "MultiPolygon":
+            ring = ring[0]
+        pts = ring[:-1] if ring[0] == ring[-1] else ring
+        return round(sum(p[1] for p in pts) / len(pts), 4), round(sum(p[0] for p in pts) / len(pts), 4)
+    except (KeyError, IndexError, TypeError, ZeroDivisionError):
+        return None, None
+
+
+def event(status, reason, lat, lon, details) -> dict:
+    ev = {"time": now_iso(), "source": "copernicus", "status": status, "reason": reason}
+    if lat is not None and lon is not None:
+        ev["lat"], ev["lon"] = lat, lon
+    ev["details"] = details
+    return ev
+
+
+# ---------------------------------------------------------------- descarcare, modificare
+
+def token() -> str:
+    load_dotenv(REPO / ".env")  # un singur .env, in radacina repo-ului
+    user, pw = os.getenv("CDSE_USERNAME"), os.getenv("CDSE_PASSWORD")
+    if not user or not pw:
+        sys.exit("Lipsesc CDSE_USERNAME / CDSE_PASSWORD (in .env din radacina repo-ului sau in mediu)")
+    r = requests.post(TOKEN, data={"grant_type": "password", "username": user, "password": pw,
+                                   "client_id": "cdse-public"}, timeout=TIMEOUT)
+    if r.status_code != 200:
+        sys.exit(f"Token refuzat ({r.status_code}): {r.text[:200]}")
+    return r.json()["access_token"]
+
+
+def download(safe: str) -> Path:
+    cat = fetch_catalog(safe)
+    DOWNLOADS.mkdir(exist_ok=True)
+    out = DOWNLOADS / f"{safe}.zip"
+    url = DOWNLOAD.format(id=cat["Id"])
+    s = requests.Session()
+    s.headers["Authorization"] = f"Bearer {token()}"
+    # requests scoate Authorization la redirect catre alt host; il pastram manual
+    # (echivalentul lui curl --location-trusted), doar spre domenii CDSE.
+    for _ in range(5):
+        r = s.get(url, stream=True, allow_redirects=False, timeout=TIMEOUT)
+        if r.status_code in (301, 302, 303, 307, 308):
+            url = r.headers["Location"]
+            host = requests.utils.urlparse(url).hostname or ""
+            if not host.endswith("dataspace.copernicus.eu"):
+                sys.exit(f"redirect refuzat spre {host}")
+            continue
+        break
+    r.raise_for_status()
+    tmp = out.with_suffix(".part")
+    with open(tmp, "wb") as f:
+        for chunk in r.iter_content(1 << 20):
+            f.write(chunk)
+    tmp.rename(out)
+    print(f"descarcat {out} ({out.stat().st_size} octeti, catalog: {cat['ContentLength']})")
+    return out
+
+
+def tamper(zip_path: Path, band: str) -> Path:
+    """Copie a arhivei in care un singur octet dintr-un fisier de banda e schimbat.
+
+    Arhiva e rescrisa corect (CRC recalculat), ca sa simuleze un atacator atent:
+    un ZIP valid care se deschide normal, dar cu o imagine falsificata.
+    """
+    out = zip_path.with_name(zip_path.name.replace(".SAFE.zip", ".tampered.SAFE.zip"))
+    done = None
+    with zipfile.ZipFile(zip_path) as zin, zipfile.ZipFile(out, "w") as zout:
+        for info in zin.infolist():
+            data = zin.read(info)
+            if done is None and info.filename.endswith(f"_{band}.jp2") and len(data) > 1000:
+                i = len(data) // 2
+                data = data[:i] + bytes([data[i] ^ 0x01]) + data[i + 1:]
+                done = f"{info.filename} @ {i}"
+            zout.writestr(info, data)
+    if not done:
+        out.unlink()
+        sys.exit(f"nu am gasit banda {band} in arhiva")
+    print(f"copie modificata: {out}\n  octet schimbat: {done}")
+    return out
+
+
+# ---------------------------------------------------------------- CLI
+
+def cmd_search(_):
+    r = requests.get(CATALOG, params={
+        "$filter": "Collection/Name eq 'SENTINEL-2' and contains(Name,'MSIL1C') and Online eq true "
+                   "and ContentLength lt 20000000",
+        "$orderby": "ContentDate/Start desc", "$top": 10}, timeout=TIMEOUT)
+    r.raise_for_status()
+    for p in r.json()["value"]:
+        print(f"{p['ContentLength']:>10}  {p['Name']}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("search")
+    p = sub.add_parser("meta"); p.add_argument("name")
+    p = sub.add_parser("download"); p.add_argument("name")
+    p = sub.add_parser("tamper"); p.add_argument("zip"); p.add_argument("--band", default="B04")
+    p = sub.add_parser("verify"); p.add_argument("zip"); p.add_argument("--name")
+    p.add_argument("--no-write", action="store_true", help="nu scrie in data/events")
+    a = ap.parse_args()
+
+    if a.cmd == "search":
+        cmd_search(a)
+    elif a.cmd == "meta":
+        safe = base_name(a.name)
+        cat, tr, _ = get_meta(safe, offline_ok=False)
+        print(json.dumps({"Id": cat["Id"], "Name": cat["Name"], "ContentLength": cat["ContentLength"],
+                          "Checksum": cat["Checksum"], "trace_events": [t["event"] for t in tr]}, indent=1))
+        create = [t for t in tr if t.get("event") == "CREATE"]
+        if create:
+            print("semnatura CREATE:", verify_trace_signature(create[0])[:2])
+    elif a.cmd == "download":
+        download(base_name(a.name))
+    elif a.cmd == "tamper":
+        tamper(Path(a.zip), a.band)
+    elif a.cmd == "verify":
+        zp = Path(a.zip)
+        ev = verify(zp, base_name(a.name or zp.name))
+        line = json.dumps(ev, ensure_ascii=False)
+        print(line)
+        if not a.no_write:
+            EVENTS.parent.mkdir(parents=True, exist_ok=True)
+            with open(EVENTS, "a") as f:
+                f.write(line + "\n")
+        sys.exit(0 if ev["status"] == "ok" else 1)
+
+
+if __name__ == "__main__":
+    main()
