@@ -125,8 +125,11 @@ contează forma curbei, nu scara.
   soarelui (de exemplu o înregistrare veche reluată). De asta se ocupă HMAC-ul și contorul din FW.
 - `lat`/`lon` sunt locul declarat (`DEVICE_LAT`/`DEVICE_LON`), nu avem GNSS. Un dispozitiv mutat în altă țară dar
   la aceeași oră locală nu se vede.
-- `time` e considerat momentul măsurătorii. Dacă decodorul pune ora recepției Kineis (care poate
-  întârzia ore), comparația se strică. De verificat cu FW.
+- `time` e considerat momentul măsurătorii. Dacă decodorul pune ora recepției Kineis, aceasta poate
+  întârzia câteva minute, până la circa 15 ([SpaceOps 2025, lucrarea 277](https://publications.spaceops.org/2025/download_by_id.php?id=0277);
+  [FAQ Kineis](https://kineis.com/faq/)). La pași CAMS de 15 minute, eroarea e de cel mult un pas, dar
+  dimineața și seara curba se schimbă repede. Un mesaj trimis când nu e niciun satelit deasupra se pierde
+  (KIM1 nu are confirmări), nu întârzie. Placa nu are ceas, deci ora măsurătorii nu e semnată. De verificat cu FW.
 - Mesajele `kineis` cu status `alert`/`unknown` (respinse de decodor) sunt sărite.
 - Calea ADS reală e testată o singură dată (26 nov, București), cu un singur pas de timp (15 min).
   Parserul a citit CSV-ul real (`# Observation period;TOA;Clear sky GHI;...;GHI;...;Reliability`).

@@ -1,6 +1,7 @@
 # Model de amenințări: TrueSignal
 
 Actualizat: vineri, 27 noiembrie 2026 (sarcina SEC). Codul analizat e cel din `main` la commit-ul `a87d775`.
+R1, R2, R3, R5 și R6 aduse la zi față de codul de la commit-ul `590925d` (după `docs/research/technical.md`, secțiunea 7).
 
 Cadre folosite. Toate ID-urile de mai jos au fost citite pe site-uri pe 27.11.2026, nu sunt scrise din memorie.
 - **SPARTA v4.0.1** (Aerospace Corp.). Tehnicile sunt la `https://sparta.aerospace.org/technique/<ID>/` (subtehnicile: `.../technique/EX-0014/03/` pentru EX-0014.03), contramăsurile la `https://sparta.aerospace.org/countermeasures/<CM>`.
@@ -33,10 +34,10 @@ Granițele de încredere:
 | # | Risc | Severitate | Stare |
 | --- | --- | --- | --- |
 | R1 | Cheia HMAC poate fi citită din flash-ul plăcii | **Mare** | acceptat pentru demo; cheia trebuie schimbată la predarea kitului |
-| R2 | Ștergerea EEPROM sau a stării decodorului: totul e respins, iar resetarea redeschide repetarea | **Mare** | parțial acoperit |
+| R2 | Ștergerea EEPROM sau a stării decodorului: totul e respins până la o cheie nouă; un mesaj reținut e acceptat mai târziu | **Mare** | parțial acoperit: starea coruptă oprește decodorul, fără resetare manuală, duplicatele ignorate |
 | R3 | O sursă care tace rămâne pe ultimul status | **Mare** | **acoperit** în dashboard: limite implicite pe sursă, `time` din viitor respins (C1, C2) |
 | R4 | Galileo: galmon arată mecanismul, nu e detecție locală; retransmiterea nu e prinsă | **Mare** (ca afirmație în pitch) | documentat, nu e acoperit tehnic |
-| R5 | Copernicus: certificatul din Trace nu e verificat până la o rădăcină; cache-ul offline se poate falsifica | Medie | acoperit: cheia fixată, cache cel mult `warning` (C5–C7) |
+| R5 | Copernicus: certificatul din Trace nu e verificat până la o rădăcină; cache-ul offline se poate falsifica | Medie | acoperit: cheia fixată, cache cel mult `warning` (C5–C7); deschis: verificarea lanțului până la CA |
 | R6 | HMAC trunchiat la 64 de biți | Mică | acceptat |
 | R7 | Evenimentele locale nu sunt semnate; dashboard-ul ascultă pe toate interfețele | Medie | parțial: dashboard doar pe `127.0.0.1`, `reason` ca text (C3, C4); evenimentele tot nesemnate |
 | R8 | Dependențe nefixate, cod de terți luat fără hash | Medie | parțial: hash-uri în cams, copernicus, dashboard, galileo; SHA OSNMAlib verificat (C10, C11); deschis: `bridge/`, biblioteca KIM (F7), `pip-audit` |
@@ -51,9 +52,9 @@ Problemele concrete din cod, cu fișier și linie, sunt în [`security/findings.
 
 ### R1. Cheia HMAC în flash-ul plăcii
 
-- **Scenariu:** cine are placa fizic, inclusiv organizatorii după predarea kitului, citește flash-ul. ATmega328P e livrat fără biți de blocare, iar bootloader-ul Arduino permite citirea flash-ului doar prin USB (`avrdude -U flash:r`), fără programator. `TS_HMAC_KEY` e `static const` fără `PROGMEM`, deci stă și în SRAM. Cheia e aceeași pentru placă și decodor, nu e derivată per dispozitiv.
+- **Scenariu:** cine are placa fizic, inclusiv organizatorii după predarea kitului, citește flash-ul. ATmega328P e livrat fără biți de blocare, iar bootloader-ul Arduino permite citirea flash-ului doar prin USB (`avrdude -U flash:r`), fără programator. `TS_HMAC_KEY` stă în flash (`PROGMEM`) și e copiată în RAM doar cât durează semnarea, apoi ștearsă (`firmware/TrueSignal/TrueSignal.ino:141-144`, `firmware/README.md`). Asta scurtează timpul cât cheia e în SRAM, dar nu protejează flash-ul. Cheia e aceeași pentru placă și decodor, nu e derivată per dispozitiv.
 - **Impact:** atacatorul poate semna orice mesaj cu un contor mai mare decât ultimul. Decodorul îl acceptă ca `ok`. Compromiterea nu se poate detecta din HMAC.
-- **Ce acoperim deja:** cheia e generată aleator, pe 32 de octeți (`bridge/make_key.py`), și nu intră în git. Limita e scrisă în `firmware/README.md`. CAMS poate prinde valori de lumină neplauzibile, dar nu și unele bine alese.
+- **Ce acoperim deja:** cheia e generată aleator, pe 32 de octeți (`bridge/make_key.py`), și nu intră în git. Stă în `PROGMEM`, nu permanent în SRAM. Rotirea e `make_key.py --rotate`. Limita e scrisă în `firmware/README.md`. CAMS poate prinde valori de lumină neplauzibile, dar nu și unele bine alese.
 - **Ce rămâne:** cheia nu e protejată fizic, nu se schimbă și nu e unică per dispozitiv.
 - **Recomandăm:**
   1. **Înainte de predarea kitului:** se încarcă un sketch gol (sau `avrdude -e`), se generează o cheie nouă în `.env` și se notează în pitch că vechea cheie e compromisă.
@@ -64,25 +65,27 @@ Problemele concrete din cod, cu fișier și linie, sunt în [`security/findings.
 
 ### R2. Contorul din EEPROM și starea decodorului
 
-- **Scenariu A (oprire):** EEPROM-ul e șters, de exemplu printr-un sketch care îl curăță sau o altă placă. Placa repornește de la contorul 1, iar decodorul respinge totul ca „repetat” până la `--reset-state`.
-- **Scenariu B (repetare după resetare):** după `--reset-state`, `last_counter` devine -1. Orice mesaj vechi, capturat de la platformă, e acceptat o dată. Dacă atacatorul retransmite un mesaj vechi cu contor mare N, mesajele reale 1…N sunt apoi respinse.
-- **Scenariu C (eșec deschis):** dacă `data/bridge-state.json` e corupt, decodorul afișează un avertisment și pornește de la zero (`bridge/decoder.py:81-82`). Efectul e același cu B, fără intervenția omului.
-- **Scenariu D (alarme false):** același mesaj poate ajunge de două ori, dacă l-au auzit doi sateliți sau stații. Atunci e marcat `alert` „repetat”, deși e doar un duplicat. Neverificat pe platformă.
-- **Scenariu E (întârziere):** un mesaj reținut și livrat mai târziu are un contor nou, deci e acceptat. Payload-ul nu are timp semnat, iar `time` e momentul primirii (sau câmpul nesemnat `time` din intrarea JSON).
-- **Impact:** blocarea telemetriei (A) sau acceptarea de date vechi ca noi (B, C, E). CAMS compară apoi lumina cu un moment greșit.
-- **Ce acoperim deja:** contorul e scris în EEPROM **înainte** de trimitere. Decodorul respinge contoarele mai mici sau egale și nu avansează la mesajele respinse. Testele acoperă repetarea și după repornirea decodorului.
-- **Ce rămâne:** B, C, D și E de mai sus. Uzura EEPROM e de circa 100.000 de scrieri pe celulă, adică vreo 69 de zile la un mesaj pe minut. Ajunge pentru demo.
-- **Recomandăm:** (1) starea coruptă să oprească decodorul, nu să-l reseteze; (2) după ștergerea EEPROM, **cheie nouă**, nu doar `--reset-state`, ca mesajele vechi să pice HMAC-ul; (3) un duplicat identic într-o fereastră scurtă (câteva minute) să fie ignorat ca duplicat, nu marcat `alert`; (4) verificare de ritm: contorul ar trebui să crească cu aproximativ (timp scurs / 60 s), iar o abatere mare dă `warning`.
+- **Scenariu A (oprire):** EEPROM-ul e șters, de exemplu printr-un sketch care îl curăță sau o altă placă. Placa repornește de la contor mic, iar decodorul respinge totul ca „repetat”. Nu există resetare manuală a contorului: ieșirea e o cheie nouă (`bridge/make_key.py --rotate`), placa reprogramată și fișierul de stare șters (`bridge/README.md`, „Starea și cheia”).
+- **Scenariu B (repetare după resetare):** închis în cod. Opțiunea `--reset-state` nu mai există. Decodorul pornește contorul de la zero doar când vede o cheie nouă față de starea salvată (`bridge/decoder.py:127-131`), iar mesajele capturate cu cheia veche pică HMAC-ul. Rămâne riscul unei rotiri făcute fără reprogramarea plăcii: atunci placa e respinsă, nu acceptată greșit.
+- **Scenariu C (stare coruptă):** închis în cod. Dacă `data/bridge-state.json` e corupt, decodorul se oprește cu eroare (`DecoderError`, `bridge/decoder.py:119-138`), nu pornește de la zero.
+- **Scenariu D (alarme false):** acoperit în cod. Un duplicat identic al ultimului mesaj acceptat, primit în 10 minute (`DUPLICATE_WINDOW_S = 600`), e ignorat, nu marcat `alert` (`bridge/decoder.py:198-200`). Neverificat pe platformă: nu știm încă dacă platforma livrează duplicate.
+- **Scenariu E (întârziere):** un mesaj reținut și livrat mai târziu are un contor nou, deci e acceptat dacă niciun mesaj mai nou nu a ajuns înaintea lui. Payload-ul nu are timp semnat, iar `time` e momentul primirii sau câmpul nesemnat `time` din intrarea JSON. Al doilea caz e marcat `"time_unsigned": true` (`bridge/decoder.py:168`). Întârzierea normală a rețelei Kineis e de câteva minute, până la circa 15 ([SpaceOps 2025, lucrarea 277](https://publications.spaceops.org/2025/download_by_id.php?id=0277); [FAQ Kineis](https://kineis.com/faq/)).
+- **Impact:** blocarea telemetriei (A) sau acceptarea de date vechi ca noi (E). CAMS compară apoi lumina cu un moment greșit.
+- **Ce acoperim deja:** contorul e scris în EEPROM **înainte** de trimitere. Decodorul respinge contoarele mai mici sau egale și nu avansează la mesajele respinse. Testele acoperă repetarea și după repornirea decodorului. Starea coruptă oprește decodorul. Duplicatele de rețea sunt ignorate.
+- **Ce rămâne:** A (oprire până la rotirea cheii) și E. D e neverificat pe platformă. Uzura EEPROM e de circa 100.000 de scrieri pe celulă, adică vreo 69 de zile la un mesaj pe minut. Ajunge pentru demo.
+- **Recomandăm:** (1), (2) și (3) din versiunea anterioară sunt făcute (stare coruptă = oprire, cheie nouă după ștergerea EEPROM, duplicatele ignorate). Rămâne (4): verificare de ritm. Contorul ar trebui să crească cu aproximativ (timp scurs / 60 s), iar o abatere mare dă `warning`.
 - **SPARTA:** EX-0001 Replay; EXF-0001 Replay. Contramăsuri: CM0033 Relay Protection (cere explicit rezistența la retransmitere și la repetare), CM0031 Authentication.
 - **SPACE-SHIELD:** T2019.005 Replay attacks. Atenuări: M2046 Anti-replay protection mechanisms, M2004 CCSDS SDLS Sequence numbers, M2023 Timestamp.
 
 ### R3. O sursă care tace rămâne pe ultimul status
 
 - **Scenariu:** atacatorul bruiază legătura Kineis sau oprește modulul Galileo ori fluxul galmon. Ultimul eveniment rămâne `ok` și dashboard-ul îl arată verde la nesfârșit.
-- **Verificat în cod:** opțiunea „Mark source unknown if last event is older than (min)” există, dar valoarea implicită e `0 = off` (`dashboard/app.py:48`). Deci **nu e activă implicit**. În plus, un eveniment cu `time` în viitor (de exemplu 2099) rămâne „ultimul” pentru totdeauna și nu devine niciodată vechi, pentru că vârsta lui e negativă (`dashboard/app.py:86`, `dashboard/events.py:104`).
+- **Verificat în cod (la `a87d775`):** limita de vechime avea implicit `0 = off`, iar un eveniment cu `time` în viitor (de exemplu 2099) rămânea „ultimul” pentru totdeauna.
+- **Azi (la `590925d`):** limitele implicite vin din `STALE_DEFAULT_MIN` (`dashboard/verdict.py:47`): galileo 2 min, kineis 15, cams 15, copernicus 24 h, egnos 5. Se pot schimba din bara laterală sau cu `TRUESIGNAL_STALE_MIN` (`dashboard/app.py:42-51`). Pe datele mock sunt oprite implicit, pe exercițiu rămân pornite. Un `time` mai târziu de acum + 5 min e respins (`MAX_FUTURE`, `dashboard/events.py:20` și `:72`).
 - **Impact:** un atac de tip „tăcere” arată ca o stare bună, exact opusul a ce vrem să demonstrăm.
-- **Ce acoperim deja:** regula din contract („date lipsă înseamnă `unknown`”) e respectată pentru o sursă **fără** evenimente.
-- **Recomandăm:** limită de vechime implicită pe sursă, de exemplu galileo 2 min, kineis 2 × intervalul dintre treceri (sau 15 min pe serial), cams la fel ca kineis, copernicus 24 h. Evenimentele cu `time` mai mare decât acum + 5 min să fie respinse.
+- **Ce acoperim deja:** regula din contract („date lipsă înseamnă `unknown`”), atât pentru o sursă fără evenimente, cât și pentru una tăcută peste limită. Orele din viitor sunt respinse.
+- **Ce rămâne:** afară, limita kineis de 15 min e prea mică. Trebuie pusă la circa 2 × intervalul dintre treceri. Pentru vechiul Argos, din fișierul organizatorilor, mediana pauzelor e de 22 de minute, iar cea mai lungă pauză are 189 de minute (`docs/research/technical.md`, secțiunea 5). De reglat la ora cu kitul. Dacă galmon se oprește, `galileo/run_osnma.py` nu scrie un heartbeat `unknown`: sursa devine `unknown` doar prin limita dashboard-ului.
+- **Recomandăm:** limita kineis reglată pe trecerile reale înainte de demo-ul afară.
 - **SPARTA:** EX-0016.01 Uplink Jamming, EX-0016.02 Downlink Jamming, DE-0002.02 Jam Link Signal. Contramăsuri: CM0034 Monitor Critical Telemetry Points, CM0090 Continuous Monitoring.
 - **SPACE-SHIELD:** T2049 Spacecraft Jamming, T2050.001 Jamming from the ground. Atenuare: M2017 Monitoring.
 
@@ -98,11 +101,14 @@ Problemele concrete din cod, cu fișier și linie, sunt în [`security/findings.
 ### R5. Copernicus: lanțul de încredere
 
 - **TLS:** `requests` verifică certificatul implicit (prin `certifi`) și nu există `verify=False` în repo. Încrederea în catalog și Trace vine deci din TLS spre `*.dataspace.copernicus.eu`.
-- **Semnătura Trace:** se verifică semnătura RSA-SHA256, perioada de valabilitate și CN-ul `trace.dataspace.copernicus.eu`, dar **nu lanțul până la o rădăcină** (`copernicus/cop_verify.py:108-133`, limită scrisă și în README). Când rețeaua cade, metadatele vin din `copernicus/downloads/*.meta.json`, care nu e protejat (`copernicus/cop_verify.py:88-94`). Cine poate scrie în acel folder pune un certificat autosemnat cu același CN și o urmă falsă. Rezultatul e `ok` pentru o arhivă modificată.
+- **Semnătura Trace:** se verifică semnătura RSA-SHA256, perioada de valabilitate și CN-ul `trace.dataspace.copernicus.eu`, dar **nu lanțul până la o rădăcină** (limită scrisă și în README).
+- **Azi, în cod:** cheia publică a certificatului e **fixată** în `TRACE_KEY_PINS` (`copernicus/cop_verify.py:43-48`). O semnătură validă cu altă cheie dă `warning`, nu `ok` (`cop_verify.py:198-199`). Metadatele din cache (`copernicus/downloads/*.meta.json`, neprotejat) dau cel mult `warning` (`cop_verify.py:167-168`). Un certificat autosemnat cu același CN și o urmă falsă nu mai dau `ok`.
+- **Alternativa oficială la fixare:** documentația Traceability dă rădăcina CA-ului CDSE (`https://ca.cloudferro.com/certs/ca.crt`) pentru verificarea lanțului ([Traceability](https://documentation.dataspace.copernicus.eu/APIs/Traceability.html)). **Atenție:** urmele din 2026 sunt semnate cu un certificat emis de GeoTrust TLS RSA CA G1, nu de CA-ul CDSE (comentariul din `TRACE_KEY_PINS`; `docs/research/technical.md`, secțiunea 7). Deci verificarea lanțului ar trebui făcută spre rădăcina GeoTrust, nu doar spre CA-ul CDSE. Netestat.
 - **O singură sursă de încredere:** catalogul și Trace sunt ambele CDSE. Un produs alterat înainte de urma CREATE nu se vede (limită scrisă în README).
-- **Mărunte:** nepotrivirea dintre hash-ul din urma semnată și arhivă (`trace_blake3`) nu e tratată ca problemă separată (`copernicus/cop_verify.py:179`). E prinsă indirect, prin catalog și prin fișierele individuale. Redirectul păstrează tokenul Bearer, dar verifică doar sufixul numelui, fără punct, și nu verifică `https` (`copernicus/cop_verify.py:261-262`).
-- **Impact:** mediu. Atacul cere acces local sau un MITM cu TLS valid.
-- **Recomandăm:** fixarea cheii publice a certificatului Trace (fingerprint salvat la primul `meta` online) sau verificarea lanțului până la CA. În modul cache, starea să fie cel mult `warning`, cu motivul afișat. `trace_blake3 == False` să dea `alert`. La redirect: `scheme == "https"` și `host == "dataspace.copernicus.eu" or host.endswith(".dataspace.copernicus.eu")`.
+- **Mărunte, rezolvate:** `trace_blake3 == False` e tratat separat (C6, `cop_verify.py:203-204`). Redirectul trimite tokenul Bearer doar pe `https`, spre `dataspace.copernicus.eu` sau subdomeniile lui (C7, `cop_verify.py:291-292`).
+- **Impact:** mic după fixare. Rămâne un atac cu acces local care schimbă și `TRACE_KEY_PINS`, sau un produs alterat înainte de urma CREATE.
+- **Ce rămâne:** când CDSE schimbă certificatul (cel actual expiră pe 30 decembrie 2026), `verify` dă `warning` până se adaugă manual cheia nouă.
+- **Recomandăm:** după hackathon, verificarea lanțului până la o rădăcină (GeoTrust pentru certificatul de acum, CA-ul CDSE dacă documentația se confirmă), pe lângă fixare.
 - **SPARTA:** IMP-0010 Data Manipulation; IA-0009.02 Vendor. Contramăsuri: CM0021 Software Digital Signature, CM0031 Authentication.
 - **SPACE-SHIELD:** T2054.002 Transmitted Data Manipulation; T2009.002 Forge Digital Certificates; T2039.001 External Entities interconnected to main mission. Atenuări: M2019 Data integrity schemes, M2040 Secure PKI implementation.
 
@@ -110,8 +116,8 @@ Problemele concrete din cod, cu fișier și linie, sunt în [`security/findings.
 
 - **Scenariu:** atacatorul ghicește tag-ul pentru un mesaj ales.
 - **Calcul:** fără cheie, fiecare încercare reușește cu probabilitatea 2⁻⁶⁴. Verificarea nu se poate face offline, pentru că fiecare încercare trebuie să treacă prin decodor. Prin Kineis trec cel mult câteva mesaje pe minut. Chiar și la un milion de încercări pe secundă, șansa de 50% ar cere circa 292.000 de ani. Cheia de 256 de biți nu se poate ghici. Comparația din decodor e în timp constant (`hmac.compare_digest`).
-- **Ce rămâne:** nimic important pentru demo. Fiecare eșec dă `alert`, dar nu există o alarmă agregată pentru „multe eșecuri”.
-- **Recomandăm:** acceptat. Opțional, un `warning` dacă apar mai mult de N eșecuri HMAC pe oră, ca semn de sondare sau de cheie greșită.
+- **Ce rămâne:** nimic important pentru demo. Fiecare eșec dă `alert`. De la 5 eșecuri HMAC într-o oră, motivul alertei spune „posibilă sondare sau cheie greșită” (`FAILURE_THRESHOLD`, `bridge/decoder.py:44-45` și `:152-157`).
+- **Recomandăm:** acceptat.
 - **SPARTA:** EX-0014 Spoofing. Contramăsură: CM0031 Authentication.
 - **SPACE-SHIELD:** atenuare M2019 Data integrity schemes. Nu există o tehnică pentru falsificarea unui MAC de telemetrie.
 
@@ -165,7 +171,7 @@ Problemele concrete din cod, cu fișier și linie, sunt în [`security/findings.
 
 ## 4. Ce nu acoperă acest model
 
-- Nimic nu a rulat pe hardware sau prin satelit: firmware-ul nu e compilat pentru AVR (`firmware/README.md`, Limite). Riscurile R1 și R2 sunt analizate pe cod, nu testate pe placă.
+- Nimic nu a rulat pe hardware sau prin satelit: firmware-ul e compilat pentru Arduino Uno, dar nu e rulat pe placă (`firmware/README.md`, Limite). Riscurile R1 și R2 sunt analizate pe cod, nu testate pe placă.
 - Platforma Verhaert/AllThingsTalk și rețeaua Kineis nu au fost analizate (sunt ale terților, iar regula 7 nu permite scanarea lor).
 - Dependențele nu au fost auditate pentru CVE (lipsește `pip-audit`).
 - Codul din `galileo/vendor/` (OSNMAlib) și biblioteca KIM1 nu au fost scanate (cod de terți).

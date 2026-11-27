@@ -3,6 +3,9 @@
 Citește mesajele EGNOS de 250 de biți (format EMS), le decodează (MT0, MT1, MT2–5, MT6) și scrie câte un
 eveniment `egnos` pe minut în `data/events/egnos.jsonl`, după contract (HANDOFF, secțiunea 3).
 
+> **Stare (27 nov 2026):** decodorul (`sbas.py`) și monitorul (`monitor.py`) sunt gata și testate. Lipsește doar
+> accesul EDAS, cerut și încă neaprobat.
+>
 > **Ce rulează acum: date SIMULATE**, în formatul real (linii EMS cu mesaje de 250 de biți și CRC-24Q corect),
 > marcate `"simulated": true`. Nu avem încă cont EDAS, iar arhiva EMS publică a ESA nu mai există
 > (verificat pe 27 nov 2026, vezi „Surse de date”). Decodorul citește la fel fișierele EMS reale de pe
@@ -77,7 +80,9 @@ primite până atunci). UDREI din MT2–5 se leagă de mască prin IODP, iar MT6
   EMS User Interface Document, ediția 2.
 
 **Mesajele care arată pierderea integrității**, din EDAS SDD 3.0 (tabelul 6),
-[EGNOS OS SDD 2.2](https://egnos.gsc-europa.eu/sites/default/files/documents/egnos_os_sdd_v2_2_1.pdf),
+[EGNOS OS SDD 3.0 (2024), documentul în vigoare](https://egnos.gsc-europa.eu/sites/default/files/documents/egnos_os_sdd_in_force.pdf)
+(versiunea citită inițial a fost [OS SDD 2.2](https://egnos.gsc-europa.eu/sites/default/files/documents/egnos_os_sdd_v2_2_1.pdf);
+conținutul folosit aici, MT0 și UDREI, e același și în 3.0, tabelul 4),
 [Navipedia, formatul mesajului EGNOS](https://gssc.esa.int/navipedia/index.php/The_EGNOS_SBAS_Message_Format_Explained)
 și dissectorul Wireshark
 [`packet-sbas_l1.c`](https://github.com/wireshark/wireshark/blob/master/epan/dissectors/packet-sbas_l1.c)
@@ -94,8 +99,20 @@ primite până atunci). UDREI din MT2–5 se leagă de mască prin IODP, iar MT6
 **Starea serviciului pentru România și Marea Neagră:** ESMAS acoperă apele de coastă ale statelor UE, deci și
 litoralul românesc (EDAS SDD 3.0, §3.2.2). Starea în timp real e publicată pe
 [EGNOS realtime](https://egnos.gsc-europa.eu/egnos-system/realtime) și pe pagina EDAS realtime de după
-autentificare. Nu am preluat-o automat, pentru că nu are un API documentat. Nu am verificat performanța
-pentru restul Mării Negre, în afara apelor românești.
+autentificare. Nu am preluat-o automat, pentru că nu are un API documentat.
+
+**Zona de serviciu și Marea Neagră:**
+
+- Zona de serviciu EGNOS (MT27) e 20°–70° N și 40° V–40° E
+  ([OS SDD 3.0, definiții](https://egnos.gsc-europa.eu/sites/default/files/documents/egnos_os_sdd_in_force.pdf)).
+  Constanța (≈ 28,6° E) e în interior. Marea Neagră merge până la circa 41,5° E, deci **coasta de est (Georgia)
+  e în afara zonei**.
+- [Service Notice #29](https://egnos.gsc-europa.eu/sites/default/files/documents/service_notice-29.pdf), încă în
+  vigoare: stația RIMS de la Haifa e oprită din 18 octombrie 2023, iar performanța poate fi degradată în
+  sud-estul zonei. Nu am găsit o hartă care să arate cât e afectată Marea Neagră.
+- ESMAS acoperă doar apele de coastă ale statelor UE (și Islanda, Norvegia, Elveția): litoralul României și al
+  Bulgariei, nu toată Marea Neagră.
+- Nu am măsurat performanța în Marea Neagră; ce e mai sus vine din documentele oficiale.
 
 **GEO-urile:** după [service notice 33](https://egnos.gsc-europa.eu/sites/default/files/documents/service_notice-33.pdf),
 operaționale sunt PRN 121 (Eutelsat 5WB) și PRN 136 (SES-5), iar PRN 123 (ASTRA 5B) e pe platforma de test
@@ -118,6 +135,8 @@ pe care nu l-am citit în detaliu. Monitorul nu implementează reguli specifice 
 
 - **EGNOS v2 augmentează doar GPS L1.** Nu acoperă Galileo (vine cu EGNOS v3, DFMC L1/L5), GLONASS sau L5.
   Pentru Galileo avem OSNMA, sursa `galileo`.
+- **Zona de serviciu se oprește la 40° E.** Estul Mării Negre e în afara ei, iar sud-estul zonei poate fi
+  degradat (Service Notice #29, stația Haifa oprită). Vezi „Starea serviciului”.
 - EGNOS nu spune nimic despre **semnalul de la fața locului**: nu vede bruiajul, spoofingul sau reflexiile
   din port, care sunt erori locale (OS SDD). Mesajele nu sunt nici autentificate: SBAS L1 nu are semnătură,
   iar CRC-ul prinde doar erorile de transmisie.

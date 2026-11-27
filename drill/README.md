@@ -48,7 +48,7 @@ După fiecare pas, scriptul calculează verdictul cu același cod ca dashboard-u
 | --- | --- | --- | --- |
 | Galileo, global | OSNMAlib pe înregistrarea reală Septentrio (12 dec. 2025), verificare reală | doar ora: subcadrele (30 s) sunt puse pe ceasul exercițiului | global: joacă rolul fluxului galmon, intră la ambele locuri |
 | Galileo, terminal | aceeași verificare reală | efemeridele lui E19 modificate (`--tamper-svid 19`), marcat `simulated` | `constanta-terminal` |
-| Copernicus | `cop_verify.py verify` real, pe un produs Sentinel-2 real, cu catalogul și urma semnată CDSE | copia modificată (atac jucat, marcat `simulated`). Produsul e tile-ul T16DDJ, nu portul Constanța: ține locul imaginii portului | original global; copia la `constanta-terminal` |
+| Copernicus | `cop_verify.py verify` real, pe un produs Sentinel-2 real, cu catalogul și urma semnată CDSE | copia modificată (atac jucat, marcat `simulated`). Produsul e tile-ul T16DDJ (3,4 MB), nu portul Constanța: ține locul imaginii portului. Constanța e pe tile-urile T35TPJ și T35TPK, de 610–790 MB în L1C (vezi `copernicus/README.md`, Limite) | original global; copia la `constanta-terminal` |
 | Kineis | decodorul real (HMAC, contor) | toate mesajele (`simulate.py`), marcate `simulated` | `dobrogea-wind` |
 | EGNOS (extra) | `egnos/monitor.py` real: decodarea MT0, MT1, MT2–5, MT6, CRC-24Q, vizibilitatea GPS la terminal | toate mesajele EMS (`egnos/simulate.py`), marcate `simulated`: nu avem încă cont EDAS | `constanta-terminal` |
 | CAMS | `cams/check.py` real, cu CAMS ADS (McClear și all-sky) când e cheie și rețea, altfel pvlib local, marcat în `ref_source` | preia `simulated` de la mesajele Kineis | `dobrogea-wind`, copiat din mesajul Kineis |

@@ -44,6 +44,11 @@ Starea:
 - **Lanțul certificatului nu e verificat** până la o rădăcină de încredere (urma conține doar certificatul final). În locul lui, cheia publică a certificatului e **fixată** în `TRACE_KEY_PINS` din `cop_verify.py` (SHA-256 peste SubjectPublicKeyInfo). Un certificat autosemnat cu CN-ul corect și o urmă falsă dau cel mult `warning` („cheie necunoscută”), nu `ok`. Când CDSE schimbă certificatul (cel actual expiră pe 30 decembrie 2026), `verify` dă `warning`. Cheia nouă se adaugă după verificare manuală: `meta NAME` afișează hash-ul cheii.
 - Încrederea e în CDSE: dacă produsul e alterat înainte de înregistrarea urmei CREATE, nu vedem.
 - Dacă rețeaua cade, `verify` folosește metadatele salvate anterior în `downloads/*.meta.json` și o spune în `details.metadata_source`. Cache-ul e local și nu e protejat, deci un rezultat din cache e cel mult `warning`, niciodată `ok`.
+- **Produsul demo nu e Constanța.** Tile-ul T16DDJ e ales pentru mărime (3,4 MB). Peste Constanța trec
+  tile-urile **T35TPJ și T35TPK** (orbita relativă R007, ≈ 09:00 UTC, 10 achiziții în 30 de zile, verificat pe
+  API pe 27 nov 2026). Un tile L1C de acolo are 610–790 MB, deci descărcarea durează mult mai mult și poate
+  depăși tokenul de 10 minute. Verificarea pe T35TPJ e pentru după hackathon sau dacă rămâne timp
+  (`docs/research/technical.md`, secțiunea 4).
 - Testat doar pe produse Sentinel-2 L1C `.SAFE.zip`. Sentinel-5P (`.nc`) și produsele `.SEN3` au alte nume în Trace; netestate.
 - Tokenul Keycloak expiră în 10 minute. Descărcarea unui produs mare poate depăși asta (aici, 3,4 MB, nu e cazul).
 - Redirectul de descărcare păstrează antetul `Authorization` (echivalentul `curl --location-trusted`), doar pe `https` și doar spre `dataspace.copernicus.eu` sau subdomeniile lui.

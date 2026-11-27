@@ -55,8 +55,15 @@ poziție, iar fluxul galmon nu vine de la un receptor al nostru.
   galmon, nu de la un receptor în locul monitorizat (nu avem receptor GNSS). Un `ok` spune că semnalul Galileo
   primit de rețea e autentic, nu că semnalul din locul nostru nu e falsificat.
 - OSNMA autentifică datele de navigație (efemeride, ceas, stare), nu măsurătorile de distanță. Un atac de tip
-  replay/meaconing cu întârziere mică nu e prins doar de OSNMA; OSNMAlib cere o sincronizare de timp (TS = 30 s)
-  pe care o presupunem, nu o verificăm.
+  replay/meaconing cu întârziere mică nu e prins doar de OSNMA.
+- **Sincronizarea de timp:** OSNMA cere ca ceasul receptorului să fie la mai puțin de 15 s de GST (T_L = 30 s,
+  deci B < T_L/2) pentru toate tag-urile, și sub 165 s doar pentru ADKD 12. Peste atât, OSNMA nu se folosește
+  ([Receiver Guidelines 1.3, §2.1 și anexa C](https://www.gsc-europa.eu/sites/default/files/sites/all/files/Galileo-OSNMA-RX-Guidelines_in_force.pdf)).
+  Noi presupunem condiția, nu o verificăm. La un receptor pe loc, ceasul trebuie să vină dintr-o sursă
+  independentă (ceas local sau NTP securizat), nu din semnalul GNSS.
+- **Nu e în timp real.** Un tag se verifică abia după ce sosește cheia TESLA, în subcadrul următor: cel puțin
+  30 s, 5 minute la ADKD 12. Prima autentificare durează 130 s la cald și 300 s la pornirea caldă (95%)
+  ([OSNMA SDD 1.0, tabelele 1 și 7](https://www.gsc-europa.eu/sites/default/files/sites/all/files/Galileo-OSNMA-SDD_in_force.pdf)).
 - `--tamper-svid` e o simulare: modifică un bit din efemeride (word 1–4, ADKD0) în înregistrare și păstrează CRC-ul
   marcat valid. Arată ce vede sistemul când datele nu se potrivesc cu tag-urile, nu un atac real.
 - La pornire primele subcadre sunt `unknown` până sosesc DSM-KROOT și o cheie TESLA (pe galmon, pe 27 nov.: ~1 min).

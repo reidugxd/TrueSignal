@@ -120,11 +120,27 @@ Alerta vine dintr-un GEO EGNOS care emite MT0 („Don't use”) sau dintr-un sat
 **Revenire:** când sursa trimite din nou evenimente.
 <!-- /plan -->
 
-## Raportarea incidentelor (NIS2)
+## Raportarea incidentelor (NIS2 și CER)
 
-Raportarea către DNSC, autoritatea competentă în România, se face după regulile NIS2 transpuse prin OUG 155/2024. **De verificat** în textul OUG 155/2024: dacă operatorul intră sub obligație, ce termene se aplică și ce conține raportul. Nu dăm termene aici până nu sunt verificate.
+Termenele de mai jos sunt citite în [OUG 155/2024, forma consolidată](https://legislatie.just.ro/Public/DetaliiDocument/293121) (modificată prin Legea 124/2025) și în [Directiva CER 2022/2557](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32022L2557). Detaliile sunt în `docs/research/market.md`, secțiunea 3. Responsabilul de securitate decide dacă incidentul e „semnificativ” și îl raportează. TrueSignal nu raportează singur.
 
-TrueSignal produce **dovezi pentru audit** (fișa verdictului), nu conformitate NIS2.
+**Cine intră sub obligație:** întreprinderile mari din energie și transport sunt entități esențiale NIS2 (OUG 155/2024, art. 5). O entitate identificată drept critică după legea CER (Legea 294/2024) e automat entitate esențială NIS2, indiferent de mărime (art. 5 alin. 1 lit. c).
+
+**NIS2, către CSIRT-ul național (DNSC), prin platforma PNRISC (OUG 155/2024, art. 15):**
+
+| Termen | Ce se trimite | Ce dă TrueSignal |
+| --- | --- | --- |
+| **24 de ore** de la aflarea incidentului | avertizare timpurie: pare cauzat de acțiuni ilicite sau răuvoitoare? poate avea impact transfrontalier? | ora primei alerte și fișa verdictului, ca ciornă |
+| **72 de ore** | raportarea incidentului: evaluarea inițială a gravității și impactului, indicatorii de compromitere, dacă există | sursele în alertă, dovezile (hash-uri, HMAC, contoare, sateliți OSNMA) |
+| la cerere | raport intermediar | fișele noi ale verdictului |
+| **cel mult o lună** de la raportarea de 72 h | raport final: descriere, tipul amenințării sau cauza, măsurile de atenuare, impactul transfrontalier | pașii din acest plan, cu ora fiecăruia |
+| **6 ore** de la orice informație despre impact transfrontalier | informare (art. 15 alin. 3) | |
+
+Sancțiunile pentru entitățile esențiale ajung la 10 milioane de euro sau 2% din cifra de afaceri anuală mondială, valoarea mai mare (art. 60 alin. 2).
+
+**CER (Directiva 2022/2557, art. 15):** notificare inițială către autoritate **în cel mult 24 de ore**, raport detaliat **în cel mult o lună**. Directiva cere și rutine de alertă și exerciții (art. 13): exercițiul de criză (`drill/`) și acest plan sunt exact asta. Termenele din legea românească (Legea 294/2024) pentru evaluarea riscului și planul de reziliență **nu le-am citit în text**. Am folosit directiva și [DLA Piper](https://www.dlapiper.com/en/insights/publications/2026/07/deadline-approaching-for-identification-of-critical-entities-in-romania).
+
+TrueSignal produce **dovezi pentru audit** și **ciorne pentru raportare** (fișa verdictului), nu conformitate NIS2 sau CER.
 
 ## După incident
 

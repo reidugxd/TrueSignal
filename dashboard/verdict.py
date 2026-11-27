@@ -32,15 +32,18 @@ SITE_INFO = {
 # Ce stim ca NU acopera fiecare sursa (spus in fisa, ca sa nu para mai mult decat e).
 LIMITS = {
     "galileo": "OSNMA authenticates navigation data, not ranging: short-delay replay/meaconing is not caught. "
-               "Without a receiver on site, the global feed says nothing about the local signal.",
+               "Without a receiver on site, the global feed says nothing about the local signal. Not real time: a tag "
+               "is verified at least 30 s later, and the clock is assumed (not checked) to be within 15 s of GST.",
     "copernicus": "Trust is in CDSE: tampering before the CREATE trace is not seen. Certificate chain not "
                   "verified to a root; the key is pinned instead.",
-    "kineis": "The board has no clock: message time is unsigned. Physical access to the board can extract the key.",
+    "kineis": "The board has no clock: message time is unsigned (reception can lag a few minutes, up to about 15). "
+              "Physical access to the board can extract the key.",
     "cams": "Light sensor is not calibrated; thresholds tuned on simulated data. Does not catch a replayed "
             "recording that follows the sun.",
     "egnos": "EGNOS v2 augments GPS L1 only (not Galileo, GLONASS or L5). Messages come over the internet "
              "(EDAS), not from a receiver on site: local jamming, spoofing or multipath are not seen, and SBAS L1 "
-             "messages are not authenticated. Data are SIMULATED until the EDAS account is approved.",
+             "messages are not authenticated. The service area ends at 40° E (eastern Black Sea outside). "
+             "Data are SIMULATED until the EDAS account is approved.",
 }
 
 # Vechimea maxima implicita a ultimului eveniment, pe sursa, in minute (C1). Peste ea, sursa e `unknown`.
