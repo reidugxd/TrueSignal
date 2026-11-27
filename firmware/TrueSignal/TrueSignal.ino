@@ -174,6 +174,14 @@ void initPeripherals() {
   pinMode(LIGHT_SENSOR_PIN, INPUT);
   pinMode(SOUND_SENSOR_PIN, INPUT);
   Wire.begin();
+  // Kiturile noi (după oct. 2025) pot avea SPA06-003 (ID 0x11) în loc de BMP280 (ID 0x58).
+  // Biblioteca Seeed 1.0.1 refuză alt ID decât 0x58, deci presiunea rămâne 0. Afișăm ID-ul pentru diagnostic.
+  Wire.beginTransmission(0x77);
+  Wire.write(0xD0);
+  uint8_t chipId = 0;
+  if (Wire.endTransmission() == 0 && Wire.requestFrom(0x77, 1) == 1) chipId = Wire.read();
+  Serial.print(F("Pressure chip ID: 0x")); Serial.print(chipId, HEX);
+  Serial.println(chipId == 0x58 ? F(" (BMP280)") : chipId == 0x11 ? F(" (SPA06, presiunea va fi 0)") : F(" (necunoscut)"));
   if (!bmp280.init()) {
     Serial.println(F("BMP280 - Failed to initialize sensor"));
     bmp280initialized = false;

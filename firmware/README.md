@@ -29,7 +29,7 @@ Octeții 0–8 sunt la fel ca în exemplul organizatorilor, deci convertorul ABC
 
 ## În ora cu kitul
 
-1. Verifică senzorul de temperatură: dacă kitul are DHT11, pune `#define TS_USE_DHT11 1` (DHT11 e pe D3, iar D3 e și trezirea KIM1, deci poate da probleme).
+1. La pornire, Serial Monitor arată `Pressure chip ID`: 0x58 înseamnă BMP280 (merge), 0x11 înseamnă SPA06 (kit nou, presiunea rămâne 0; biblioteca Seeed 1.0.1 îl refuză, deci nu trimitem o valoare greșită). Verifică apoi senzorul de temperatură: dacă kitul are DHT11, pune `#define TS_USE_DHT11 1` (DHT11 e pe D3, iar D3 e și trezirea KIM1, deci poate da probleme).
 2. KIM1 pe placă, antena conectată, USB la laptop. Upload.
 3. Test pe serial, fără satelit: închide Serial Monitor din IDE și rulează `bridge/.venv/bin/python bridge/decoder.py serial /dev/cu.usbserial-XXXX --site dobrogea-wind` (portul îl vezi cu `ls /dev/cu.*` după ce conectezi placa). La fiecare 60 s, sau la apăsarea butonului, trebuie să apară `OK HMAC valid, contor nou`.
 4. Pe platformă: dispozitiv nou, Connectivity → Kineis Satellite, ID-ul KIM1, convertorul ABCL din repo-ul organizatorilor.
@@ -42,7 +42,7 @@ Octeții 0–8 sunt la fel ca în exemplul organizatorilor, deci convertorul ABC
 
 ## Limite
 
-- Compilat pentru Arduino Uno (arduino-cli 1.4.1, arduino:avr 1.8.7), dar nu e rulat pe placă. `TrueSignal.ino`: 20 338 de octeți de flash (63%) și 904 de octeți de RAM (44%), deci rămân 1 144 de octeți pentru stivă. `Wipe.ino`: 31 650 de octeți (98%). Partea de semnare e testată, compilată nativ, pe Mac.
+- Compilat pentru Arduino Uno (arduino-cli 1.4.1, arduino:avr 1.8.7), dar nu e rulat pe placă. `TrueSignal.ino`: 20 560 de octeți de flash (63%) și 904 de octeți de RAM (44%), deci rămân 1 144 de octeți pentru stivă. `Wipe.ino`: 31 650 de octeți (98%). Partea de semnare e testată, compilată nativ, pe Mac.
 - Avertismentele de compilare din `TrueSignal.ino` (șirurile `ID`, `TX`, `PWR` fără terminator și șirurile constante trimise ca `char*`) vin din exemplul organizatorilor. Biblioteca KIM1 le folosește exact așa, deci nu le schimbăm.
 - Nu a fost rulat pe hardware și nu a trecut prin satelit.
 - Cheia e în flash-ul plăcii (PROGMEM). E copiată în RAM doar cât durează semnarea, apoi e ștearsă. Cine are placa în timp ce rulează firmware-ul nostru poate citi flash-ul prin USB. De aceea avem pașii de la predare. Pentru un produs: cheie separată pe fiecare dispozitiv și biți de blocare a citirii, setați prin ISP.
