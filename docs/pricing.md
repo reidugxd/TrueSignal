@@ -91,6 +91,16 @@ Connectivity is about 1.5% of the price, and hosting is 2–3.5%. **Neither is a
 
 ## 3. Support tiers
 
+**Decided by the team (28 Nov 2026): at the start, 24/7 phone availability run by the founders.**
+- Detection and alerts run automatically 24/7 from day one.
+- A support phone number is answered 24/7 by 2–3 founders in rotation (one week on call each), not a staffed desk.
+- Targets [assumption, to test in the pilot]: answer within 15 minutes, confirm or dismiss the verdict within 60 minutes.
+- Cost to us: phone forwarding + PagerDuty (≈ €0–95/month) and the founders' time. No night shifts, no extra hires.
+- It holds while there are few sites (roughly up to 10–15). Beyond that, a partner SOC (from €3,000/month) takes the first line, and an in-house desk only from ≈ 17 sites on the 24/7 tier (see below).
+- On stage: "A real person answers the phone 24/7 from day one; the system watches 24/7 on its own."
+
+### Options compared
+
 | Option | What the customer gets | Staffing | Cost to us | Source |
 |---|---|---|---|---|
 | **Business hours** (Monitor) | Detection and alerts run 24/7 automatically. A human answers Mon–Fri 8:00–18:00 | core team | ≈ €0 extra. The PagerDuty Free plan (5 users) is enough | [PagerDuty](https://www.pagerduty.com/pricing/incident-management/) |
