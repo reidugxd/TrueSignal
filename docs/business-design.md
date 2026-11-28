@@ -18,10 +18,10 @@ Versiunea în engleză, condensată: [`business-design.en.md`](business-design.e
 | 1. Echipa | 2 oameni față de 3–5 recomandați. Rolurile CEO, CTO, CMO, CDO și CBO sunt acoperite prin cumul; CBO e golul real. |
 | 2. Clientul | Primul segment: operatorii de terminale din portul Constanța. Al doilea: energia de coastă și offshore din Dobrogea. Apărarea vine după un studiu de caz civil. Telecom/timing rămâne în afara primilor 3 ani. |
 | 3. Problema | Scorul cel mai mare îl au două probleme legate: „nu știu dacă locul meu e bruiat acum” și „trebuie să dovedesc la NIS2 ce am verificat și când”. **Focusul, la sfatul unui mentor: un singur vector de atac, bruiajul GNSS.** Falsificarea și retransmiterea vin după. |
-| 4. Produsul | Bruiajul GNSS detectat pe loc din martori independenți fără hardware pe loc (avioane prin ADS-B, nave, OSNMA, EGNOS), confirmat prin corelare, cu plan de răspuns și ciorna NIS2. Același motor verifică deja Copernicus, telemetria Kineis și CAMS. |
-| 5. Business | Abonament pe loc monitorizat plus cutie de teren. Scor 36/70 la cele 7 întrebări. Prognoza pe 3 ani ajunge la 14 locuri și circa 120.000 € pe an în 2029; pragul de rentabilitate e la circa 20 de locuri plătite [ipoteză]. |
-| 6. Pitch | Cele 10 slide-uri ale playbook-ului, cu bruiajul în centru și demo-ul live (ADS-B real, apoi incidentul din exercițiu) în slide-ul 4; Copernicus, Kineis și CAMS pe slide-ul 5, „același motor, alte semnale”. Detaliile sunt în [`pitch-proposal.md`](pitch-proposal.md). |
-| Goluri | Echipa e mică. Nu am vorbit încă cu niciun client. Prețul e o valoare de calcul, nu un preț validat. |
+| 4. Produsul | **Repoziționat (28.11, seara):** produsul e o **rețea de senzori GNSS la locurile clienților**: un receptor cu autentificare Galileo OSNMA și monitorizare de interferență, plus cutia de teren Kineis unde nu e rețea sau ca a doua cale. Peste ele, stratul nostru de analiză. Clientul află în sub un minut [țintă] că GNSS-ul de la el e bruiat sau falsificat, ce sisteme îi sunt afectate și ce face, cu raportul NIS2 și dovezile atașate. **Datele publice** (ADS-B, OSNMA prin galmon, Copernicus, GFW) sunt nivelul gratuit, contextul regional și dovada de concept de azi. Senzorii **nu există încă**. |
+| 5. Business | Nivel gratuit pe date publice; abonament pe loc cu senzor (hardware plus serviciu); integrare cu sistemele clientului. Scor 37/70 la cele 7 întrebări (costurile de schimbare și protecția cresc prin senzori și efectul de rețea; încasarea și costurile scad). Prognoza pe 3 ani ajunge la 14 locuri și circa 120.000 € pe an în 2029; pragul de rentabilitate e la circa 20 de locuri plătite [ipoteză]. |
+| 6. Pitch | Cele 10 slide-uri ale playbook-ului: bruiajul în centru, produsul ca rețea de senzori, demo-ul motorului pe date publice în slide-ul 4, energia pe slide-ul 5, „de ce nu singur?” pe slide-ul 7. Detaliile sunt în [`pitch-proposal.md`](pitch-proposal.md). |
+| Goluri | Echipa e mică. Nu am vorbit încă cu niciun client. Senzorul nu e construit. Prețul e o valoare de calcul, nu un preț validat. Licențele: GFW și galmon cer acord sau înlocuire ([`licensing.md`](licensing.md)). |
 
 ---
 
@@ -201,6 +201,40 @@ AIS arată flota, monitorizarea OT presupune că semnalele din spațiu sunt core
 
 ## Pasul 4: Produsul
 
+### 4.00 Poziționarea: de ce nu ajung sursele publice
+
+**Întrebarea:** ce l-ar opri pe un operator să deschidă singur cele 3–4 surse publice? **Răspunsul cinstit: nimic.** Agregarea surselor
+publice nu e un produs pentru care plătește cineva. De aceea:
+
+| Strat | Ce e | Pentru cine | Stare la 28.11 |
+| --- | --- | --- | --- |
+| **Produsul: senzorul pe loc** | receptor GNSS cu autentificare Galileo OSNMA și monitorizare de interferență (indicator de bruiaj, AGC, spectru); unde nu e rețea, sau ca a doua cale când rețeaua principală e atacată, cutia de teren cu Kineis (mesaje semnate prin satelit) | locurile plătitoare | **neconstruit**; cutia Kineis: cod și simulator |
+| **Stratul de analiză** | corelarea datelor de pe teren cu datele publice și spațiale, verdictul pe loc, sistemele afectate, planul, cronologia semnată, raportul NIS2 | toți | motorul rulează azi pe date publice (`dashboard/verdict.py`, `report/nis2.py`) |
+| **Nivelul gratuit** | contextul regional din date publice: ADS-B, OSNMA prin galmon, Copernicus, GFW | oricine; e canalul de achiziție | rulează azi; licențele GFW și galmon nu permit uz comercial fără acord ([`licensing.md`](licensing.md)) |
+
+**Fraza:** „Azi, pe date publice, prototipul arată motorul: corelare, verdict, răspuns, raport. Produsul e rețeaua de senzori la clienți.”
+
+**De ce plătește clientul (diferențierea):**
+1. **Date pe care nu le are nimeni, cu efect de rețea.** Fiecare senzor nou îmbunătățește harta regională pentru toți clienții.
+2. **Falsificarea se vede doar local, cu autentificare.** O hartă publică nu vede un falsificator care țintește un singur terminal;
+   OSNMA la receptorul de pe loc arată că datele de navigație nu sunt autentice (nu prinde însă singur retransmiterea: [technical.md](research/technical.md)).
+3. **Legătura cu sistemele clientului:** ce depinde de GNSS la el (AIS, macarale, ceasuri) și pe ce trece fiecare.
+4. **O cronologie semnată**, ca dovadă pentru autoritate (DNSC) și asigurător.
+
+**„Sub un minut” e o țintă, nu o măsurătoare.** Indicatorii de interferență ai receptorului reacționează repede [de măsurat în pilot];
+OSNMA verifică un tag după cel puțin 30 s și are nevoie de 130–300 s la prima autentificare (`galileo/README.md`).
+
+### 4.01 Al doilea segment: energia (timp și date)
+
+„La port problema e poziția, la energie timpul și datele; același motor.” Primul client rămâne portul.
+
+| Tema | Ce spun sursele | Ce face TrueSignal | Stare |
+| --- | --- | --- | --- |
+| **Timpul** | NIST: aplicațiile de sincrofazori cer „on the order of 1 µs and better” (IEEE C37.118-2011, TVE sub 1%); releele de protecție, „tens of microsecond to one millisecond”; înregistrarea secvenței de evenimente, de la 50 µs la ms. Releele „rely on GNSS synchronization”, iar „the increasing prevalence of jamming and the potential for spoofing” îi face pe experți să caute alternative. Testele DHS: „all receivers tested are vulnerable to jamming” ([NIST SP 1500-08, *Timing Challenges in the Smart Grid*, ianuarie 2017](https://doi.org/10.6028/NIST.SP.1500-08), PDF citit local). CISA cere organizațiilor să-și cunoască sursa de timp și recomandă „at least two or more traceable time sources” ([CISA, *Time Guidance for Network Operators, CIOs, and CISOs*](https://www.cisa.gov/sites/default/files/2023-02/time_guidance_network_operators_cios_cisos_508.pdf)). EASA spune că bruiajul și falsificarea afectează și sistemele de la sol care iau timpul din GNSS ([EASA SIB 2022-02R4](https://ad.easa.europa.eu/blob/EASA_SIB_2022_02R4.pdf/SIB_2022-02R4_1), citat în [technical.md](research/technical.md)) | bruiajul face ceasul să derive; timpul falsificat e acceptat în tăcere. Senzorul de pe loc compară timpul GNSS autentificat (OSNMA) cu ceasul local și semnalează interferența | neconstruit; ideea comparației 1PPS cu un ceas local vine din IMCA IN 1730 |
+| **Datele falsificate** | Viasat 2022 și Polonia 2025 ([incidents.md](research/incidents.md)) | cutia de teren dă măsurători independente, semnate, pe o cale separată de SCADA; plauzibilitatea se verifică din spațiu: **CAMS** pentru radiația solară la fotovoltaic; **Sentinel-1 OCN** pentru vântul pe mare la eolianul offshore | Kineis și CAMS: construite (date simulate de senzor); OCN: neconstruit |
+| **Sentinel-1 OCN (vântul pe mare)** | componenta OWI dă „an ocean surface wind vector (speed and direction)” dintr-o imagine SAR Level-1, pe o grilă „normally set to 1km”, cu mască de coastă și uscat ([ESA SentiWiki, S1 processing](https://sentiwiki.copernicus.eu/web/s1-processing), [S1 products](https://sentiwiki.copernicus.eu/web/s1-products)) | comparăm vântul raportat de turbinele offshore cu vântul văzut de Sentinel-1 | **neverificat:** precizia (m/s), înălțimea de referință (10 m), distanța măștii de coastă, revizita și disponibilitatea curentă în CDSE. Se aplică doar pe mare; parcurile din Dobrogea sunt pe uscat. N-am verificat dacă există un parc offshore în apele românești |
+| **Offshore** | IMCA: mai multe sisteme de referință GNSS nu dau redundanță reală dacă semnalul e compromis; navele cu poziționare dinamică depind de GNSS ([IMCA IN 1730](https://www.imca-int.com/resources/technical-library/in-1730-gnss-jamming-and-spoofing-operational-impacts-and-mitigation-for-dynamic-positioning-dp/)) | senzorul pe platformă sau pe nava de mentenanță | neconstruit |
+
 ### 4.0 Bruiajul GNSS: ce vedem, ce nu vedem și ce urmează
 
 | Întrebare | Răspunsul cinstit |
@@ -259,9 +293,13 @@ interferență (GPSPatron, GMV, Rohde & Schwarz) văd emițătorul, dar cer hard
 (Windward, Spire, GPSJam, EASA) arată bruiajul regional. Noi dăm, din prima zi și fără hardware, un verdict de bruiaj **pe loc**,
 confirmat din martori independenți, și îi integrăm pe ceilalți ca martori în pilot.
 
-**USP-urile pe care le susținem** (au valoare mare pentru client și sunt rare):
-1. **Verdictul pe loc din surse independente** (pentru bruiaj: avioane, nave, OSNMA, EGNOS). Exact ce cere IMCA. Receptoarele și
-   senzorii sunt **sursele** noastre, nu concurența.
+**După repoziționare (28.11, seara):** cel mai apropiat concurent devine furnizorul de senzori de interferență cu platformă cloud
+(de exemplu GPSPatron, care vinde și ca serviciu, după [market.md](research/market.md), doar în căutare). Diferența noastră: în același
+senzor, autentificarea Galileo **și** interferența; corelarea cu datele publice și spațiale; legătura cu sistemele clientului; răspunsul
+și raportul NIS2; harta regională care se îmbunătățește cu fiecare loc. Datele publice singure nu sunt un USP: oricine le poate deschide.
+
+**USP-urile pe care le susținem** (au valoare mare pentru client și sunt rare), cele patru de la 4.00, plus:
+1. **Verdictul pe loc din surse independente**: senzorul nostru e primul martor, iar avioanele, navele și EGNOS confirmă. Exact ce cere IMCA.
 2. **Dovada pentru NIS2 făcută din aceleași date.** Cumpărătorul primește o fișă cu ore și dovezi, nu o lumină colorată.
 3. **„Necunoscut” nu e verde.** Pe 24 noiembrie 2026, OSNMA a fost oprit planificat. Un sistem care tratează lipsa dovezii ca
    „în regulă” ar fi arătat verde ([GSC NAGU](https://www.gsc-europa.eu/system-status/user-notifications-archived)).
@@ -275,7 +313,7 @@ confirmat din martori independenți, și îi integrăm pe ceilalți ca martori �
 | # | Funcția | Importanța | În MVP-ul de pilot? | Stare la 28.11 |
 | --- | --- | --- | --- | --- |
 | 1 | Verdictul pe loc, cu `unknown` ≠ `ok` și limite de vechime | critic | **da** | gata |
-| 2 | Receptor GNSS cu OSNMA la locul monitorizat | obligatoriu tehnic | **da** | lipsește: azi OSNMA rulează pe galmon sau pe o înregistrare |
+| 2 | **Senzorul pe loc: receptor cu OSNMA și monitorizare de interferență** (indicator de bruiaj, AGC, spectru) | **critic: e produsul** | **da** | lipsește: azi OSNMA rulează pe galmon sau pe o înregistrare; modelul de receptor și ce expune sunt de ales și verificat pe fișa tehnică |
 | 3 | Verificări de timp contra retransmiterii (OSNMA singur nu o prinde) | obligatoriu tehnic | **da** | neconstruit |
 | 4 | Planul de răspuns pe alertă | critic | **da** | gata |
 | 5 | Fișa verdictului și ciorna raportului NIS2/CER | critic | **da** | gata, ca ciornă |
@@ -291,6 +329,9 @@ confirmat din martori independenți, și îi integrăm pe ceilalți ca martori �
 | 13c | Localizarea sursei cu 2–3 senzori | secundar | nu | neconstruit |
 | 14 | Export spre SIEM sau în format deschis (CAP 1.2) | secundar | nu | neconstruit |
 | 15 | Poziția Doppler Kineis, independentă de GNSS | secundar | nu | neîntrebat încă pe Discord |
+| 16 | Harta sistemelor clientului care depind de GNSS (ce afectează, pe ce trec) | critic | **da** | neconstruit; se face la instalare, cu clientul |
+| 17 | Cronologia semnată a incidentului (dovadă pentru autoritate și asigurător) | critic | **da** | parțial: fișa verdictului și ciorna NIS2 există, nesemnate |
+| 18 | Sentinel-1 OCN pentru vântul offshore | secundar | nu | neconstruit |
 
 **MVP-ul de pilot = 1–7, 10, 13 și 13b.** Cel mai scurt drum spre valoare pentru bruiaj: ADS-B și corelarea (gata), plus un senzor
 la sol pe loc (receptorul cu OSNMA de 1.195 € e un candidat, dacă expune indicatorii de interferență), conturi și găzduire.
@@ -310,8 +351,10 @@ Modelul e decis în [strategy.md](strategy.md), secțiunea 6. Inspirația din al
 
 | Element | Ce vindem | Model inspirat de | De ce se potrivește |
 | --- | --- | --- | --- |
-| Abonament lunar pe loc monitorizat | verdictul, alertele, planul, fișa și raportul lunar de dovezi | monitorizarea OT vândută ca abonament pe active (Nozomi) | venit recurent; prețul crește cu numărul de locuri, nu cu numărul de utilizatori |
-| Cutia de teren | senzori, modul Kineis, mai târziu receptor cu OSNMA; vânzare sau închiriere | „hardware la cost, serviciul aduce marja” | cutia face posibil abonamentul; nu e sursa de profit |
+| **Nivel gratuit sau ieftin** | contextul regional pe date publice (ADS-B, OSNMA prin galmon, Copernicus) | „freemium” | aduce operatorii la noi; nu e sursă de venit. GFW și galmon nu pot intra comercial fără acord ([`licensing.md`](licensing.md)) |
+| **Abonament lunar pe loc, cu senzor** (nucleul) | senzorul (receptor cu OSNMA și monitorizare de interferență, cutia Kineis unde trebuie), verdictul, sistemele afectate, planul, cronologia semnată, raportul NIS2 | monitorizarea OT vândută ca abonament pe active (Nozomi) | venit recurent; prețul crește cu numărul de locuri |
+| **Senzorul** | hardware, vândut sau închiriat | „hardware la cost, serviciul aduce marja” | senzorul face posibil abonamentul și efectul de rețea; nu e sursa de profit |
+| **Integrare** | legătura cu sistemele clientului (SIEM, SCADA, sistemul terminalului) | servicii de integrare | proiect plătit la început; crește costul de schimbare |
 | Servicii | exerciții de criză, adaptarea planului de răspuns | firmele de consultanță în securitate | CER cere exerciții (Directiva 2022/2557, art. 13) |
 | Un client nou = un profil de loc nou | aceleași verificări, alt loc și alte surse | platformele SaaS cu configurare pe client | costul marginal pe loc e mic după pilot [ipoteză] |
 
@@ -324,14 +367,14 @@ Scala 0–10 [scor al echipei].
 
 | # | Întrebarea | Scor | Justificare | Cum creștem scorul |
 | --- | --- | --- | --- | --- |
-| 1 | Costurile de schimbare | 5 | Cutia e montată pe loc, planul de răspuns e adaptat, iar istoricul de dovezi pentru audit stă la noi. Dar încă nu avem niciun contract. | contracte anuale; istoricul de dovezi exportabil, dar util doar cu noi |
+| 1 | Costurile de schimbare | 7 | Senzorul e montat pe loc, legat de sistemele clientului, planul e adaptat, iar cronologia semnată și istoricul pentru audit stau la noi. Dar încă nu avem niciun contract. | contracte anuale; istoricul de dovezi exportabil, dar util doar cu noi |
 | 2 | Venit recurent | 8 | Abonamentul e lunar pe loc. Cutia și exercițiile sunt vânzări unice. | cutia închiriată, inclusă în abonament |
-| 3 | Încasăm înainte să cheltuim | 3 | Pilotul e gratuit sau finanțat, iar cutia se cumpără înainte de prima factură. Achizițiile mari plătesc târziu. | plată anuală în avans; pilot plătit sau finanțat de un program |
-| 4 | Structura de cost | 5 | Folosim date UE gratuite (Galileo, Copernicus, CAMS) și nu construim receptoare. Nu avem însă cifrele concurenților, deci nu putem spune „30% mai ieftin”. | de măsurat după pilot |
-| 5 | Alții fac munca | 7 | UE plătește Galileo OSNMA, Copernicus și CAMS; producătorii fac receptoarele; galmon și adsb.lol sunt rețele publice. **Limita:** licența GFW e necomercială. | acorduri de date; receptoarele clientului devin surse |
-| 6 | Scalabilitate | 6 | Software-ul e același, iar un client nou e un profil de loc nou. Fiecare loc cere însă o cutie și o instalare. | instalare fără vizită acolo unde clientul are deja receptor |
-| 7 | Protecția față de concurență | 2 | Componentele sunt publice (OSNMAlib, API-urile UE). Un producător de receptoare ar putea adăuga funcții. Protecția vine din integrare, din istoricul de date și din relația locală. | studii de caz; format de dovezi acceptat de auditori; know-how de corelare |
-| | **Total** | **36 / 70** | Modelul e recurent și ieftin de operat, dar fragil la început: plătim înainte să încasăm și nu avem protecție. | |
+| 3 | Încasăm înainte să cheltuim | 2 | Cumpărăm senzorul și îl instalăm înainte de prima factură; pilotul e gratuit sau finanțat; achizițiile mari plătesc târziu. | plată anuală în avans; pilot plătit sau finanțat de un program |
+| 4 | Structura de cost | 4 | Datele UE sunt gratuite și nu construim receptoare, dar fiecare loc cere acum hardware și instalare. Nu avem cifrele concurenților. | de măsurat după pilot |
+| 5 | Alții fac munca | 6 | UE plătește Galileo OSNMA, Copernicus și CAMS; producătorii fac receptoarele; adsb.lol e o rețea publică. **Limita:** GFW și galmon nu pot intra comercial fără acord. | acorduri de date; receptoarele clientului devin surse |
+| 6 | Scalabilitate | 5 | Software-ul e același, dar fiecare loc cere un senzor și o instalare. În schimb, fiecare senzor nou face harta mai bună pentru toți. | instalare fără vizită acolo unde clientul are deja receptor |
+| 7 | Protecția față de concurență | 5 | Datele senzorilor sunt ale noastre și cresc cu fiecare loc (efect de rețea); legătura cu sistemele clientului și cronologia semnată se construiesc în timp. Componentele rămân publice, iar furnizorii de senzori sunt aproape. Rețeaua e încă zero. | studii de caz; format de dovezi acceptat de auditori; know-how de corelare |
+| | **Total** | **37 / 70** | Față de varianta fără senzori (36/70): costurile de schimbare și protecția cresc; încasarea, costurile și scalabilitatea scad. Protecția vine doar după primele locuri. | |
 
 ### 5.3 Planul de go-to-market
 
@@ -363,12 +406,14 @@ clienții lor [ipoteză]; (3) producătorii de receptoare, ca parteneri: noi le 
 | I3 | Conversia pilot → client plătitor | 50% | pilotul se face doar cu un operator care a confirmat problema în interviu. Neconfirmat |
 | I4 | Conversia întâlnire → pilot | 20% | ciclu lung de achiziție la operatorii mari ([strategy.md](strategy.md), „Riscuri”). Neconfirmat |
 | I5 | Locuri pe client | 1,5 în medie | un operator de terminal are de obicei un loc; un operator de energie poate avea mai multe parcuri. Neconfirmat |
-| I6 | Cutia de teren | vândută la cost; nu aduce marjă în prognoză | ca să nu umflăm venitul. Costul cunoscut: receptorul, cel puțin 1.195 € ([Septentrio](https://shop.septentrio.com/en/shop/mosaic-t-gnss-timing-module-receiver-development-kit-gnss-antenna)); modulul Kineis și carcasa: necunoscute |
+| I6 | Senzorul (și cutia Kineis, unde trebuie) | vândut la cost; nu aduce marjă în prognoză | ca să nu umflăm venitul. Costul cunoscut: un kit de receptor cu OSNMA, cel puțin 1.195 € ([Septentrio](https://shop.septentrio.com/en/shop/mosaic-t-gnss-timing-module-receiver-development-kit-gnss-antenna)); un receptor cu monitorizare de interferență și spectru poate costa mai mult [neverificat]; Kineis e plătit, fără preț public |
 | I7 | Clienții care pleacă | 0 în primii 3 ani | contractele sunt anuale, iar baza e mică. Optimist |
 | I8 | Exercițiile de criză | 0 € în prognoză | n-avem un preț. Sunt un plus posibil |
 | I9 | Costul complet al unui om | 4.000 € pe lună [ipoteză de lucru] | **fără sursă**; parametru intern, de înlocuit de echipă |
 | I10 | Găzduire, date, deplasări, juridic | 10.000 € (2027), 20.000 € (2028), 30.000 € (2029) [ipoteză de lucru] | include licențele de date (GFW comercial, conectivitatea Kineis), necunoscute azi |
-| I11 | Hardware pentru piloți | circa 1.200 € pe pilot | receptorul de 1.195 €; restul cutiei necunoscut |
+| I11 | Hardware pentru piloți | circa 1.200 € pe pilot, **limită de jos** | receptorul de 1.195 €; antena, montajul, cutia Kineis și conectivitatea: necunoscute |
+| I12 | Nivelul gratuit | 0 € venit; sursa întâlnirilor din pâlnie | „întâlnirile” din tabel includ operatorii veniți din nivelul gratuit. Neconfirmat |
+| I13 | Integrarea | 0 € în prognoză | n-avem un preț. Un plus posibil |
 
 **Pâlnia și locurile**
 
@@ -435,7 +480,8 @@ maximum 15. La egalitate decide relevanța, apoi inovația. Predarea și textele
 | --- | --- | --- |
 | Echipa are 2 oameni, playbook-ul cere 3–5 | CMO și CBO sunt acoperiți prin cumul sau deloc | o spunem în pitch; căutăm un CBO |
 | Niciun interviu cu clienți | toate fișele, scorurile și prețurile sunt ipoteze | [`validation-kit.md`](validation-kit.md), azi |
-| Niciun receptor GNSS în port | OSNMA arată mecanismul pe galmon sau pe o înregistrare, nu detecție pe loc | receptorul e primul lucru din pilot |
+| **Senzorul (produsul) nu e construit** | azi motorul rulează doar pe date publice; OSNMA pe galmon sau pe o înregistrare | „Produsul e rețeaua de senzori; azi arătăm motorul” — nu pretindem că avem senzori. Primul lucru din pilot |
+| „Sub un minut” nemăsurat | e o țintă | o măsurăm în pilot |
 | ADS-B nu vede la sol | avioanele zboară pe rute și la altitudine; noaptea sunt puține; deasupra mării, la est, acoperirea e slabă | spunem „bruiajul care ajunge în spațiul aerian din jurul portului”, nu „bruiajul din port” |
 | Nu vedem tipul bruiajului, benzile în afară de L1/E1 și locul sursei | nu ascultăm spectrul | senzorul la sol din pilot, apoi 2–3 senzori pentru localizare |
 | EGNOS e simulat | accesul EDAS e cerut, neaprobat | spus pe ecran |

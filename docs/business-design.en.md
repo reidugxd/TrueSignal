@@ -14,10 +14,10 @@ value used only to make the model run; the team replaces it. **[team score]** is
 | 1. Team | 2 people instead of the recommended 3–5. CEO, CTO, CMO and CDO are covered by combining roles; CBO is the real gap. |
 | 2. Customer | First segment: terminal operators in the Port of Constanța. Second: coastal and offshore energy in Dobrogea. Defence follows a civil case study. Telecom/timing stays out of the first 3 years. |
 | 3. Problem | The highest-scoring problems are linked: "I don't know whether my site is being jammed right now" and "I must prove to NIS2 auditors what I checked and when". **Focus, on a mentor's advice: one attack vector, GNSS jamming.** Spoofing and signal replay come after. |
-| 4. Product | GNSS jamming detected per site from independent witnesses without hardware on site (aircraft ADS-B, ships, OSNMA, EGNOS), confirmed by correlation, with a response plan and a NIS2 draft. The same engine already checks Copernicus, Kineis telemetry and CAMS. |
-| 5. Business | Subscription per monitored site plus a field box. 36/70 on the 7 questions. The 3-year forecast reaches 14 sites and about €120,000 a year in 2029; break-even is about 20 paid sites [assumption]. |
-| 6. Pitch | The playbook's 10 slides, jamming first, live demo in slide 4, "same engine, other signals" in slide 5: [`pitch-proposal.md`](pitch-proposal.md). |
-| Gaps | Small team. No customer interviews yet. The price is a calculation value, not a validated price. |
+| 4. Product | **Repositioned (28 Nov, evening):** the product is a **network of GNSS sensors at customers' sites**: a receiver with Galileo OSNMA authentication and interference monitoring, plus the Kineis field box where there is no network or as a second path. Our analysis layer sits on top. The customer learns in under a minute [target] that *their* GNSS is jammed or spoofed, which systems are affected and what to do, with the NIS2 report and evidence attached. **Public data** (ADS-B, OSNMA via galmon, Copernicus, GFW) is the free tier, the regional context and today's proof of concept. The sensors **do not exist yet**. |
+| 5. Business | Free tier on public data; subscription per site with sensor (hardware + service); integration with the customer's systems. 37/70 on the 7 questions. The 3-year forecast reaches 14 sites and about €120,000 a year in 2029; break-even is about 20 paid sites [assumption]. |
+| 6. Pitch | The playbook's 10 slides: jamming first, the product as a sensor network, the engine demo on public data in slide 4, energy in slide 5, "why not do it yourself?" in slide 7: [`pitch-proposal.md`](pitch-proposal.md). |
+| Gaps | Small team. No customer interviews yet. The sensor is not built. The price is a calculation value. GFW and galmon need an agreement or a replacement ([`licensing.md`](licensing.md)). |
 
 ## Step 1: Team
 
@@ -90,6 +90,43 @@ Online evidence: Windward (30% of observed jamming in the Black Sea, Q3 2026); E
 
 ## Step 4: Product
 
+### Positioning: why public sources are not enough
+
+**The question:** what would stop an operator from opening the 3–4 public sources themselves? **Honest answer: nothing.** Aggregating
+public sources is not something anyone pays for. So:
+
+| Layer | What it is | Status (28 Nov) |
+| --- | --- | --- |
+| **The product: the on-site sensor** | a GNSS receiver with Galileo OSNMA authentication and interference monitoring (jamming indicator, AGC, spectrum); where there is no network, or as a second path when the main one is attacked, the Kineis field box (signed satellite messages) | **not built**; Kineis box: code and simulator |
+| **The analysis layer** | correlates site data with public and space data; site verdict, affected systems, plan, signed timeline, NIS2 report | the engine runs today on public data |
+| **The free tier** | regional context from public data: ADS-B, OSNMA via galmon, Copernicus, GFW | runs today; GFW and galmon cannot go commercial without agreement |
+
+**The line:** "Today, on public data, the prototype shows the engine: correlation, verdict, response, report. The product is the sensor
+network at customers' sites."
+
+**Why customers pay:** (1) data nobody else has, with a network effect: every new sensor improves the regional map for every customer;
+(2) spoofing is only visible locally, with authentication (OSNMA alone does not catch signal replay); (3) the link to the customer's
+systems: what depends on GNSS and what it falls back to; (4) a signed timeline as evidence for the authority and the insurer.
+"Under a minute" is a **target**: receiver interference indicators react fast [to measure]; OSNMA needs at least 30 s per tag and
+130–300 s at start-up.
+
+### Second segment: energy (time and data)
+
+"At the port the problem is position; at energy, time and data; same engine." The port stays the first customer.
+
+- **Time.** NIST: synchrophasor applications need time "on the order of 1 µs and better" (IEEE C37.118-2011, TVE under 1%); protective
+  relays "tens of microsecond to one millisecond"; relays "rely on GNSS synchronization"; "the increasing prevalence of jamming and the
+  potential for spoofing" drives the search for alternatives; DHS tests found "all receivers tested are vulnerable to jamming"
+  ([NIST SP 1500-08, *Timing Challenges in the Smart Grid*, Jan 2017](https://doi.org/10.6028/NIST.SP.1500-08)). CISA recommends "at
+  least two or more traceable time sources" ([CISA Time Guidance](https://www.cisa.gov/sites/default/files/2023-02/time_guidance_network_operators_cios_cisos_508.pdf)).
+  Jamming makes the clock drift; spoofed time is accepted silently. The sensor compares authenticated GNSS time with a local clock (not built).
+- **Forged data.** The field box sends independent, signed measurements on a path separate from SCADA. Plausibility from space: CAMS solar
+  radiation for solar farms (built, on simulated sensor data); **Sentinel-1 OCN** ocean wind for offshore wind (not built). OCN's OWI
+  component gives "an ocean surface wind vector (speed and direction)" on a grid "normally set to 1km", with a coast and land mask
+  ([ESA SentiWiki](https://sentiwiki.copernicus.eu/web/s1-processing)). **Unverified:** accuracy, reference height, mask distance,
+  revisit and current CDSE availability. It applies only at sea; the Dobrogea farms are onshore.
+- **Offshore.** Vessels on dynamic positioning depend on GNSS, and several GNSS references are not real redundancy ([IMCA IN 1730](https://www.imca-int.com/resources/technical-library/in-1730-gnss-jamming-and-spoofing-operational-impacts-and-mitigation-for-dynamic-positioning-dp/)).
+
 ### GNSS jamming: what we see, what we don't, what comes next
 
 | Question | Honest answer |
@@ -143,8 +180,10 @@ GFW agreement), SIEM/CAP export, Kineis Doppler position.
 
 ## Step 5: Business
 
-**Revenue model:** monthly subscription per monitored site (verdict, alerts, plan, evidence report); field box sold or rented at cost;
-crisis-drill services (CER, art. 13, requires exercises); a new customer is a new site profile, not a new product. No public price exists
+**Revenue model:** (1) a free or low-cost tier on public data (regional context, the acquisition channel; GFW and galmon excluded
+commercially); (2) the core: a monthly **subscription per site with sensor** (hardware at cost + service: verdict, affected systems, plan,
+signed timeline, NIS2 report); (3) **integration** with the customer's systems (SIEM, SCADA, terminal system); plus crisis drills (CER,
+art. 13). A new customer is a new site profile, not a new product. No public price exists
 for per-site GNSS monitoring, so we use the strategy's calculation values of €500, €1,000 and €2,000 per site per month; the
 forecast uses €1,000.
 
@@ -152,14 +191,14 @@ forecast uses €1,000.
 
 | Question | Score | Why |
 | --- | --- | --- |
-| Switching costs | 5 | installed box, tailored plan, audit history; but no contract yet |
+| Switching costs | 7 | installed sensor linked to the customer's systems, tailored plan, signed timeline and audit history; but no contract yet |
 | Recurring revenue | 8 | monthly per-site subscription; box and drills are one-off |
-| Earning before spending | 3 | free or funded pilots; box bought before first invoice |
-| Cost structure | 5 | free EU data, no receiver R&D; no competitor cost data to claim 30% lower |
-| Others doing the work | 7 | EU funds Galileo, Copernicus, CAMS; receiver makers; public networks. Limit: GFW non-commercial licence |
-| Scalability | 6 | same software, new site profile; each site still needs a box and installation |
-| Protection | 2 | public components; protection only from integration, data history, local relationships |
-| **Total** | **36/70** | recurring and cheap to run, fragile early on |
+| Earning before spending | 2 | sensor bought and installed before the first invoice; free or funded pilots |
+| Cost structure | 4 | free EU data, no receiver R&D, but hardware and installation per site; no competitor cost data |
+| Others doing the work | 6 | EU funds Galileo, Copernicus, CAMS; receiver makers; adsb.lol. Limit: GFW and galmon not usable commercially without agreement |
+| Scalability | 5 | same software, but a sensor and an installation per site; each new sensor improves the map for all |
+| Protection | 5 | our own sensor data, growing with each site (network effect), plus system links and signed timelines; but the network is still zero and sensor vendors are close |
+| **Total** | **37/70** | vs 36/70 without sensors: switching costs and protection rise; cash timing, cost and scalability fall |
 
 ### Go-to-market
 
@@ -173,7 +212,9 @@ operations; NIS2 auditors and integrators [assumption]; receiver makers as partn
 ### 3-year forecast [assumption]
 
 Assumptions: €1,000/site/month (strategy calculation value); meeting → pilot 20%; pilot → paid 50%; 1.5 sites per customer; box sold at
-cost (no margin counted); no churn; drills not counted; €4,000/month full cost per person **[working parameter, no source]**;
+cost (no margin counted); sensor at cost too, with the €1,195 OSNMA receiver kit as a **lower bound** (a receiver with interference
+monitoring and spectrum may cost more [unverified]; Kineis is paid, no public price); "meetings" include operators coming from the free tier;
+no churn; drills and integration not counted; €4,000/month full cost per person **[working parameter, no source]**;
 hosting, data, travel and legal €10k/€20k/€30k **[working parameter]**; about €1,200 hardware per pilot (the €1,195 receiver).
 
 | | 2027 | 2028 | 2029 |
@@ -210,7 +251,8 @@ questions. Submission checklist and TAIKAI texts: [`taikai-submission.md`](taika
 
 - 2 people instead of 3–5; no CBO.
 - No customer interviews yet: personas, scores and prices are assumptions. Validation starts today ([`validation-kit.md`](validation-kit.md)).
-- No GNSS receiver at the port: OSNMA runs on the public galmon feed or a recording, which shows the mechanism, not on-site detection.
+- **The sensor (the product) is not built.** Today the engine runs only on public data; OSNMA on galmon or a recording. Never imply we have sensors.
+- "Under a minute" is a target, not a measurement.
 - We don't see the jamming type, bands other than L1/E1, or the source location: that needs the ground sensor (roadmap).
 - ADS-B does not see at ground level; EGNOS is simulated until EDAS access is approved; the demo's Copernicus product is not of Constanța.
-- GFW data is non-commercial; protection from competition is weak (2/10); no forecast number is validated.
+- GFW and galmon need an agreement or a replacement ([`licensing.md`](licensing.md)); protection is 5/10 only once sensors are installed; no forecast number is validated.
