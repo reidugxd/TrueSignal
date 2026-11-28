@@ -1,0 +1,163 @@
+# adsb: interferență GNSS reală din integritatea raportată de avioane (ADS-B) + vremea spațială (Kp)
+
+Modul extra. Întrebarea la care răspunde: **avioanele care zboară acum în jurul locului își raportează poziția
+GNSS cu integritatea normală?** Fiecare avion cu ADS-B (DO-260B) transmite, pe lângă poziție, cât de sigur e
+de ea: NIC (raza de izolare) și NACp (precizia). Când un avion intră într-o zonă bruiată sau falsificată, valorile
+scad. Mai multe avioane degradate în aceeași zonă înseamnă probabil interferență GNSS. Asta e o măsurătoare
+**reală**, nu simulată, chiar dacă nu avem receptor în port. Marea Neagră are bruiaj documentat.
+
+Fiecare citire devine un eveniment `adsb` în `data/events/adsb.jsonl`, cu `site` și `lat`/`lon` ale locului.
+
+## Pornire
+
+```bash
+cd adsb
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python --require-hashes -r requirements.txt   # doar h3, pentru --gpsjam
+
+.venv/bin/python monitor.py --site constanta-terminal --once                  # date reale (adsb.lol + NOAA)
+.venv/bin/python monitor.py --site constanta-terminal --interval 300          # buclă, minim 180 s
+.venv/bin/python monitor.py --site constanta-terminal --once --gpsjam         # + rezumatul GPSJam de ieri
+.venv/bin/python monitor.py --site constanta-terminal --sample normal         # simulat, fără rețea -> ok
+.venv/bin/python monitor.py --site constanta-terminal --sample jammed         # simulat, fără rețea -> alert
+.venv/bin/python -m unittest -v test_adsb                                     # teste, fără rețea
+```
+
+- Opțiuni: `--site constanta-terminal|dobrogea-wind`, `--radius-nm` (implicit 150, maxim 250),
+  `--once` (implicit) sau `--interval SECUNDE`, `--sample normal|jammed|fișier.json`, `--gpsjam`,
+  `--out FIȘIER` (implicit `data/events/adsb.jsonl`; adaugă linii).
+- **`adsb.py` folosește doar biblioteca standard**, ca să-l poată importa serverul dashboard-ului. `monitor.py`
+  la fel. `h3` (singura dependență) se încarcă doar în `gpsjam_region`; fără el, funcția întoarce `available: false`.
+- Fără chei, fără `.env`. User-Agent generic: `TrueSignal-integrity-monitor/0.1 (hackathon proof of concept)`.
+- `sample/normal.json` și `sample/jammed.json` sunt **simulate** (`"_truesignal": {"simulated": true}`), cu avioane
+  inventate (`SIMxxx`, hex `5e0xxx`). Evenimentele lor au `details.simulated: true`. Le regenerează
+  `sample/make_samples.py`. Forma lor e cea a răspunsurilor reale din 28.11.2026.
+
+## Interfața `adsb.py` (o folosește pagina Watch)
+
+| Funcție | Întoarce |
+| --- | --- |
+| `fetch_point(lat, lon, radius_nm, timeout=10)` | `list[dict]`, câte unul pe avion: `hex, flight, lat, lon, alt_baro, nic, nac_p, seen_pos, degraded` (bool sau `None`), `why` (text scurt). Ridică `adsb.FetchError` (`.status`, `.retry_after`) |
+| `fetch_kp(timeout=10)` | `{"time": "…Z", "kp": float, "storm": bool}`; `storm` = Kp ≥ 5. Ridică `FetchError` |
+| `summarize(aircraft, kp)` | `n_aircraft, n_with_integrity, n_degraded, share_degraded, status, reason, reason_en`, plus `share_degraded_adj, kp, storm, possible_natural_cause, degraded_positions`. `kp` poate fi `None` |
+| `gpsjam_region(date, lat, lon, radius_km)` | rezumatul zilei din GPSJam: `available, n_hexes, n_red, n_yellow, aircraft_good, aircraft_bad, worst_hexes` (max. 10). Nu ridică excepții |
+
+`degraded = None` (fără integritate) pentru: avion fără `nic` și fără `nac_p`, poziție MLAT sau TIS-B (`type`
+care nu e `adsb_*`/`adsr_*`: valorile nu vin de la avion), poziție mai veche de 60 s, avion fără poziție.
+
+## Pragurile și de unde vin
+
+**Per avion (DO-260B / RTCA, ADS-B versiunea 2):**
+
+| Câmp | Ce e | Valori |
+| --- | --- | --- |
+| NIC | *Navigation Integrity Category*: raza de izolare Rc a poziției | 11: < 7,5 m · 10: < 25 m · 9: < 75 m · **8: < 0,1 NM (185 m)** · **7: < 0,2 NM (370 m)** · 6: < 0,6 NM · … · 0: necunoscută |
+| NACp | *Navigation Accuracy Category for position*: eroarea estimată EPU (95 %) | 11: < 3 m · 10: < 10 m · 9: < 30 m · **8: < 92,6 m (0,05 NM)** · 7: < 0,1 NM · … · 0: necunoscută |
+
+Un avion de linie cu GNSS sănătos raportează de obicei NIC 8 și NACp 9–11 (așa arată și datele reale de mai jos).
+Sub bruiaj, receptorul pierde GNSS și avionul trece pe inerțial: NIC și NACp cad, de regulă la 0.
+**Degradat = NIC < 7 sau NACp < 8**, adică integritatea sau precizia sub ce dă un GNSS normal (aceleași minime ca
+în regula FAA 14 CFR 91.227 pentru ADS-B Out: NACp ≥ 8, NIC ≥ 7).
+
+**Pe zonă:** ponderea corectată ca la GPSJam, `(n_degradate − 1) / n_cu_integritate`. Scăderea unui avion
+oprește un singur avion cu avionică ciudată să ridice toată zona (unele avioane raportează permanent NIC 0).
+
+| Status | Când (constantele din `adsb.py`) |
+| --- | --- |
+| `unknown` | mai puțin de 5 avioane cu integritate raportată (`MIN_WITH_INTEGRITY`), sau adsb.lol nu răspunde (rețea, 429). **Niciodată `ok` fără date** |
+| `ok` | niciun avion degradat, sau ponderea corectată ≤ 2 % (de exemplu un singur avion degradat, „izolat”) |
+| `warning` | ponderea corectată > 2 % (pragul „galben” GPSJam): câteva avioane degradate |
+| `alert` | ponderea corectată > 10 % (pragul „roșu” GPSJam) **și** cel puțin 10 avioane cu integritate **și** cel puțin 3 degradate |
+
+**Kp (vremea spațială):** Kp ≥ 5 este furtună geomagnetică G1 pe scara NOAA (G2 = 6 … G5 = 9). Kp mare
+**nu** anulează și nu scade starea. La `warning`/`alert` cu Kp ≥ 5, motivul primește „cauză posibil naturală”,
+iar `details.possible_natural_cause` e `true`. Kp singur nu ridică starea. La 44° N, o furtună G1 rar degradează
+GNSS-ul avioanelor; contează mai ales furtunile mari (scintilație ionosferică). Dacă NOAA nu răspunde, `kp` e
+`null` și evenimentul merge mai departe (`details.kp_error`).
+
+Pragurile de zonă sunt alese pe GPSJam și pe 2 citiri reale, nu calibrate pe istoric. Sunt constante, ușor de schimbat.
+
+## Evenimentul
+
+```json
+{"time":"2026-11-28T08:53:24Z","source":"adsb","site":"constanta-terminal","status":"warning",
+ "reason":"GNSS degradat la 2 din 24 avioane (8%): de urmărit","lat":44.155,"lon":28.64,
+ "details":{"n_aircraft":24,"n_with_integrity":24,"n_degraded":2,"share_degraded":0.083,"radius_nm":150,
+            "kp":2.67,"kp_time":"2026-11-28T03:00:00Z","storm":false,"possible_natural_cause":false,
+            "degraded_positions":[{"lat":43.78,"lon":26.22,"nic":6,"nac_p":6,"flight":"ETD75F"}, …],
+            "thresholds":{…},"data_source":"adsb.lol /v2/point","attribution":[…],
+            "reason_en":"GNSS degraded on 2 of 24 aircraft (8%): watch"}}
+```
+
+| Câmp `details` | Ce conține |
+| --- | --- |
+| `n_aircraft`, `n_with_integrity`, `n_degraded`, `share_degraded` | avioane în rază, câte au integritate validă, câte sunt degradate, ponderea brută |
+| `radius_nm` | raza cererii (mile marine) |
+| `kp`, `kp_time`, `storm`, `possible_natural_cause`, `note`, `kp_error` | Kp-ul planetar NOAA (ultimul interval de 3 ore, `kp_time` = începutul lui) |
+| `degraded_positions` | `[{lat, lon, nic, nac_p, flight}]` pentru avioanele degradate (pentru hartă) |
+| `thresholds` | pragurile folosite |
+| `data_source`, `attribution` | `adsb.lol /v2/point` sau `sample:<nume>`; textele de atribuire |
+| `retry_after_s` | doar la 429: câte secunde cere adsb.lol |
+| `gpsjam` | doar cu `--gpsjam`: rezumatul GPSJam al zilei precedente pentru raza respectivă (o dată pe zi) |
+| `simulated` | `true` doar pe datele de probă |
+| `reason_en` | motivul în engleză |
+
+`lat`/`lon` ale evenimentului sunt ale locului (copie din `dashboard/verdict.py`, `SITE_INFO`), nu ale avioanelor.
+Probe: `contracts/samples/adsb.jsonl` (ok, alert, unknown; simulate).
+
+## Surse, termeni și atribuire (citite pe 28.11.2026)
+
+**adsb.lol** – `GET https://api.adsb.lol/v2/point/{lat}/{lon}/{radius_nm}`
+- Date sub **Open Database License (ODbL) 1.0** ([docs](https://www.adsb.lol/docs/open-data/api/)). ODbL cere
+  atribuire și share-alike pentru baze de date derivate. Pagina nu dă un text de atribuire; folosim
+  **„ADS-B data: adsb.lol, ODbL 1.0”** (e și în `details.attribution`). Codul API-ului e BSD-3-Clause.
+- Limite: **500 de cereri pe zi pe IP fără cheie** (antetul `x-ratelimit-limit: 500;w=86400` confirmă).
+  Peste: 429 cu `Retry-After`; fereastra se resetează la 00:00 UTC. Cheie (`x-api-key`) gratuită la cerere:
+  1.000/zi; feeder: 7.200/zi. README-ul spune că în viitor cheia va fi obligatorie (fără dată).
+  De aceea `--interval` are minimum 180 s (480 cereri/zi). **Pagina Watch folosește același IP și aceeași cotă.**
+- API-ul e compatibil cu ADSBExchange. Raza maximă nu e documentată; o limităm la 250 NM.
+- Uz comercial: nespecificat (ODbL îl permite cu atribuire și share-alike).
+
+**NOAA SWPC** – `https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json`
+- Date ale guvernului SUA, **domeniu public** ([disclaimer NWS](https://www.weather.gov/disclaimer), la care trimite
+  SWPC; pagina proprie SWPC dădea 404). Fără atribuire obligatorie; nu ai voie să sugerezi aprobarea NOAA.
+  Credităm totuși: **„Kp index: NOAA Space Weather Prediction Center”**.
+- Fără limită numerică; cer „doar datele necesare” și reîncercări la cel puțin 1 minut. Kp se schimbă la 3 ore.
+- Scara G: [NOAA Space Weather Scales](https://www.swpc.noaa.gov/noaa-scales-explanation) (G1 = Kp 5).
+
+**GPSJam** (opțional, `--gpsjam`) – `https://gpsjam.org/data/<AAAA-LL-ZZ>-h3_4.csv`, CSV gzip
+`hex,count_good_aircraft,count_bad_aircraft` pe hexagoane H3 de rezoluție 4, pe 24 de ore; ziua apare după
+miezul nopții UTC (ziua curentă dă 404). Culorile și formula sunt din [FAQ](https://gpsjam.org/faq).
+Licența datelor **nu e declarată**; le folosim doar ca context, cu atribuire **„GPSJam.org (John Wiseman)”**.
+GPSJam agregă date de la ADS-B Exchange și airplanes.live (noi nu apelăm airplanes.live).
+
+## Limite
+
+- **Avioanele zboară doar pe rute.** Vedem interferența acolo unde sunt avioane, la altitudine de croazieră,
+  nu la sol. **ADS-B nu acoperă zona de la sol a portului**: un bruiaj mic, local, la sol, poate să nu atingă
+  avioanele de la 10 km. Invers, un avion degradat la 200 km nu înseamnă bruiaj în port.
+- **Noaptea și dimineața devreme sunt mai puține avioane**, deci mai des `unknown`.
+- **Acoperirea depinde de receptoarele voluntarilor adsb.lol.** Pe 28.11, toate avioanele din cerc erau la
+  vest și sud de Constanța (Muntenia, Bulgaria); deasupra mării, la est, aproape nimic. Bruiajul de pe mare se vede
+  doar pe marginea lui.
+- **Raza de 150 NM (278 km) e mare**: amestecă zone bruiate și curate. Pozițiile avioanelor degradate
+  (`degraded_positions`) spun mai mult decât procentul.
+- **Integritatea scăzută nu e mereu bruiaj:** avionică veche (ADS-B v0/v1 are alte semnificații), avioane care
+  raportează permanent NIC 0, pierderea GNSS din alte motive. Cu un singur avion nu ridicăm zona.
+- **Spoofing-ul bine făcut nu se vede**: un receptor păcălit poate raporta NIC/NACp bune. Prindem mai ales
+  bruiajul și spoofing-ul grosolan.
+- **Kp e global, la 3 ore**; nu spune nimic despre ionosfera locală.
+- Datele sunt neautentificate: un emițător ADS-B fals poate injecta avioane (cunoscut pentru ADS-B).
+
+## Rezultat pe date reale (28.11.2026, 08:53 UTC)
+
+`monitor.py --site constanta-terminal --once --gpsjam`, raza 150 NM:
+
+- **`warning`**: 24 de avioane, toate cu integritate, **2 degradate (8 %)**: ETD75F la 43,78° N 26,22° E
+  (NIC 6, NACp 6) și un avion fără indicativ la 43,20° N 27,89° E (NIC 0, NACp 0). Kp 2,67 (fără furtună).
+- La o citire de verificare, cu 5 minute înainte (20 de avioane), erau 3 degradate: ETD75F (6/6) și două avioane cu
+  NIC 0, dar NACp 8 (GIA088, QTR1R): integritate necunoscută, precizie bună. Asta e semnătura avionicii care
+  nu transmite raza de izolare, nu neapărat bruiaj; regula de mai sus le numără ca degradate.
+- **GPSJam, 27.11.2026, raza 278 km:** 107 hexagoane, **22 roșii, 37 galbene**; 904 din 12.014 avioane-raport
+  degradate. Cele mai rele hexagoane sunt pe mare, la 65–150 km sud-est de Constanța (43,1–43,7° N,
+  29,1–29,7° E, 31–35 %). Asta confirmă interferența reală de deasupra Mării Negre.

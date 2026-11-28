@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -49,6 +50,7 @@ TRACE_KEY_PINS = {
 }
 CDSE_DOMAIN = "dataspace.copernicus.eu"
 TIMEOUT = 60
+ATTEMPTS = 3  # incercari de descarcare
 
 
 def base_name(name: str) -> str:
@@ -303,13 +305,10 @@ def token() -> str:
     return r.json()["access_token"]
 
 
-def download(safe: str) -> Path:
-    cat = fetch_catalog(safe)
-    DOWNLOADS.mkdir(exist_ok=True)
-    out = DOWNLOADS / f"{safe}.zip"
-    url = DOWNLOAD.format(id=cat["Id"])
+def open_stream(url: str, tok: str):
+    """GET cu Authorization, urmarind redirecturile doar spre CDSE."""
     s = requests.Session()
-    s.headers["Authorization"] = f"Bearer {token()}"
+    s.headers["Authorization"] = f"Bearer {tok}"
     # requests scoate Authorization la redirect catre alt host; il pastram manual
     # (echivalentul lui curl --location-trusted), doar spre domenii CDSE.
     for _ in range(5):
@@ -323,13 +322,47 @@ def download(safe: str) -> Path:
                 sys.exit(f"redirect refuzat spre {u.scheme}://{host}")
             continue
         break
-    r.raise_for_status()
+    return r
+
+
+def download(safe: str) -> Path:
+    """Descarca in downloads/NAME.SAFE.part si redenumeste doar daca are marimea din catalog.
+
+    O descarcare intrerupta se ia de la zero, cu token nou: serverul nu accepta HTTP Range pe
+    arhivele .SAFE (416 DAT-ZIP-116, verificat pe 28 nov 2026).
+    """
+    cat = fetch_catalog(safe)
+    size = cat["ContentLength"]
+    DOWNLOADS.mkdir(exist_ok=True)
+    out = DOWNLOADS / f"{safe}.zip"
     tmp = out.with_suffix(".part")
-    with open(tmp, "wb") as f:
-        for chunk in r.iter_content(1 << 20):
-            f.write(chunk)
+    url = DOWNLOAD.format(id=cat["Id"])
+    for attempt in range(1, ATTEMPTS + 1):
+        start = shown = time.monotonic()
+        try:
+            with open_stream(url, token()) as r:
+                if r.status_code == 429 or r.status_code >= 500:
+                    raise requests.ConnectionError(f"HTTP {r.status_code}")
+                r.raise_for_status()  # alte erori (401, 404...) opresc imediat
+                with open(tmp, "wb") as f:
+                    for chunk in r.iter_content(1 << 20):
+                        f.write(chunk)
+                        if time.monotonic() - shown >= 30:
+                            shown = time.monotonic()
+                            print(f"  {f.tell() / 1e6:.0f} / {size / 1e6:.0f} MB, {shown - start:.0f} s", flush=True)
+            got = tmp.stat().st_size
+            if got == size:
+                break
+            why = f"{got} din {size} octeti"
+        except (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError) as e:
+            why = str(e)
+        if attempt == ATTEMPTS:
+            tmp.unlink(missing_ok=True)
+            sys.exit(f"descarcare esuata dupa {ATTEMPTS} incercari ({why})")
+        print(f"descarcare intrerupta ({why}); reiau de la zero", flush=True)
+        time.sleep(5 * attempt)
     tmp.rename(out)
-    print(f"descarcat {out} ({out.stat().st_size} octeti, catalog: {cat['ContentLength']})")
+    print(f"descarcat {out} ({size} octeti, cat in catalog, {time.monotonic() - start:.0f} s)")
     return out
 
 

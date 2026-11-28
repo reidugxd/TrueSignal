@@ -1,0 +1,357 @@
+{
+ "_truesignal": {
+  "simulated": true,
+  "note": "r\u0103spuns de prob\u0103 inventat, nu date reale"
+ },
+ "point": {
+  "ac": [
+   {
+    "hex": "5e0001",
+    "type": "adsb_icao",
+    "flight": "SIM001  ",
+    "alt_baro": 38000,
+    "lat": 45.55427,
+    "lon": 26.62957,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 11
+   },
+   {
+    "hex": "5e0002",
+    "type": "adsb_icao",
+    "flight": "SIM002  ",
+    "alt_baro": 34000,
+    "lat": 42.93361,
+    "lon": 29.49768,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 9
+   },
+   {
+    "hex": "5e0003",
+    "type": "adsb_icao",
+    "flight": "SIM003  ",
+    "alt_baro": 34000,
+    "lat": 43.83765,
+    "lon": 29.61092,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 9
+   },
+   {
+    "hex": "5e0004",
+    "type": "adsb_icao",
+    "flight": "SIM004  ",
+    "alt_baro": 38000,
+    "lat": 45.08213,
+    "lon": 29.5082,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 11
+   },
+   {
+    "hex": "5e0005",
+    "type": "adsb_icao",
+    "flight": "SIM005  ",
+    "alt_baro": 28000,
+    "lat": 42.41443,
+    "lon": 27.9815,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 11
+   },
+   {
+    "hex": "5e0006",
+    "type": "adsb_icao",
+    "flight": "SIM006  ",
+    "alt_baro": 34000,
+    "lat": 42.96691,
+    "lon": 29.2544,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 9
+   },
+   {
+    "hex": "5e0007",
+    "type": "adsb_icao",
+    "flight": "SIM007  ",
+    "alt_baro": 34000,
+    "lat": 42.99191,
+    "lon": 30.89709,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 9
+   },
+   {
+    "hex": "5e0008",
+    "type": "adsb_icao",
+    "flight": "SIM008  ",
+    "alt_baro": 38000,
+    "lat": 45.45516,
+    "lon": 29.03226,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 11
+   },
+   {
+    "hex": "5e0009",
+    "type": "adsb_icao",
+    "flight": "SIM009  ",
+    "alt_baro": 34000,
+    "lat": 42.82732,
+    "lon": 29.24852,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 9
+   },
+   {
+    "hex": "5e000a",
+    "type": "adsb_icao",
+    "flight": "SIM010  ",
+    "alt_baro": 28000,
+    "lat": 42.81738,
+    "lon": 27.23984,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 9
+   },
+   {
+    "hex": "5e000b",
+    "type": "adsb_icao",
+    "flight": "SIM011  ",
+    "alt_baro": 28000,
+    "lat": 44.17183,
+    "lon": 27.70947,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 9
+   },
+   {
+    "hex": "5e000c",
+    "type": "adsb_icao",
+    "flight": "SIM012  ",
+    "alt_baro": 38000,
+    "lat": 44.45922,
+    "lon": 29.10069,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 9
+   },
+   {
+    "hex": "5e000d",
+    "type": "adsb_icao",
+    "flight": "SIM013  ",
+    "alt_baro": 28000,
+    "lat": 44.80807,
+    "lon": 28.68984,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 10
+   },
+   {
+    "hex": "5e000e",
+    "type": "adsb_icao",
+    "flight": "SIM014  ",
+    "alt_baro": 38000,
+    "lat": 43.99555,
+    "lon": 29.74359,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 9
+   },
+   {
+    "hex": "5e000f",
+    "type": "adsb_icao",
+    "flight": "SIM015  ",
+    "alt_baro": 34000,
+    "lat": 45.0764,
+    "lon": 27.38542,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 9
+   },
+   {
+    "hex": "5e0010",
+    "type": "adsb_icao",
+    "flight": "SIM016  ",
+    "alt_baro": 28000,
+    "lat": 45.38716,
+    "lon": 30.66884,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 11
+   },
+   {
+    "hex": "5e0011",
+    "type": "adsb_icao",
+    "flight": "SIM017  ",
+    "alt_baro": 34000,
+    "lat": 43.62164,
+    "lon": 29.93503,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 9
+   },
+   {
+    "hex": "5e0012",
+    "type": "adsb_icao",
+    "flight": "SIM018  ",
+    "alt_baro": 38000,
+    "lat": 44.10318,
+    "lon": 30.72925,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 8,
+    "nac_p": 11
+   },
+   {
+    "hex": "5e001e",
+    "type": "mlat",
+    "flight": "SIM030  ",
+    "alt_baro": 5000,
+    "lat": 44.755,
+    "lon": 27.54,
+    "seen_pos": 0.4,
+    "version": 2
+   },
+   {
+    "hex": "5e0028",
+    "type": "adsb_icao",
+    "flight": "SIM040  ",
+    "alt_baro": 34000,
+    "lat": 44.8578,
+    "lon": 29.48667,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 0,
+    "nac_p": 0
+   },
+   {
+    "hex": "5e0029",
+    "type": "adsb_icao",
+    "flight": "SIM041  ",
+    "alt_baro": 34000,
+    "lat": 44.15753,
+    "lon": 30.3324,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 0,
+    "nac_p": 0
+   },
+   {
+    "hex": "5e002a",
+    "type": "adsb_icao",
+    "flight": "SIM042  ",
+    "alt_baro": 34000,
+    "lat": 44.86061,
+    "lon": 30.18115,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 0,
+    "nac_p": 0
+   },
+   {
+    "hex": "5e002b",
+    "type": "adsb_icao",
+    "flight": "SIM043  ",
+    "alt_baro": 34000,
+    "lat": 44.67525,
+    "lon": 30.30654,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 0,
+    "nac_p": 0
+   },
+   {
+    "hex": "5e002c",
+    "type": "adsb_icao",
+    "flight": "SIM044  ",
+    "alt_baro": 34000,
+    "lat": 44.5578,
+    "lon": 30.44964,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 0,
+    "nac_p": 0
+   },
+   {
+    "hex": "5e002d",
+    "type": "adsb_icao",
+    "flight": "SIM045  ",
+    "alt_baro": 34000,
+    "lat": 44.91975,
+    "lon": 29.46355,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 0,
+    "nac_p": 0
+   },
+   {
+    "hex": "5e002e",
+    "type": "adsb_icao",
+    "flight": "SIM046  ",
+    "alt_baro": 34000,
+    "lat": 44.80724,
+    "lon": 29.60837,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 0,
+    "nac_p": 0
+   },
+   {
+    "hex": "5e002f",
+    "type": "adsb_icao",
+    "flight": "SIM047  ",
+    "alt_baro": 34000,
+    "lat": 44.85012,
+    "lon": 30.73917,
+    "seen_pos": 0.4,
+    "version": 2,
+    "nic": 0,
+    "nac_p": 0
+   }
+  ],
+  "msg": "No error",
+  "now": 1795855729501,
+  "total": 27,
+  "ctime": 1795855729501,
+  "ptime": 1
+ },
+ "kp": [
+  {
+   "time_tag": "2026-11-28T00:00:00",
+   "Kp": 1.67,
+   "a_running": 7,
+   "station_count": 8
+  },
+  {
+   "time_tag": "2026-11-28T03:00:00",
+   "Kp": 2.0,
+   "a_running": 7,
+   "station_count": 8
+  },
+  {
+   "time_tag": "2026-11-28T06:00:00",
+   "Kp": 2.67,
+   "a_running": 7,
+   "station_count": 8
+  }
+ ]
+}
