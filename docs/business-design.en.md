@@ -89,6 +89,16 @@ scenarios (Copernicus monitoring, contingency drill), and relevance to the chall
 
 Online evidence: Windward (30% of observed jamming in the Black Sea, Q3 2026); EASA lists FIR Bucharest among the top 6 regions
 (25 Nov 2026); IMCA IN 1730; the Border Police OSNMA procurement. Keyword and patent searches: **not done yet**.
+From [`research/buyers.md`](research/buyers.md), pages read: **insurers already pay** (NorthStandard, since 23 Sept 2026, gives members
+15% off PntGuard, a jamming and spoofing detection product: [Maritime Executive](https://maritime-executive.com/corporate/northstandard-partners-with-pntguard-to-help-members-combat-gnss-jamming-and-spoofing));
+**the cost of risk** (since 16 Sept 2026 the London market lists the whole Black Sea as a war-risk area, premiums add "hundreds of
+thousands of dollars" to a 7-day voyage, and a ship sank about 13 nm off Constanța on 23 Oct 2026, cause not independently confirmed:
+[gCaptain/Reuters](https://gcaptain.com/londons-marine-insurers-widen-black-sea-high-risk-zone-as-shipping-attacks-surge/),
+[Insurance Business](https://www.insurancebusinessmag.com/uk/news/marine/its-worse-than-the-second-world-war--but-not-everywhere-596604.aspx));
+**reefer claims** (at The Swedish Club, reefers were 30% of container claims and 7% of all container claims came from poor reefer
+monitoring, 2022 data: [The Swedish Club](https://www.swedishclub.com/news/press-release/container-focus-refrigerated-cargo-analysis/));
+**local exposure** (a naval drone with explosives destroyed near the Neptun Deep platform on 20 Aug 2026; work continued:
+[AGERPRES](https://agerpres.ro/english/2026/08/20/marine-drone-destroyed-in-area-of-neptun-deep-platform---defmin-miruta--1586456)).
 
 ## Step 4: Product
 
@@ -168,7 +178,17 @@ regional jamming. We give a per-site jamming verdict from day one without hardwa
 
 "No" means we did not find the feature in public material. USPs we defend: (1) the per-site verdict from independent sources (for
 jamming: aircraft, ships, OSNMA, EGNOS), as IMCA recommends, with receivers and sensors as our sources; (2) NIS2 evidence made from the same data; (3) "unknown" is never green (on 24 Nov 2026
-OSNMA had a planned outage: a system treating missing proof as fine would have shown green).
+OSNMA had a planned outage: a system treating missing proof as fine would have shown green); (4) **evidence at claim time**: the
+Association of Average Adjusters says a spoofing grounding would normally be covered by hull insurance, and an insurer applying the cyber
+exclusion must show the spoofing was used "as a means of causing harm", which is difficult from the mere fact of spoofing
+([WPO, 08.08.2025](https://www.worldports.org/gps-spoofing-and-groundings-are-shipowners-still-covered-asks-the-aaa/); AAA paper not
+opened). Nobody has trustworthy data today; a signed, independent log is that evidence.
+
+**New competitors and partners:** **PntGuard** (SGM Technology; ship backup position via Iridium PNT and interference alerts, distributed
+by NorthStandard): a precedent and a competitor at sea; it does not cover fixed sites, grid time or signed cargo logs [inference from its
+description]. **GMV Innovating Solutions Romania, RIPTIDE** (ESA NAVISP "Monitor & Protect" demonstrator for the Black Sea and Lower
+Danube, TRL 6, 20 Jan 2026: [ESA NAVISP](https://navisp.esa.int/news/article/final-presentation-riptide-phase-2)): a possible partner
+or a direct local competitor.
 
 ### MVP for a pilot
 
@@ -208,7 +228,22 @@ Dec 2026: 10 interviews, APM operator list, Techcelerator "Defender" access if w
 application (€75,000 voucher, requires traction). H1 2027: one terminal and one wind-farm pilot, 3–6 months. H2 2027: case study,
 first paying customer. 2028: more Constanța operators, Danube ports, Dobrogea energy, first steps in Bulgaria. 2028–2029: next NATO
 DIANA call ("Operational Resilience in Contested Environments"; the 2027 call closed on 3 July 2026). Channels: direct to CISO and
-operations; NIS2 auditors and integrators [assumption]; receiver makers as partners [assumption]; public programmes.
+operations; **insurers as a channel, not the first buyer** (after a cargo pilot, the NorthStandard model: a member discount in a
+loss-prevention programme; no insurer requires such a product today); NIS2 auditors and integrators [assumption]; receiver and tracker
+makers as partners [assumption]; public programmes.
+
+**Pilot targets** (from the ranking in [`research/buyers.md`](research/buyers.md); **targets, not customers**; budgets not public):
+
+| # | Target | Score /30 | Pilot | First step |
+| --- | --- | --- | --- | --- |
+| 1 | PPC, Fântânele-Cogealac (600 MW) | 22 | use case 1 at a substation; SCADA vs box | one-page proposal to PPC Romania; meeting with the OT or asset lead |
+| 2 | OMV Petrom, Neptun Deep | 22 | box and sensor at an isolated site; later support vessels | register via Neptun Deep expressions of interest; ask CASSINI organisers for an introduction |
+| 3 | Oil Terminal, Constanța | 22 | fixed site: NIS2 report + cargo handover log | letter to the board; ask how they buy |
+| 4 | Constanța South Container Terminal (DP World) | 21 | use case 2: ten reefers with signed boxes | meeting with management; local or group decision? |
+| 5 | Hidroelectrica, Crucea Nord (108 MW) | 20 | use case 1 at a state operator | meeting with the security directorate; watch SEAP |
+
+Partner, not customer: NorthStandard (after the first cargo pilot). Reserve: Comvex or Canopus Star (grain custody log).
+
 **Traction today: zero customers, zero interviews.**
 
 ### 3-year forecast [assumption]
@@ -265,4 +300,5 @@ questions. Submission checklist and TAIKAI texts: [`taikai-submission.md`](taika
 - "Under a minute" is a target, not a measurement.
 - We don't see the jamming type, bands other than L1/E1, or the source location: that needs the ground sensor (roadmap).
 - ADS-B does not see at ground level; EGNOS is simulated until EDAS access is approved; the demo's Copernicus product is not of Constanța.
+- The pilot targets' budgets are not public; we don't estimate them.
 - GFW and galmon need an agreement or a replacement ([`licensing.md`](licensing.md)); protection is 5/10 only once sensors are installed; no forecast number is validated.

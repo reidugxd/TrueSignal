@@ -187,6 +187,10 @@ acoperă același motor, iar două dintre ele sunt scenarii Challenge #1 (monito
 | --- | --- | --- |
 | Problema există | Windward T3 2026; EASA pune FIR București printre primele 6 regiuni cu bruiaj și spoofing (25.11.2026); interferența „aproape săptămânal” (gen. Vlad); circa 15 nave lovite în largul României și Bulgariei în 6 săptămâni (noiembrie 2026) | [strategy.md](strategy.md), secțiunea 1; [incidents.md](research/incidents.md) |
 | Cineva cumpără deja | Poliția de Frontieră cere OSNMA în nave noi | [EUSPA](https://www.euspa.europa.eu/newsroom-events/news/eu-patrol-vessels-adopt-galileo-osnma-secure-positioning) |
+| **Asigurătorii plătesc deja** | NorthStandard dă membrilor, din 23.09.2026, 15% reducere la PntGuard, un produs de detecție a bruiajului și falsificării, în programul de prevenire a daunelor | [Maritime Executive](https://maritime-executive.com/corporate/northstandard-partners-with-pntguard-to-help-members-combat-gnss-jamming-and-spoofing) [citit; comunicat al companiei] |
+| **Costul riscului în Marea Neagră** | din 16.09.2026, piața de la Londra listează toată Marea Neagră ca zonă de risc de război; primele adaugă „sute de mii de dolari” pe un voiaj de 7 zile; pe 23.10.2026, nava Khoryv s-a scufundat la circa 13 mile marine de Constanța (cauza: neconfirmată independent) | [gCaptain/Reuters](https://gcaptain.com/londons-marine-insurers-widen-black-sea-high-risk-zone-as-shipping-attacks-surge/), [Insurance Business](https://www.insurancebusinessmag.com/uk/news/marine/its-worse-than-the-second-world-war--but-not-everywhere-596604.aspx) [citite] |
+| **Marfa refrigerată** | la The Swedish Club, containerele frigorifice au dat 30% din daunele pe containere în cinci ani; 7% din toate daunele pe containere vin din monitorizarea slabă a unității frigorifice (date din 2022) | [The Swedish Club, 19.10.2022](https://www.swedishclub.com/news/press-release/container-focus-refrigerated-cargo-analysis/) [citit] |
+| **Expunere locală** | o dronă navală cu explozibil a fost distrusă lângă platforma Neptun Deep pe 20.08.2026; lucrările au continuat (același eveniment ca în [incidents.md](research/incidents.md), 6.1) | [AGERPRES](https://agerpres.ro/english/2026/08/20/marine-drone-destroyed-in-area-of-neptun-deep-platform---defmin-miruta--1586456) |
 | Industria cere metoda | IMCA IN 1730: mai multe receptoare GNSS nu înseamnă redundanță; verificare cu surse independente | [IMCA](https://www.imca-int.com/resources/technical-library/in-1730-gnss-jamming-and-spoofing-operational-impacts-and-mitigation-for-dynamic-positioning-dp/) |
 | Concurența | receptoare, monitoare de interferență, analiză AIS, monitorizare OT. N-am găsit un produs care combină sursele într-un verdict pe loc („negăsit”, nu „inexistent”) | [market.md](research/market.md), secțiunea 4; [why-not-standard.md](research/why-not-standard.md) |
 | Popularitatea cuvintelor cheie (Google Trends, Keyword Planner) | **nefăcut**. De rulat după hackathon | — |
@@ -306,6 +310,22 @@ senzor, autentificarea Galileo **și** interferența; corelarea cu datele public
 
 **Ce nu e USP:** imaginile Copernicus singure, navele fără AIS (le fac deja alții), ADS-B (date publice).
 
+**Argumentul de dovadă (USP pentru asigurător și armator).** Asociația ajustorilor de avarii (AAA) spune că o eșuare cauzată de
+spoofing ar fi în mod normal acoperită de polița de corp, iar asigurătorul care vrea să aplice excluderea cyber trebuie să arate că
+spoofing-ul a fost folosit „ca mijloc de a produce pagube”, ceea ce e „dificil” doar din faptul că a existat spoofing
+([WPO, 08.08.2025](https://www.worldports.org/gps-spoofing-and-groundings-are-shipowners-still-covered-asks-the-aaa/) [citit; lucrarea
+AAA necitită]). Nicio parte nu are azi date de încredere. **Jurnalul nostru semnat, pe o cale independentă, e exact dovada.** (Că AIS-ul
+singur nu ajunge vine din Kpler și HFW, doar [căutare].)
+
+**Concurenți și parteneri noi** ([research/buyers.md](research/buyers.md), 7):
+- **PntGuard** (SGM Technology): poziție de rezervă pentru nave prin Iridium PNT și alertă la interferență, distribuit prin NorthStandard.
+  **Precedent și concurent pe mare.** Nu face loc fix, timp pentru rețea sau jurnal semnat al mărfii [inferență din descriere].
+- **GPSPatron**: senzori de interferență cu platformă cloud (vezi mai sus).
+- **GMV Innovating Solutions România, RIPTIDE** (ESA NAVISP): demonstrator „Monitor & Protect” pentru Marea Neagră și Dunărea de Jos,
+  TRL 6, prezentat pe 20.01.2026 ([ESA NAVISP](https://navisp.esa.int/news/article/final-presentation-riptide-phase-2) [citit]).
+  **Partener posibil sau concurent local direct**: ei fac poziția pentru nave; noi locul fix, telemetria semnată și dovada. O discuție
+  înainte de un pilot în port.
+
 ### 4.4 Lista MVP (playbook, p. 22)
 
 **Critic** = valoare pe termen scurt pentru client. **Secundar** = bine de avut. **Obligatoriu tehnic** = fără el nu merge.
@@ -389,9 +409,24 @@ Scala 0–10 [scor al echipei].
 | 2028 | Extindere | alte parcuri și stații din Dobrogea, terminale din Constanța; **pilotul de marfă** cu un proprietar de marfă sau un asigurător (100 de container-voiaje); primii pași în Bulgaria | 6 locuri plătite [ipoteză] |
 | 2028–2029 | Uz dublu | cu studiul de caz civil, următorul apel NATO DIANA („Operational Resilience in Contested Environments”, 100.000 € pe echipă; apelul 2027 s-a închis pe 3 iulie 2026) ([NATO DIANA](https://www.diana.nato.int/connect/nato-diana-unveils-six-new-challenges-to-tackle-evolving-defence-and-security-needs.html)) | aplicație depusă |
 
-**Canalele, în ordine:** (1) vânzare directă la CISO și operațiuni; (2) auditori și integratori NIS2, care au nevoie de dovezi de la
-clienții lor [ipoteză]; (3) producătorii de receptoare, ca parteneri: noi le adăugăm valoare [ipoteză]; (4) programele publice
-(Techcelerator, CASSINI, DIANA).
+**Canalele, în ordine:** (1) vânzare directă la CISO și operațiuni; (2) **asigurătorii, ca și canal, nu ca prim cumpărător**: după un
+pilot de marfă, propunem unui club P&I modelul NorthStandard–PntGuard (reducere pentru membri în programul de prevenire a daunelor);
+niciun asigurător nu cere azi un astfel de produs; (3) auditori și integratori NIS2 [ipoteză]; (4) producătorii de receptoare și
+trackere, ca parteneri [ipoteză]; (5) programele publice (Techcelerator, CASSINI, DIANA; ESA NAVISP, cu un partener român [inferență]).
+
+**Clienții-pilot țintă** (din clasamentul din [research/buyers.md](research/buyers.md), 5–6; **ținte, nu clienți**; scorul e al echipei,
+cu accesul pus dublu):
+
+| # | Țintă | Scor /30 | Ce pilotăm | Primul pas concret |
+| --- | --- | --- | --- | --- |
+| 1 | **PPC**, Fântânele-Cogealac (600 MW) | 22 | use case 1: senzor și cutie Kineis la o stație; comparația SCADA–cutie | o pagină de propunere către PPC România, cu exercițiul din demo și cazurile 2022 și 2025; întâlnire cu responsabilul OT sau de active |
+| 2 | **OMV Petrom**, Neptun Deep | 22 | cutie și senzor pe un loc izolat ales de ei; mai târziu navele de sprijin (IMCA IN 1730) | înscriere ca furnizor prin cererile de interes pentru Neptun Deep; cerem organizatorilor CASSINI o introducere |
+| 3 | **Oil Terminal**, Constanța | 22 | loc fix în terminal: raportul NIS2 și jurnalul de predare a mărfii | scrisoare către directorat; întrebăm cum cumpără (achiziție sectorială) |
+| 4 | **Constanța South Container Terminal** (DP World) | 21 | use case 2: zece containere frigorifice cu cutie semnată | cerere de întâlnire la conducere; decizia e locală sau la grup? |
+| 5 | **Hidroelectrica**, Crucea Nord (108 MW) | 20 | use case 1 la un operator de stat | întâlnire cu direcția de securitate; urmărim pe SEAP cum cumpără |
+
+Partener, nu client: **NorthStandard** (după primul pilot de marfă). Rezervă: Comvex sau Canopus Star, cu jurnalul de custodie pentru
+cereale. **Bugetele lor nu sunt publice**; nu le estimăm.
 
 **Tracțiunea azi: zero clienți, zero interviuri.** Prima tracțiune posibilă e de azi: conversațiile notate în
 [`validation-kit.md`](validation-kit.md).
@@ -497,4 +532,5 @@ maximum 15. La egalitate decide relevanța, apoi inovația. Predarea și textele
 | Imaginea Copernicus din demo nu e de la Constanța | tile-ul T16DDJ ține locul imaginii portului | spus pe ecran |
 | Licența GFW e necomercială | navele fără AIS nu pot intra așa într-un abonament plătit | acord cu GFW sau altă sursă |
 | Fără protecție (scor 2/10) | oricine poate combina aceleași surse | viteză, studii de caz, relații locale |
+| Bugetele clienților-țintă nu sunt publice | nu știm cât pot plăti | nu le estimăm; prețul se validează în interviuri |
 | Prognoza nu are nicio cifră validată | e un model, nu un plan financiar | prețul și conversia se validează primele |
