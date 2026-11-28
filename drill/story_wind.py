@@ -9,13 +9,13 @@ de verdict si corelare (dashboard/verdict.py). Calibrare (docs/use-cases.md, doc
     Shepard, Humphreys si Fansler, 2012, pe PMU), pana la ~30 µs. Avertizare peste 1 µs (precizia PTP din
     IEC 61850-9-3), alerta peste 10 µs. 30 µs ~ 1 % TVE la 50 Hz (calculul nostru: 0,01 rad / (2π·50 Hz) ≈ 32 µs).
 
-Ceasul (minute de la T0, implicit ieri 02:00 UTC):
+Ceasul (minute de la T0, implicit ieri la 02:00 ora Romaniei, 00:00 UTC iarna; deci SCADA tace la 03:00 ora Romaniei):
   0..59   SCADA raporteaza la fiecare minut (12/12 turbine, ~12 MW); cutia trimite semnat la 10 min (~12 MW)
   60      legatura SCADA tace (bruiata sau taiata); cutia continua pe calea ei prin satelit
   63..93  timpul GPS al statiei e tras de la timpul Galileo autentificat (OSNMA): 0 -> 30 µs
   80      (raspuns) ceasul statiei trece pe rezerva (holdover), dupa planul de raspuns
 
-  python3 drill/story_wind.py --out data/events-wind [--t0 2026-11-27T02:00:00Z]
+  python3 drill/story_wind.py --out data/events-wind [--t0 2026-11-27T00:00:00Z]   (--t0 in UTC)
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ import argparse
 import json
 import math
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
 
 import story_common as sc
@@ -95,10 +95,9 @@ def scada_event(t: datetime, mw: float, box_mw: float | None) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--t0", default=None, help="implicit: ieri, 02:00 UTC")
+    ap.add_argument("--t0", default=None, help="in UTC; implicit: ieri, 02:00 ora Romaniei")
     a = ap.parse_args()
-    t0 = sc.parse_t(a.t0) if a.t0 else (datetime.now(timezone.utc) - timedelta(days=1)).replace(
-        hour=2, minute=0, second=0, microsecond=0)
+    t0 = sc.parse_t(a.t0) if a.t0 else sc.local_t0(1, 2)
     out = a.out
     rng = random.Random(20220224)  # repetabil
     key = sc.story_key()
@@ -137,8 +136,8 @@ def main() -> int:
         "drag_from": sc.iso(sc.at(t0, DRAG_FROM)), "holdover_at": sc.iso(sc.at(t0, HOLDOVER_AT)),
         "capacity_mw": CAP_MW, "turbines": TURBINES, "warn_us": WARN_US, "alert_us": ALERT_US})
     n = {p.stem: len(sc.read_jsonl(p)) for p in sorted(out.glob("*.jsonl"))}
-    print(f"  wind: {json.dumps(n)} · T0 {sc.iso(t0)} · SCADA tace la {sc.iso(sc.at(t0, SCADA_SILENT_AT))[11:16]}, "
-          f"timpul tras de la {sc.iso(sc.at(t0, DRAG_FROM))[11:16]} ({DRAG_RATE:g} µs/min, pana la "
+    print(f"  wind: {json.dumps(n)} · T0 {sc.iso(t0)} · SCADA tace la {sc.both(sc.at(t0, SCADA_SILENT_AT), 'ro')}, "
+          f"timpul tras de la {sc.local(sc.at(t0, DRAG_FROM))} ({DRAG_RATE:g} µs/min, pana la "
           f"{(END - DRAG_FROM) * DRAG_RATE:g} µs)")
     return 0
 

@@ -5,6 +5,9 @@ Folosire: tr(lang, "cheie", **valori). Motivele evenimentelor nu stau aici: vezi
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
 LANGS = ["en", "ro"]
 DEFAULT_LANG = "en"
 
@@ -12,9 +15,10 @@ T: dict[str, dict[str, str]] = {
     "en": {
         # bara de sus
         "brand_sub": "Integrity monitor",
-        "clock_wall": "UTC",
-        "clock_drill": "Drill clock",
-        "clock_demo": "Demo clock",
+        "tz": "Bucharest time",
+        "clock_wall": "Bucharest time",
+        "clock_drill": "Drill clock · Bucharest",
+        "clock_demo": "Demo clock · Bucharest",
         "clock_wall_sheet": "wall clock",
         "clock_drill_sheet": "drill clock",
         "clock_demo_sheet": "demo clock",
@@ -51,7 +55,7 @@ T: dict[str, dict[str, str]] = {
         "corr_label": "Incident · correlated sources",
         "corr_conf_high": "high confidence",
         "corr_conf_medium": "medium confidence",
-        "corr_window": "Degraded together within the last {n} min (to {now} UTC); pill time = degraded since",
+        "corr_window": "Degraded together within the last {n} min (to {now}, Bucharest time); pill time = degraded since",
         "corr_delayed": "{label}: Sentinel-1 pass {t}, published with a 3–5 day delay",
         "corr_explain_gnss_interference": "Independent navigation sources degraded together. Treat as one incident, not as separate alerts.",
         "corr_explain_field_compromise": "A rejected field message and an implausible sensor at the same site. The field kit may be tampered with.",
@@ -98,7 +102,7 @@ T: dict[str, dict[str, str]] = {
         "map_caption_aircraft": "Aircraft: positions from the last ADS-B reading at the site (adsb.lol, ODbL 1.0).",
         "tt_aircraft_title": "Aircraft with degraded GNSS",
         "tt_aircraft_excl_title": "Aircraft with degraded GNSS, not counted",
-        "tt_aircraft": "NIC {nic} · NACp {nacp} · ADS-B {t} UTC",
+        "tt_aircraft": "NIC {nic} · NACp {nacp} · ADS-B {t} Bucharest time",
         "tt_aircraft_where": "within the {r} NM radius of the {site} · {km} km from it",
         "site_gen_constanta-terminal": "Constanța port terminal",
         "site_gen_dobrogea-wind": "Dobrogea wind farm",
@@ -152,7 +156,7 @@ T: dict[str, dict[str, str]] = {
         "th_source": "Source",
         "th_since": "Since",
         "th_reason": "Reason",
-        "th_time": "Time (UTC)",
+        "th_time": "Bucharest time",
         "th_details": "Details",
         "th_sim": "Simulated",
         "th_file": "File:line",
@@ -191,7 +195,7 @@ T: dict[str, dict[str, str]] = {
         "tt_vessels_without_ais": "{n} vessel(s) without AIS",
         # cronologie
         "sec_timeline": "Timeline",
-        "sec_timeline_hint": "one lane per source · UTC",
+        "sec_timeline_hint": "one lane per source · Bucharest time",
         "win_all": "All",
         "tl_real": "real",
         "tl_simulated": "simulated",
@@ -202,7 +206,7 @@ T: dict[str, dict[str, str]] = {
         "tl_quiet": "last event {age} ago, outside the window",
         "tl_light": "Kineis light sensor (raw 0–255)",
         "tl_light_axis": "light",
-        "tt_time": "time (UTC)",
+        "tt_time": "Bucharest time",
         "tt_source": "source",
         "tt_site": "site",
         "tt_status": "status",
@@ -234,7 +238,7 @@ T: dict[str, dict[str, str]] = {
         "det_source": "Source",
         "det_site": "Site",
         "det_status": "Status",
-        "det_time": "Event time (UTC)",
+        "det_time": "Event time (Bucharest)",
         "det_since": "In this status since",
         "det_age": "Age of last event",
         "det_scope": "Decided by",
@@ -249,7 +253,7 @@ T: dict[str, dict[str, str]] = {
         "det_steps_ok": "Status ok: no response steps needed.",
         "det_gone": "The selected entry is no longer in the data.",
         # motive facute de dashboard (nu de module)
-        "reason_stale": "stale (> {limit:g} min): last event {status} at {time} UTC",
+        "reason_stale": "stale (> {limit:g} min): last event {status} at {time}",
         "reason_no_events": "no events (monitored source is silent)",
         # fisa verdictului
         "sh_title": "Verdict sheet",
@@ -262,7 +266,7 @@ T: dict[str, dict[str, str]] = {
         "sh_rule": "Rule",
         "sh_simulated": "Simulated sources",
         "sh_none": "none",
-        "sh_th": "| Source | Status | Since (UTC) | Scope | Simulated | Reason |",
+        "sh_th": "| Source | Status | Since | Scope | Simulated | Reason |",
         "sh_evidence": "Evidence per source",
         "sh_last": "last event",
         "sh_since": "since",
@@ -299,9 +303,10 @@ T: dict[str, dict[str, str]] = {
     },
     "ro": {
         "brand_sub": "Monitor de integritate",
-        "clock_wall": "UTC",
-        "clock_drill": "Ceas exercițiu",
-        "clock_demo": "Ceas demo",
+        "tz": "ora României",
+        "clock_wall": "Ora României",
+        "clock_drill": "Ceas exercițiu · ora României",
+        "clock_demo": "Ceas demo · ora României",
         "clock_wall_sheet": "ceasul real",
         "clock_drill_sheet": "ceasul exercițiului",
         "clock_demo_sheet": "ceasul demo",
@@ -335,7 +340,7 @@ T: dict[str, dict[str, str]] = {
         "corr_label": "Incident · surse corelate",
         "corr_conf_high": "încredere ridicată",
         "corr_conf_medium": "încredere medie",
-        "corr_window": "Degradate împreună în ultimele {n} min (până la {now} UTC); ora de pe pastilă = degradată din",
+        "corr_window": "Degradate împreună în ultimele {n} min (până la {now}, ora României); ora de pe pastilă = degradată din",
         "corr_delayed": "{label}: trecerea Sentinel-1 din {t}, publicată cu 3–5 zile întârziere",
         "corr_explain_gnss_interference": "Surse de navigație independente s-au degradat împreună. Se tratează ca un singur incident, nu ca alerte separate.",
         "corr_explain_field_compromise": "Un mesaj de teren respins și un senzor neplauzibil la același loc. Kitul de teren poate fi compromis.",
@@ -379,7 +384,7 @@ T: dict[str, dict[str, str]] = {
         "map_caption_aircraft": "Avioane: pozițiile din ultima citire ADS-B a locului (adsb.lol, ODbL 1.0).",
         "tt_aircraft_title": "Avion cu GNSS degradat",
         "tt_aircraft_excl_title": "Avion cu GNSS degradat, nenumărat",
-        "tt_aircraft": "NIC {nic} · NACp {nacp} · ADS-B {t} UTC",
+        "tt_aircraft": "NIC {nic} · NACp {nacp} · ADS-B {t} ora României",
         "tt_aircraft_where": "în raza de {r} NM a {site} · la {km} km de el",
         "site_gen_constanta-terminal": "terminalului din portul Constanța",
         "site_gen_dobrogea-wind": "parcului eolian din Dobrogea",
@@ -431,7 +436,7 @@ T: dict[str, dict[str, str]] = {
         "th_source": "Sursă",
         "th_since": "Din",
         "th_reason": "Motiv",
-        "th_time": "Ora (UTC)",
+        "th_time": "Ora României",
         "th_details": "Detalii",
         "th_sim": "Simulat",
         "th_file": "Fișier:linie",
@@ -467,7 +472,7 @@ T: dict[str, dict[str, str]] = {
         "tt_pass": "Trecerea Sentinel-1 {t}",
         "tt_vessels_without_ais": "{n} nave fără AIS",
         "sec_timeline": "Cronologie",
-        "sec_timeline_hint": "o bandă pe sursă · UTC",
+        "sec_timeline_hint": "o bandă pe sursă · ora României",
         "win_all": "Toate",
         "tl_real": "real",
         "tl_simulated": "simulat",
@@ -478,7 +483,7 @@ T: dict[str, dict[str, str]] = {
         "tl_quiet": "ultimul eveniment acum {age}, în afara ferestrei",
         "tl_light": "Senzorul de lumină Kineis (brut 0–255)",
         "tl_light_axis": "lumină",
-        "tt_time": "ora (UTC)",
+        "tt_time": "ora României",
         "tt_source": "sursă",
         "tt_site": "loc",
         "tt_status": "stare",
@@ -507,7 +512,7 @@ T: dict[str, dict[str, str]] = {
         "det_source": "Sursă",
         "det_site": "Loc",
         "det_status": "Stare",
-        "det_time": "Ora evenimentului (UTC)",
+        "det_time": "Ora evenimentului (ora României)",
         "det_since": "În starea asta din",
         "det_age": "Vechimea ultimului eveniment",
         "det_scope": "Decis de",
@@ -521,7 +526,7 @@ T: dict[str, dict[str, str]] = {
         "det_steps": "Pașii de răspuns",
         "det_steps_ok": "Stare ok: nu e nevoie de pași de răspuns.",
         "det_gone": "Intrarea selectată nu mai e în date.",
-        "reason_stale": "veche (> {limit:g} min): ultimul eveniment {status} la {time} UTC",
+        "reason_stale": "veche (> {limit:g} min): ultimul eveniment {status} la {time}",
         "reason_no_events": "fără evenimente (sursa monitorizată tace)",
         "sh_title": "Fișa verdictului",
         "sh_verdict": "Verdict",
@@ -533,7 +538,7 @@ T: dict[str, dict[str, str]] = {
         "sh_rule": "Regula",
         "sh_simulated": "Surse simulate",
         "sh_none": "niciuna",
-        "sh_th": "| Sursă | Stare | Din (UTC) | Domeniu | Simulat | Motiv |",
+        "sh_th": "| Sursă | Stare | Din | Domeniu | Simulat | Motiv |",
         "sh_evidence": "Dovezi pe sursă",
         "sh_last": "ultimul eveniment",
         "sh_since": "din",
@@ -577,6 +582,43 @@ def norm_lang(lang) -> str:
 def tr(lang: str, key: str, **kw) -> str:
     text = T[norm_lang(lang)][key]
     return text.format(**kw) if kw else text
+
+
+# ---------- ora afisata: ora Romaniei (Europe/Bucharest, EET/EEST); datele, contractul si API-ul raman in UTC ----------
+TZ_NAME = "Europe/Bucharest"
+TZ = ZoneInfo(TZ_NAME)
+
+
+def _utc(t) -> datetime | None:
+    """ISO 8601 (cu Z), datetime sau pandas.Timestamp -> datetime UTC; None daca lipseste sau e invalid."""
+    if t is None or t == "":
+        return None
+    try:
+        if isinstance(t, str):
+            t = datetime.fromisoformat(t.replace("Z", "+00:00"))
+        if not isinstance(t, datetime):
+            return None
+        return (t if t.tzinfo else t.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+    except (ValueError, TypeError, OverflowError):  # NaT, text gresit
+        return None
+
+
+def local_time(t, fmt: str = "%Y-%m-%d %H:%M:%S") -> str:
+    """Ora in Romania (Europe/Bucharest), pentru afisare. Gol daca ora lipseste."""
+    u = _utc(t)
+    return u.astimezone(TZ).strftime(fmt) if u else ""
+
+
+def both_times(t, lang: str, fmt: str = "%Y-%m-%d %H:%M:%S") -> str:
+    """Pentru exporturi: ora Romaniei si UTC, „23:55 ora României (21:55 UTC)”. Data UTC apare doar daca difera."""
+    u = _utc(t)
+    if not u:
+        return ""
+    loc = u.astimezone(TZ)
+    utc_fmt = fmt
+    if "%d" in fmt and loc.date() == u.date():
+        utc_fmt = fmt[fmt.index("%H"):] if "%H" in fmt else fmt
+    return f"{loc.strftime(fmt)} {tr(lang, 'tz')} ({u.strftime(utc_fmt)} UTC)"
 
 
 def event_reason(reason, details, lang: str) -> str:
@@ -628,16 +670,16 @@ WATCH: dict[str, dict[str, str]] = {
         "w_pick": "Show", "w_shown": "Shown",
         "w_fig_port": "port visits", "w_fig_gap": "AIS gaps", "w_fig_enc": "encounters", "w_fig_near": "without AIS ≤ {nm} NM of the path", "w_unpub": "not yet published by GFW",
         "w_gfw_delay_label": "Recent history, not real time",
-        "w_gfw_delay": "Last AIS position held by GFW: {last} UTC ({age} ago). Events up to {ev} UTC. GFW publishes AIS about 4 days late, Sentinel-1 detections about 5 days late.",
+        "w_gfw_delay": "Last AIS position held by GFW: {last} Bucharest time ({age} ago). Events up to {ev}. GFW publishes AIS about 4 days late, Sentinel-1 detections about 5 days late.",
         "w_gfw_terms": "Non-commercial use (CC BY-NC 4.0).",
         "w_center": "Centre", "w_radius": "Radius",
         "w_fig_adsb": "ADS-B area", "w_fig_integrity": "aircraft with NIC/NACp", "w_fig_degraded": "degraded", "w_fig_kp": "Kp", "w_fig_events": "events in radius",
         "w_adsb_label": "Live",
-        "w_adsb_live": "ADS-B refreshed every 30 s while this page is open; Kp interval from {kp} UTC",
+        "w_adsb_live": "ADS-B refreshed every 30 s while this page is open; Kp interval from {kp} Bucharest time",
         "w_site_verdict": "Site verdict", "w_fig_kineis": "Kineis", "w_fig_cams": "CAMS", "w_fig_accepted": "accepted",
         "w_fig_replays": "replays rejected", "w_fig_badhmac": "bad HMAC",
         "w_hmac_label": "Signature",
-        "w_hmac_ok": "last message HMAC valid, counter {c} ({t} UTC)", "w_hmac_bad": "last message rejected ({t} UTC): values not trusted",
+        "w_hmac_ok": "last message HMAC valid, counter {c} ({t} Bucharest time)", "w_hmac_bad": "last message rejected ({t} Bucharest time): values not trusted",
         "w_hmac_none": "no Kineis message yet", "w_last_msg": "last message {age} ago",
         "w_ev_port_visit": "Port visit", "w_ev_gap": "AIS gap", "w_ev_loitering": "Loitering", "w_ev_encounter": "Encounter",
         "w_ac_where": "{km} km from the target centre (radius {r} NM)",
@@ -677,7 +719,7 @@ WATCH: dict[str, dict[str, str]] = {
         "w_leg_rejected": "rejected message (values not trusted)",
         "w_hist_hint": "{n} records, newest first. Select a row for the raw record.", "w_hist_more": "First {n} of {m} records.",
         "w_th_signal": "Signal", "w_th_where": "Where", "w_th_detail": "Detail", "w_th_origin": "Origin", "w_end": "End", "w_position": "Position",
-        "w_dark_tip": "{nm} NM from the path point of {t} UTC ({h} h from the pass)",
+        "w_dark_tip": "{nm} NM from the path point of {t} Bucharest time ({h} h from the pass)",
     },
     "ro": {
         "w_nav_sites": "Locuri", "w_nav_watch": "Urmărire", "w_watching": "Urmărite", "w_add": "Adaugă o țintă", "w_add_go": "Urmărește",
@@ -716,16 +758,16 @@ WATCH: dict[str, dict[str, str]] = {
         "w_pick": "Arată", "w_shown": "Afișată",
         "w_fig_port": "intrări în port", "w_fig_gap": "goluri AIS", "w_fig_enc": "întâlniri", "w_fig_near": "fără AIS la ≤ {nm} NM de traseu", "w_unpub": "încă nepublicat de GFW",
         "w_gfw_delay_label": "Istoric recent, nu timp real",
-        "w_gfw_delay": "Ultima poziție AIS la GFW: {last} UTC (acum {age}). Evenimente până la {ev} UTC. GFW publică AIS cu circa 4 zile întârziere, detecțiile Sentinel-1 cu circa 5 zile.",
+        "w_gfw_delay": "Ultima poziție AIS la GFW: {last} ora României (acum {age}). Evenimente până la {ev}. GFW publică AIS cu circa 4 zile întârziere, detecțiile Sentinel-1 cu circa 5 zile.",
         "w_gfw_terms": "Utilizare necomercială (CC BY-NC 4.0).",
         "w_center": "Centru", "w_radius": "Rază",
         "w_fig_adsb": "zona ADS-B", "w_fig_integrity": "avioane cu NIC/NACp", "w_fig_degraded": "degradate", "w_fig_kp": "Kp", "w_fig_events": "evenimente în rază",
         "w_adsb_label": "Live",
-        "w_adsb_live": "ADS-B reîmprospătat la 30 s cât pagina e deschisă; intervalul Kp de la {kp} UTC",
+        "w_adsb_live": "ADS-B reîmprospătat la 30 s cât pagina e deschisă; intervalul Kp de la {kp} ora României",
         "w_site_verdict": "Verdictul locului", "w_fig_kineis": "Kineis", "w_fig_cams": "CAMS", "w_fig_accepted": "acceptate",
         "w_fig_replays": "repetări respinse", "w_fig_badhmac": "HMAC greșit",
         "w_hmac_label": "Semnătura",
-        "w_hmac_ok": "ultimul mesaj cu HMAC valid, contor {c} ({t} UTC)", "w_hmac_bad": "ultimul mesaj respins ({t} UTC): valorile nu sunt de încredere",
+        "w_hmac_ok": "ultimul mesaj cu HMAC valid, contor {c} ({t} ora României)", "w_hmac_bad": "ultimul mesaj respins ({t} ora României): valorile nu sunt de încredere",
         "w_hmac_none": "niciun mesaj Kineis încă", "w_last_msg": "ultimul mesaj acum {age}",
         "w_ev_port_visit": "Intrare în port", "w_ev_gap": "Gol AIS", "w_ev_loitering": "Staționare", "w_ev_encounter": "Întâlnire",
         "w_ac_where": "la {km} km de centrul țintei (raza {r} NM)",
@@ -765,7 +807,7 @@ WATCH: dict[str, dict[str, str]] = {
         "w_leg_rejected": "mesaj respins (valori nesigure)",
         "w_hist_hint": "{n} înregistrări, cele mai noi primele. Alege un rând pentru înregistrarea brută.", "w_hist_more": "Primele {n} din {m} înregistrări.",
         "w_th_signal": "Semnal", "w_th_where": "Unde", "w_th_detail": "Detalii", "w_th_origin": "Origine", "w_end": "Sfârșit", "w_position": "Poziția",
-        "w_dark_tip": "{nm} NM de punctul traseului din {t} UTC ({h} h față de trecere)",
+        "w_dark_tip": "{nm} NM de punctul traseului din {t} ora României ({h} h față de trecere)",
     },
 }
 for _lang in LANGS:

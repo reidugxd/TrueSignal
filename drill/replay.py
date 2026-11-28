@@ -24,6 +24,9 @@ import json
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
+
+TZ = ZoneInfo("Europe/Bucharest")  # doar pentru afisare: evenimentele raman in UTC
 
 REPO = Path(__file__).resolve().parent.parent
 SUBFRAME_S = 30  # un subcadru Galileo I/NAV = 30 s GST
@@ -184,7 +187,8 @@ def cmd_adsb(a) -> int:
     append(Path(a.out), out)
     d = src.get("details") or {}
     print(f"  adsb site={src.get('site', 'global')}: {len(out)} citiri {src['status']} "
-          f"({out[0]['time'][11:16]}..{out[-1]['time'][11:16]}): {d.get('n_degraded')} din "
+          f"({parse_t(out[0]['time']).astimezone(TZ):%H:%M}..{parse_t(out[-1]['time']).astimezone(TZ):%H:%M} ora Romaniei): "
+          f"{d.get('n_degraded')} din "
           f"{d.get('n_with_integrity')} avioane degradate, Kp {d.get('kp')}")
     return 0
 
@@ -242,7 +246,7 @@ def cmd_verdict(a) -> int:
         print(json.dumps({s: {"status": v["status"], "sources": {k: x["status"] for k, x in v["sources"].items()}}
                           for s, v in vs.items()}))
         return 0
-    print(f"  ceasul exercitiului: {now:%Y-%m-%d %H:%M:%S} UTC · {len(res.events)} evenimente"
+    print(f"  ceasul exercitiului: {now.astimezone(TZ):%Y-%m-%d %H:%M:%S} ora Romaniei ({now:%H:%M:%S} UTC) · {len(res.events)} evenimente"
           + (f" · {len(res.rejected)} linii ignorate" if res.rejected else ""))
     for s, v in vs.items():
         parts = ", ".join(f"{src}={sv['status']}" + ("*" if sv["simulated"] else "")
@@ -299,7 +303,7 @@ def cmd_correlate(a) -> int:
     for s in vs:
         for c in correlate(res.events, s, now, a.window):
             found[(s, c["type"])] = c
-            srcs = ", ".join(f"{x['source']}={x['status']} din {x['since']:%H:%M}" + (" (trecere intarziata)" if x["delayed"] else "")
+            srcs = ", ".join(f"{x['source']}={x['status']} din {x['since'].astimezone(TZ):%H:%M}" + (" (trecere intarziata)" if x["delayed"] else "")
                              for x in c["sources"])
             print(f"  CORELARE {s:20s} {c['type']:18s} incredere {c['confidence']:6s} ({srcs})")
             print(f"           {c['title']['ro']} · plan:{c['plan_key']}")

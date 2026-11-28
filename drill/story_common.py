@@ -1,5 +1,8 @@
 """Piese comune pentru povestile use case-urilor (drill/run_stories.sh): ceasul, scrierea, decodorul REAL.
 
+Ceasul: evenimentele sunt in UTC (contractul). Orele povestii (03:00 la Mihai, 22:40-23:55 la Ana) sunt ORA ROMANIEI
+(Europe/Bucharest, EET iarna, EEST vara), cum le arata dashboard-ul: T0 implicit se alege in ora Romaniei.
+
 Mesajele cutiei se construiesc cu formatul real (bridge/ts_payload.py, v1, 23 de octeti, semnat HMAC) si trec
 prin decodorul real (bridge/decoder.py), cu o cheie doar pentru exercitiu (KINEIS_HMAC_KEY din mediu, pusa de
 run_stories.sh). bridge/ e al lui reidu: aici doar il importam, nu il schimbam.
@@ -14,6 +17,7 @@ import os
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "bridge"))
@@ -27,6 +31,30 @@ def parse_t(s: str) -> datetime:
 
 def iso(t: datetime) -> str:
     return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+TZ = ZoneInfo("Europe/Bucharest")
+TZ_LABEL = {"ro": "ora României", "en": "Bucharest time"}
+
+
+def _dt(t) -> datetime:
+    return parse_t(t) if isinstance(t, str) else t
+
+
+def local(t, fmt: str = "%H:%M") -> str:
+    """Ora Romaniei, pentru afisare (t: datetime sau ISO UTC cu Z)."""
+    return _dt(t).astimezone(TZ).strftime(fmt)
+
+
+def both(t, lang: str, fmt: str = "%H:%M") -> str:
+    """„23:40 ora României (21:40 UTC)”: in motivele evenimentelor, care ajung si in exporturi."""
+    return f"{local(t, fmt)} {TZ_LABEL[lang]} ({_dt(t).astimezone(timezone.utc).strftime(fmt)} UTC)"
+
+
+def local_t0(days_ago: int, hour: int) -> datetime:
+    """T0 implicit: acum `days_ago` zile, la ora `hour` in Romania (nu in UTC), intors in UTC."""
+    d = (datetime.now(TZ) - timedelta(days=days_ago)).replace(hour=hour, minute=0, second=0, microsecond=0)
+    return datetime(d.year, d.month, d.day, hour, tzinfo=TZ).astimezone(timezone.utc)
 
 
 def at(t0: datetime, minutes: float) -> datetime:

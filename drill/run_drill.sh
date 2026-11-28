@@ -5,7 +5,9 @@
 #   drill/run_drill.sh --pause 20       pauza de 20 s intre pasi, fara Enter
 #   drill/run_drill.sh --fast           fara pauze
 #   drill/run_drill.sh --stop-after 2   se opreste dupa pasul 2 (pentru verificare pe dashboard)
-#   drill/run_drill.sh --start 2026-11-26T10:00:00Z   ora T0 a exercitiului (implicit: ieri, 10:00 UTC)
+#   drill/run_drill.sh --start 2026-11-26T10:00:00Z   ora T0 a exercitiului, in UTC (implicit: ieri, 10:00 UTC)
+#
+# Datele sunt in UTC (contractul); orele afisate aici si pe dashboard sunt ora Romaniei (Europe/Bucharest).
 #
 # Scrie DOAR in data/events-drill/ (sterse si refacute la fiecare rulare) si in data/bridge-state-sim.json
 # (starea simularilor Kineis). Nu atinge data/events/, .env si nici placa.
@@ -57,6 +59,8 @@ if [ -z "$START" ]; then
 fi
 python3 -c "import sys,datetime; datetime.datetime.strptime(sys.argv[1],'%Y-%m-%dT%H:%M:%SZ')" "$START" \
   || { echo "EROARE: --start trebuie sa fie de forma 2026-11-26T10:00:00Z" >&2; exit 2; }
+# ora Romaniei pentru afisare: loc ISO_UTC [format]
+loc() { python3 -c "import sys;from datetime import datetime;from zoneinfo import ZoneInfo;print(datetime.fromisoformat(sys.argv[1].replace('Z','+00:00')).astimezone(ZoneInfo('Europe/Bucharest')).strftime(sys.argv[2] if len(sys.argv)>2 else '%Y-%m-%d %H:%M'))" "$@"; }
 tplus() { python3 -c "import sys;from datetime import datetime,timedelta as d;print((datetime.strptime(sys.argv[1],'%Y-%m-%dT%H:%M:%SZ')+d(minutes=float(sys.argv[2]))).strftime(sys.argv[3] if len(sys.argv)>3 else '%Y-%m-%dT%H:%M:%SZ'))" "$START" "$@"; }
 
 # Cheie HMAC doar pentru exercitiu: aleatoare, numai in mediul acestui proces, neafisata si nescrisa pe disc.
@@ -106,7 +110,7 @@ cams_check() {  # CAMS real pe evenimentele kineis rezultate; `site` vine din me
 }
 done_step() { [ "$1" -ge "$STOP_AFTER" ] && { say "Oprit dupa pasul $1 (--stop-after)."; exit 0; }; return 0; }
 
-say "TrueSignal: exercitiu de criza pe doua locuri (T0 = $START, mod $MODE)"
+say "TrueSignal: exercitiu de criza pe doua locuri (T0 = $(loc "$START") ora Romaniei, $START; mod $MODE)"
 echo "  Locuri: $SITE_PORT (terminalul din portul Constanta), $SITE_WIND (parcul eolian, kitul Kineis)"
 echo "  Iesire: $OUT/  ·  dashboard: ./dashboard/run.sh drill"
 rm -rf "$OUT"
@@ -211,8 +215,9 @@ verdict "$SITE_PORT=alert,$SITE_PORT.egnos=alert,$SITE_PORT.adsb=alert,$SITE_POR
 done_step 5; pause
 
 # ---------------------------------------------------------------- pasul 6 (CAMS)
-COVER="$(tplus 55 %H:%M)-$(tplus 85 %H:%M)"
-say "Pasul 6 · T0+50 .. T0+70 min · $SITE_WIND · senzorul e acoperit ziua ($COVER UTC), desi mesajele sunt autentice"
+COVER="$(tplus 55 %H:%M)-$(tplus 85 %H:%M)"  # in UTC, pentru bridge/simulate.py
+COVER_LOC="$(loc "$(tplus 55)" %H:%M)-$(loc "$(tplus 85)" %H:%M)"
+say "Pasul 6 · T0+50 .. T0+70 min · $SITE_WIND · senzorul e acoperit ziua ($COVER_LOC ora Romaniei, $COVER UTC), desi mesajele sunt autentice"
 gal_window 40 70
 egn_window 40 70
 adsb_window 40 70

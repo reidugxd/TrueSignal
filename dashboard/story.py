@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from events import load_events
-from i18n import event_reason, norm_lang, tr
+from i18n import event_reason, local_time, norm_lang, tr
 from verdict import STALE_DEFAULT_MIN, correlate, site_verdict
 
 CASES = {"wind": "events-wind", "cargo": "events-cargo"}
@@ -76,7 +76,7 @@ TEXT = {
         "nav_watch": "Watch",
         "nav_story": "Story",
         "case_wind": "Mihai · wind farm",
-        "time_utc": "UTC",
+        "tz": "Bucharest time",
         "ch_power": "Export power (MW)",
         "ch_scada": "SCADA reports",
         "ch_box": "Signed field box",
@@ -190,7 +190,7 @@ TEXT = {
         "nav_watch": "Urmărire",
         "nav_story": "Poveste",
         "case_wind": "Mihai · parc eolian",
-        "time_utc": "UTC",
+        "tz": "ora României",
         "ch_power": "Puterea exportată (MW)",
         "ch_scada": "SCADA raportează",
         "ch_box": "Cutia de teren semnată",
@@ -280,7 +280,8 @@ def _iso(t) -> str | None:
 
 
 def _hm(s: str | None) -> str:
-    return (s or "")[11:16]
+    """HH:MM in ora Romaniei: orele din replici (03:00 la Mihai, 23:55 la Ana) sunt ora locala; datele raman UTC."""
+    return local_time(s, "%H:%M")
 
 
 def _num(x, lang: str, nd: int = 1) -> str:

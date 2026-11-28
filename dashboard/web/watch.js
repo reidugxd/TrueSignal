@@ -62,8 +62,10 @@ const stCap = (st) => (st === 'ok' ? 'OK' : stL(st).charAt(0).toUpperCase() + st
 const label = (src) => t('src_' + src);
 const siteName = (id) => (id ? t('site_' + id) : t('global'));
 const ms = (iso) => Date.parse(iso);
-const full = (iso) => (iso ? iso.slice(0, 19).replace('T', ' ') : '–');
-const day = (iso) => (iso ? iso.slice(0, 16).replace('T', ' ') : '–');
+// times on screen: Romania time (time.js); the data and the API stay UTC
+const full = (iso) => tsLocal(iso) || '–';
+const day = (iso) => full(iso).slice(0, 16);
+const tz = () => t('tz');
 const lc = (st) => `<span class="lc ${st}" aria-hidden="true"></span>`;
 const simTag = () => `<span class="sim">${esc(t('simulated_tag'))}</span>`;
 const fmt = (v, d = 0) => (v == null || Number.isNaN(v) ? '–' : Number(v).toFixed(d));
@@ -189,8 +191,8 @@ function render() {
 // header clock: date (shown from 1680px) + time; the full stamp stays in the title
 function renderClock(iso) {
   const el = $('#clock'), f = full(iso);
-  el.replaceChildren(Object.assign(document.createElement('span'), { className: 'clock-d', textContent: f.slice(0, 11) }), f.slice(11) + ' UTC');
-  el.title = f + ' UTC';
+  el.replaceChildren(Object.assign(document.createElement('span'), { className: 'clock-d', textContent: f.slice(0, 11) }), f.slice(11));
+  el.title = `${f} ${tz()} (${(iso || '').slice(0, 19).replace('T', ' ')} UTC)`;
 }
 function renderTop() {
   $('#clock-label').textContent = t('clock_' + M.clock);
@@ -209,7 +211,7 @@ function renderTop() {
 function renderNotices() {
   if (!M) return;
   const n = [];
-  if (lostAt) n.push(`<div class="notice warn"><b>${esc(t('ui_conn_lost_label'))}</b><span>${esc(t('ui_conn_lost', { t: lostAt.toISOString().slice(11, 19) + ' UTC' }))}</span></div>`);
+  if (lostAt) n.push(`<div class="notice warn"><b>${esc(t('ui_conn_lost_label'))}</b><span>${esc(t('ui_conn_lost', { t: full(lostAt).slice(11) + ' ' + tz() }))}</span></div>`);
   if (M.mode !== 'live') n.push(`<div class="notice"><b>${esc(t(M.mode === 'drill' ? 'notice_drill_label' : M.mode === 'mock' ? 'mode_mock' : 'notice_story_label'))}</b><span>${esc(t('w_offline_notice'))}</span></div>`);
   if (!M.dir_exists) n.push(`<div class="notice warn"><b>${esc(t('notice_nodata_label'))}</b><span>${t('notice_nodata', { dir: esc(M.events_dir) })}</span></div>`);
   setHTML($('#notices'), n.join(''));
@@ -278,7 +280,7 @@ function renderHead() {
     const s = D.summary;
     st = s?.status || 'unknown';
     const kp = D.kp;
-    h = `<div>${h1(titleOf(cur))}<div class="th-ids">${kindTag()}<span>${esc(t('w_center'))} <b>${ll(D.lat, D.lon)}</b></span><span>${esc(t('w_radius'))} <b>${D.radius_nm} NM</b></span>${D.fetched_at ? `<span>ADS-B <b>${full(D.fetched_at).slice(11)} UTC</b></span>` : ''}</div>
+    h = `<div>${h1(titleOf(cur))}<div class="th-ids">${kindTag()}<span>${esc(t('w_center'))} <b>${ll(D.lat, D.lon)}</b></span><span>${esc(t('w_radius'))} <b>${D.radius_nm} NM</b></span>${D.fetched_at ? `<span>ADS-B <b>${full(D.fetched_at).slice(11)} ${esc(tz())}</b></span>` : ''}</div>
       <div class="th-counts"><span class="th-st">${lc(st)}${esc(t('w_fig_adsb'))} <b class="c-${st}">${esc(stL(st))}</b></span>${cnt(s ? s.n_with_integrity : '–', t('w_fig_integrity'))}${cnt(s ? s.n_degraded : '–', t('w_fig_degraded'), s?.n_degraded ? 'c-warning' : '')}${cnt(kp ? fmt(kp.kp, 2) : '–', t('w_fig_kp'), kp?.storm ? 'c-warning' : '')}${cnt(D.events.length, t('w_fig_events'))}</div></div>`;
     const errs = D.errors.map((e) => `${esc(t('w_err_' + e.code))} <span class="num">(${esc(e.detail)})</span>`);
     if (D.offline) h += `<div class="th-fresh warn"><b>${esc(t('w_offline_label'))}</b><span>${esc(t('w_offline_point'))}</span></div>`;
@@ -312,7 +314,7 @@ function renderCands() {
   setHTML(el, `<section class="card cands"><div class="card-head"><h2>${esc(t('w_cands', { n: D.candidates.length }))}</h2><span class="hint">${esc(t('w_cands_hint'))}</span></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>${esc(t('w_name'))}</th><th>MMSI</th><th>IMO</th><th>${esc(t('w_flag'))}</th><th>${esc(t('w_type'))}</th><th>${esc(t('w_ais_window'))}</th><th></th></tr></thead><tbody>
     ${D.candidates.map((c) => `<tr class="${c.id === D.identity?.id ? 'sel' : ''}"><td><b>${esc(c.name || '–')}</b></td><td class="mono">${esc(c.mmsi || '–')}</td><td class="mono">${esc(c.imo || '–')}</td><td>${esc(c.flag || '–')}</td><td>${esc(c.type || '–')}</td>
-      <td class="mono t">${esc((c.first || '').slice(0, 10))} – ${esc((c.last || '').slice(0, 10))}</td>
+      <td class="mono t">${esc(c.first ? full(c.first).slice(0, 10) : '')} – ${esc(c.last ? full(c.last).slice(0, 10) : '')}</td>
       <td><button type="button" class="btn" data-pick="${esc(c.id)}">${esc(c.id === D.identity?.id ? t('w_shown') : t('w_pick'))}</button></td></tr>`).join('')}</tbody></table></div></section>`);
 }
 
@@ -453,7 +455,7 @@ function renderMap() {
         const color = r.kind === 'gap' ? COLOR.warning : r.kind === 'encounter' ? COLOR.text : COLOR.muted;
         const last = r === evs[evs.length - 1] ? ' last' : '';
         mk(`mk mk-ev ${cls}${last}`, r.kind === 'gap' && r.a ? r.a[0] : r.lat, r.kind === 'gap' && r.a ? r.a[1] : r.lon, last ? COLOR.text : color,
-          [r.title, null, `${day(r.time)} UTC · ${r.where}`, r.detail, ''], r.key, r.i);
+          [r.title, null, `${day(r.time)} ${tz()} · ${r.where}`, r.detail, ''], r.key, r.i);
       }
       for (const x of D.dark_near || []) {
         mk(`mk mk-plain mk-ship${x.near ? ' near' : ''}`, x.lat, x.lon, null, [t('tt_vessel_title'), null, t('w_dark_tip', { nm: fmt(x.dist_nm, 1), t: day(x.nearest_time), h: fmt(x.dt_h, 1) }),
@@ -474,7 +476,7 @@ function renderMap() {
           [a.flight || a.hex || '–', st, `NIC ${a.nic ?? '–'} · NACp ${a.nac_p ?? '–'} · ${a.alt_baro ?? '–'} ft · ${where}`,
             a.degraded ? `${a.why}. ${t('kind_' + (a.jam || 'degraded'))}` : a.why, ''], 'ac:' + a.hex, null, null, tsSvg('aircraft', excl || a.degraded == null ? 'hollow' : ''));
       }
-      for (const r of R.filter((x) => x.kind === 'event')) mk(`mk mk-ic st-${r.st} c-${r.st}${r.sim ? ' sim' : ''}`, r.lat, r.lon, COLOR[r.st], [r.title, r.st, `${full(r.time)} UTC · ${r.where}`, r.detail, r.sim ? t('simulated_tag') : ''], r.key, r.i, null, tsSvg(r.src));
+      for (const r of R.filter((x) => x.kind === 'event')) mk(`mk mk-ic st-${r.st} c-${r.st}${r.sim ? ' sim' : ''}`, r.lat, r.lon, COLOR[r.st], [r.title, r.st, `${full(r.time)} ${tz()} · ${r.where}`, r.detail, r.sim ? t('simulated_tag') : ''], r.key, r.i, null, tsSvg(r.src));
       const p0 = D.dark_passes.find((p) => p.positions.length);
       for (const x of p0?.positions || []) mk('mk mk-plain mk-ship', x.lat, x.lon, null, [t('tt_vessel_title'), null, t('tt_detections', { n: x.n }), `${t('tt_pass', { t: p0.pass_time })} · ${fmt(x.dist_nm, 1)} NM · GFW`, p0.simulated ? t('simulated_tag') : ''], 'pass:' + p0.pass_time);
     } else {
@@ -704,8 +706,8 @@ function renderStrip() {
   }
   const span = d1 - d0, step = niceStep(span, Math.max(2, Math.min(9, Math.floor((W - LW - RW) / (rem * 5.5)))));
   let axis = '';
-  for (let v = Math.ceil(d0 / step) * step; v <= d1; v += step) {
-    const iso = new Date(v).toISOString(), lbl = span > 2 * 864e5 ? iso.slice(5, 10) : span > 864e5 ? `${iso.slice(5, 10)} ${iso.slice(11, 16)}` : iso.slice(11, 16);
+  for (const v of tsTicks(d0, d1, step)) { // round Romania-time ticks (days start at local midnight)
+    const f = full(v), lbl = span > 2 * 864e5 ? f.slice(5, 10) : span > 864e5 ? `${f.slice(5, 10)} ${f.slice(11, 16)}` : f.slice(11, 16);
     axis += `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="0" y2="${y}"/><text class="axis" x="${x(v)}" y="${y + rem * 1.1}" text-anchor="middle">${lbl}</text>`;
   }
   // vessel: after GFW's last AIS position nothing is published yet; zero counts must not seem to cover that span
@@ -760,7 +762,7 @@ function moveCursor(tm, cx, cy) {
     const val = g.l.type === 'line' ? `${fmt(p.v, g.l.d)}${g.l.unit ? ' ' + g.l.unit : ''}` : g.l.type === 'band' ? stL(p.st) : rec?.where || rec?.title || '';
     return `<div class="tip-r"><span style="color:var(--text)">${esc(g.l.label)}</span>: ${esc(val)}${p.st && g.l.type !== 'band' && SEV[p.st] != null ? ` <span class="c-${p.st}">${esc(stL(p.st))}</span>` : ''}</div>`;
   }).join('');
-  showTip(`<div class="tip-h"><span class="num">${esc(full(new Date(tm).toISOString()))} UTC</span></div>${rows}`, cx, cy);
+  showTip(`<div class="tip-h"><span class="num">${esc(full(tm))} ${esc(tz())}</span></div>${rows}`, cx, cy);
 }
 function laneAt(clientY) {
   const r = $('#strip svg').getBoundingClientRect(), yy = clientY - r.top;
@@ -813,7 +815,7 @@ function renderDrawer() {
   const d = $('#drawer');
   const r = ui.sel && R.find((x) => x.key === ui.sel);
   if (!r) { d.hidden = true; d.innerHTML = ''; return; }
-  const fields = [[t('th_time'), full(r.time) + ' UTC'], ...(r.end ? [[t('w_end'), full(r.end) + ' UTC']] : []), [t('w_th_where'), r.where],
+  const fields = [[t('th_time'), `${full(r.time)} ${tz()}`], ...(r.end ? [[t('w_end'), `${full(r.end)} ${tz()}`]] : []), [t('w_th_where'), r.where],
     ...(r.lat != null ? [[t('w_position'), ll(r.lat, r.lon)]] : []), [t('w_th_origin'), r.file ? `${r.file}:${r.line}` : r.src === 'gfw' ? 'GFW API v3 /v3/events' : r.src],
     [t('det_data'), r.sim ? t('det_simulated') : t('det_real')]];
   const html = `<div class="dr-head"><div class="grow"><h2 id="drawer-title">${esc(r.title)}</h2><div class="dr-sub">${r.st ? `<div class="state c-${r.st}">${lc(r.st)}<div>${esc(stCap(r.st))}<small>${CHAR[r.st]}</small></div></div>` : ''}<span>${esc(titleOf(cur))}</span>${r.sim ? simTag() : ''}</div></div>

@@ -147,17 +147,17 @@ def check(kineis: list[dict], site: str, custody: list[tuple[str, str]], *, ais:
             en = f"probable theft in progress: {en_n} open at sea" + (", GNSS jamming" if jamming else "") + (", AIS off or spoofed" if ais_bad else "")
             problems.append(("alert", ro, en))
         elif opened:
-            when, mins = sc.iso(open_since)[11:16], round((t - open_since).total_seconds() / 60)
-            problems.append(("alert", f"{ro_n} deschisă de la {when} UTC ({mins} min), în afara unei opriri planificate",
-                             f"{en_n} open since {when} UTC ({mins} min), outside a planned stop"))
+            mins = round((t - open_since).total_seconds() / 60)
+            problems.append(("alert", f"{ro_n} deschisă de la {sc.both(open_since, 'ro')} ({mins} min), în afara unei opriri planificate",
+                             f"{en_n} open since {sc.both(open_since, 'en')} ({mins} min), outside a planned stop"))
         if ais_state == "contradicts":
             problems.append(("alert", f"AIS-ul navei e la {fmt(ais_nm, 'ro')} NM de poziția autentificată a cutiei: AIS falsificat",
                              f"the vessel's AIS is {fmt(ais_nm, 'en')} NM from the box's authenticated position: AIS spoofed"))
         elif not theft and ais_state == "off":
             problems.append(("warning", "AIS-ul navei e oprit", "the vessel's AIS is off"))
         elif not theft and ais_suspect:
-            problems.append(("warning", f"AIS suspect de la {ais_suspect[11:16]} UTC (a contrazis poziția autentificată)",
-                             f"AIS suspect since {ais_suspect[11:16]} UTC (it contradicted the authenticated position)"))
+            problems.append(("warning", f"AIS suspect de la {sc.both(ais_suspect, 'ro')} (a contrazis poziția autentificată)",
+                             f"AIS suspect since {sc.both(ais_suspect, 'en')} (it contradicted the authenticated position)"))
         if jamming and not theft:
             problems.append(("warning", f"bruiaj GNSS la cutie (indicator {jam_ind}, C/N0 {cn0} dB-Hz): fără poziție",
                              f"GNSS jamming at the box (indicator {jam_ind}, C/N0 {cn0} dB-Hz): no position fix"))
@@ -183,10 +183,10 @@ def check(kineis: list[dict], site: str, custody: list[tuple[str, str]], *, ais:
                     problems.append(("warning", f"temperatura urcă de {TREND_MIN} min (+{fmt(trend, 'ro')} °C/h)",
                                      f"temperature rising for {TREND_MIN} min (+{fmt(trend, 'en')} °C/h)"))
         if not opened and open_since is not None:  # deschiderea trecuta ramane de verificat la destinatie
-            mins, when = round((t - open_since).total_seconds() / 60), sc.iso(open_since)[11:16]
+            mins = round((t - open_since).total_seconds() / 60)
             dur = f"{mins // 60} h {mins % 60:02d} min" if mins >= 60 else f"{mins} min"
-            open_note = (f"{ro_n} a fost deschisă {dur} de la {when} UTC{' pe mare' if at_sea else ''}: verificați sigiliul și cantitatea",
-                         f"{en_n} was open {dur} from {when} UTC{' at sea' if at_sea else ''}: check the seal and the quantity")
+            open_note = (f"{ro_n} a fost deschisă {dur} de la {sc.both(open_since, 'ro')}{' pe mare' if at_sea else ''}: verificați sigiliul și cantitatea",
+                         f"{en_n} was open {dur} from {sc.both(open_since, 'en')}{' at sea' if at_sea else ''}: check the seal and the quantity")
             open_since = None
         if not opened and open_note:
             problems.append(("warning", *open_note))
@@ -220,10 +220,11 @@ def _cap(s: str) -> str:
 
 
 def _holder(custody: list[tuple[str, str]], time: str, first: str) -> str | None:
-    """Custodia la ora mesajului. Orele HH:MM sunt pe ceasul povestii, care trece de miezul noptii (ziua 1, apoi 2)."""
+    """Custodia la ora mesajului. Orele HH:MM sunt pe ceasul povestii (ora Romaniei), care trece de miezul noptii
+    (ziua 1, apoi 2)."""
     if not custody:
         return None
-    key = (0 if time[:10] == first[:10] else 1, time[11:16])
+    key = (0 if sc.local(time, "%Y-%m-%d") == sc.local(first, "%Y-%m-%d") else 1, sc.local(time))
     cur, start = custody[0][1], custody[0][0]
     for hhmm, who in custody:
         if (0 if hhmm >= start else 1, hhmm) <= key:
@@ -235,7 +236,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", type=Path, required=True)
     ap.add_argument("--site", required=True)
-    ap.add_argument("--custody", default="", help="HH:MM=cine;HH:MM=cine (pe ceasul povestii)")
+    ap.add_argument("--custody", default="", help="HH:MM=cine;HH:MM=cine (pe ceasul povestii, ora Romaniei)")
     a = ap.parse_args()
     evs = check(sc.read_jsonl(a.dir / "kineis.jsonl"), a.site, parse_custody(a.custody))
     sc.write_jsonl(a.dir / "cargo.jsonl", evs, mode="w")

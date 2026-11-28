@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 
 from events import SEVERITY, SOURCES
-from i18n import event_reason, norm_lang, tr
+from i18n import TZ_NAME, both_times, event_reason, local_time, norm_lang, tr
 from plan import plan_key
 
 SITE_INFO = {
@@ -144,7 +144,7 @@ def _stream_state(group: pd.DataFrame, limit_min: float, now: datetime) -> dict:
     stale = bool(limit_min) and age_s > limit_min * 60
     if stale:
         status = "unknown"
-        reason = (f"stale (> {limit_min:g} min): last event {ev['status']} at {t:%Y-%m-%d %H:%M:%S} UTC")
+        reason = f"stale (> {limit_min:g} min): last event {ev['status']} at {both_times(t, 'en')}"
         since = t + pd.Timedelta(minutes=limit_min)
     else:
         # de cand: primul eveniment din sirul final cu acelasi status
@@ -193,8 +193,8 @@ def stream_reason(st: dict, lang: str = "en") -> str:
     """Motivul unui sir in limba aleasa (cel vechi e scris de dashboard, restul vine din eveniment)."""
     ev = st["event"]
     if st["stale"]:
-        t = pd.Timestamp(ev["time"]).tz_convert("UTC")
-        return tr(lang, "reason_stale", limit=st["limit_min"], status=ev["status"], time=f"{t:%Y-%m-%d %H:%M:%S}")
+        # ajunge si in fisa exportata: ora Romaniei si UTC
+        return tr(lang, "reason_stale", limit=st["limit_min"], status=ev["status"], time=both_times(ev["time"], lang))
     return event_reason(ev.get("reason"), ev.get("details"), lang)
 
 
@@ -452,6 +452,8 @@ def verdict_sheet(v: dict, now: datetime, clock: str, events_dir: str, plans: di
         "sources_live": f"{v['live']} {tr(lang, 'sh_of')} {v['total']}",
         "generated_at": _iso(datetime.now(timezone.utc)),
         "evaluated_at": _iso(now), "clock": clock, "events_dir": events_dir,
+        # orele de mai sus si din surse sunt UTC (ISO 8601); pentru oameni, aceleasi in ora Romaniei
+        "display_timezone": TZ_NAME, "evaluated_at_local": local_time(now), "generated_at_local": local_time(datetime.now(timezone.utc)),
         "rule": tr(lang, "sh_rule_text"),
         "simulated_sources": sim,
         "sources": sources,
@@ -470,7 +472,8 @@ def sheet_markdown(sheet: dict) -> str:
 
     L = [f"# {t('sh_title')}: {sheet['site_name']} (`{sheet['site']}`)", "",
          f"- **{t('sh_verdict')}:** `{sheet['verdict']}` · {t('sh_live')}: {sheet['sources_live']}",
-         f"- {t('sh_evaluated')}: {sheet['evaluated_at']} ({sheet['clock']}) · {t('sh_generated')} {sheet['generated_at']}",
+         f"- {t('sh_evaluated')}: {both_times(sheet['evaluated_at'], lang)} ({sheet['clock']}) · {t('sh_generated')} "
+         f"{both_times(sheet['generated_at'], lang)}",
          f"- {t('sh_events')}: `{sheet['events_dir']}`",
          f"- {t('sh_rule')}: {sheet['rule']}",
          f"- {t('sh_simulated')}: {', '.join(sheet['simulated_sources']) or t('sh_none')}", "",
@@ -478,14 +481,14 @@ def sheet_markdown(sheet: dict) -> str:
     for x in sheet["sources"]:
         scopes = ", ".join(f"{s['scope']}={s['status']}" for s in x["streams"]) or t("sh_none")
         reason = str(x["reason"]).replace("|", "/").replace("\n", " ")
-        L.append(f"| {x['source']} | `{x['status']}` | {x['since'] or '–'} | {scopes} | "
+        L.append(f"| {x['source']} | `{x['status']}` | {both_times(x['since'], lang) or '–'} | {scopes} | "
                  f"{t('yes') if x['simulated'] else t('no')} | {reason} |")
     L += ["", f"## {t('sh_evidence')}", ""]
     for x in sheet["sources"]:
         L.append(f"### {x['source']}: `{x['status']}`")
         for s in x["streams"]:
-            L.append(f"- {s['scope']}: `{s['status']}`, {t('sh_last')} {s['last_event_time']}, {t('sh_since')} "
-                     f"{s['since']}, {s['events_in_scope']} {t('sh_events_n')}, "
+            L.append(f"- {s['scope']}: `{s['status']}`, {t('sh_last')} {both_times(s['last_event_time'], lang)}, "
+                     f"{t('sh_since')} {both_times(s['since'], lang) or '–'}, {s['events_in_scope']} {t('sh_events_n')}, "
                      f"{t('sh_sim') if s['simulated'] else t('sh_real')}, {t('sh_from')} `{s['provenance']}`")
             if s["evidence"]:
                 L.append(f"  - {t('sh_ev')}: `{json.dumps(s['evidence'], ensure_ascii=False)[:600]}`")

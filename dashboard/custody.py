@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
-from i18n import event_reason, norm_lang
+from i18n import TZ_NAME, both_times, event_reason, local_time, norm_lang
 
 GENESIS = "0" * 64
 
@@ -34,7 +34,7 @@ TXT = {
                    "Jamming is the receiver's own indicator and C/N0, not a measurement of the jammer.",
                    "AIS is unauthenticated public data. Sentinel-1 detections (Global Fishing Watch) arrive 3–5 days after the pass.",
                    "Rejected messages are listed, but their values are not trusted or used."],
-        "events": "Key events", "th": "| # | Time (UTC) | Message | Counter | Hatch | GNSS | Position | AIS | Custodian | Check |",
+        "events": "Key events", "th": "| # | Bucharest time (UTC) | Message | Counter | Hatch | GNSS | Position | AIS | Custodian | Check |",
         "ok_msg": "accepted", "rej_msg": "REJECTED", "trusted": "authenticated", "untrusted": "NOT trusted", "none": "–",
         "open": "OPEN", "closed": "closed", "jammed": "JAMMED", "gnss_ok": "ok", "nofix": "no fix",
     },
@@ -53,7 +53,7 @@ TXT = {
                    "Bruiajul e indicatorul receptorului și C/N0, nu o măsurare a bruiajului.",
                    "AIS e o dată publică neautentificată. Detecțiile Sentinel-1 (Global Fishing Watch) vin la 3–5 zile după trecere.",
                    "Mesajele respinse sunt listate, dar valorile lor nu sunt de încredere și nu se folosesc."],
-        "events": "Momente cheie", "th": "| # | Ora (UTC) | Mesaj | Contor | Trapa | GNSS | Poziția | AIS | Custodie | Verificare |",
+        "events": "Momente cheie", "th": "| # | Ora României (UTC) | Mesaj | Contor | Trapa | GNSS | Poziția | AIS | Custodie | Verificare |",
         "ok_msg": "acceptat", "rej_msg": "RESPINS", "trusted": "autentificată", "untrusted": "NU e de încredere", "none": "–",
         "open": "DESCHISĂ", "closed": "închisă", "jammed": "BRUIAT", "gnss_ok": "ok", "nofix": "fără fix",
     },
@@ -62,6 +62,11 @@ TXT = {
 
 def _iso(t) -> str:
     return pd.Timestamp(t).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _hm2(iso: str | None) -> str:
+    """Pentru tabel: „23:55 (21:55)”, ora Romaniei si, in paranteza, UTC (capul de coloana o spune)."""
+    return f"{local_time(iso, '%H:%M')} ({(iso or '')[11:16]})" if iso else "–"
 
 
 def entry_hash(prev: str, entry: dict) -> str:
@@ -112,6 +117,9 @@ def build_log(df: pd.DataFrame, site: str, now: datetime, lang: str = "en") -> d
     return {"log": "TrueSignal chain-of-custody log", "lang": lang, "site": site,
             "from": entries[0]["time"] if entries else None, "to": entries[-1]["time"] if entries else None,
             "evaluated_at": _iso(now), "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            # orele din jurnal sunt UTC (si in lantul de hash-uri); pentru oameni, aceleasi in ora Romaniei
+            "display_timezone": TZ_NAME, "from_local": local_time(entries[0]["time"]) if entries else None,
+            "to_local": local_time(entries[-1]["time"]) if entries else None,
             "simulated": any(e["simulated"] for e in entries), "accepted": acc, "rejected": len(entries) - acc,
             "chain": {"algorithm": "sha256(prev + json(entry, sort_keys, without hash))", "genesis": GENESIS,
                       "head": prev, "valid": verify_chain(entries), "signed": False},
@@ -123,7 +131,9 @@ def to_markdown(log: dict) -> str:
     L = [f"# {t['title']}: `{log['site']}`", ""]
     if log["simulated"]:
         L += [f"> **{t['simulated']}**", ""]
-    L += [f"- {t['period']}: {log['from']} → {log['to']} · {t['generated']} {log['generated_at']}",
+    lang = log["lang"]
+    L += [f"- {t['period']}: {both_times(log['from'], lang) or '–'} → {both_times(log['to'], lang) or '–'} · "
+          f"{t['generated']} {both_times(log['generated_at'], lang)}",
           f"- {t['entries']}: {log['accepted'] + log['rejected']} ({log['accepted']} {t['accepted']}, {log['rejected']} {t['rejected']})",
           f"- {t['head']}: `{log['chain']['head']}`", f"- {log['notes'][0]}", f"- {log['notes'][1]}", ""]
     key = [e for e in log["entries"] if e["message"] == "rejected" or (e["cargo_status"] or "ok") != "ok"]
@@ -136,7 +146,7 @@ def to_markdown(log: dict) -> str:
         L += [f"## {t['events']}", ""]
         for e in first_of.values():
             why = (e["kineis_reason"] if e["message"] == "rejected" else e["cargo_reason"] or "").split(";")[0]
-            L.append(f"- **{e['time'][11:16]}** (#{e['seq']}): {why}")
+            L.append(f"- **{both_times(e['time'], lang, '%H:%M')}** (#{e['seq']}): {why}")
         L.append("")
     L += [t["th"], "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for e in log["entries"]:
@@ -146,7 +156,7 @@ def to_markdown(log: dict) -> str:
             pos = f"{p['lat']:.3f}, {p['lon']:.3f} ({t['trusted'] if e['position_check'] == 'ok' else t['untrusted']})"
         elif e["message"] == "accepted":
             last = next((x["trusted_position"] for x in reversed(log["entries"][:e["seq"] - 1]) if x.get("trusted_position")), None)
-            pos = f"{t['nofix']}" + (f" (→ {last['lat']:.3f}, {last['lon']:.3f} · {last['time'][11:16]})" if last else "")
+            pos = f"{t['nofix']}" + (f" (→ {last['lat']:.3f}, {last['lon']:.3f} · {_hm2(last['time'])})" if last else "")
         msg = t["ok_msg"] if e["message"] == "accepted" else t["rej_msg"]
         hatch = t["none"] if e["open"] is None else (t["open"] if e["open"] else t["closed"])
         gnss = t["none"] if e["jamming"] is None else (f"{t['jammed']} ({e['cn0_dbhz']} dB-Hz)" if e["jamming"] else t["gnss_ok"])
@@ -154,7 +164,7 @@ def to_markdown(log: dict) -> str:
         if e["ais_distance_nm"] is not None and e["ais"] == "contradicts":
             ais += f" ({e['ais_distance_nm']} NM)"
         check = (e["cargo_reason"] if e["message"] == "accepted" else e["kineis_reason"]) or t["none"]
-        L.append(f"| {e['seq']} | {e['time'][11:16]} | {msg} | {e['counter']} | {hatch} | {gnss} | {pos} | {ais} | "
+        L.append(f"| {e['seq']} | {_hm2(e['time'])} | {msg} | {e['counter']} | {hatch} | {gnss} | {pos} | {ais} | "
                  f"{e['custodian'] or t['none']} | {str(check).replace('|', '/')} |")
     L += ["", f"## {t['unknown']}", ""] + [f"- {x}" for x in log["unknown"]] + [""]
     return "\n".join(L)

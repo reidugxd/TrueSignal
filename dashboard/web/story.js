@@ -14,7 +14,7 @@ const ui = { case: params.get('case') === 'cargo' ? 'cargo' : 'wind', lang: para
 let D = null;
 const t = (k, v) => { let s = D?.t?.[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.replaceAll(`{${a}}`, b); return s; };
 const ms = (iso) => Date.parse(iso);
-const hm = (iso) => (iso ? iso.slice(11, 16) : '–');
+const hm = (iso) => tsLocal(iso).slice(11, 16) || '–'; // Romania time (time.js); story data stays UTC
 
 async function load() {
   const r = await fetch(`/api/story?case=${ui.case}&lang=${ui.lang}`, { cache: 'no-store' });
@@ -51,7 +51,7 @@ function render() {
   $('#st-title').textContent = D.title;
   $('#st-sub').textContent = D.subtitle;
   $('#stepper').innerHTML = D.steps.map((s, i) => `<li><button type="button" data-step="${i}" ${i === ui.step ? 'aria-current="step"' : ''} class="${i < ui.step ? 'done' : ''}"><span class="n">${i + 1}</span>${esc(t('step_' + s.id))}</button></li>`).join('');
-  $('#st-kicker').innerHTML = `${esc(t('step_of', { n: ui.step + 1, m: D.steps.length }))} · <b>${esc(t('step_' + st.id))}</b> · <span class="num">${esc(st.at.slice(0, 16).replace('T', ' '))} ${esc(t('time_utc'))}</span>`;
+  $('#st-kicker').innerHTML = `${esc(t('step_of', { n: ui.step + 1, m: D.steps.length }))} · <b>${esc(t('step_' + st.id))}</b> · <span class="num">${esc(tsLocal(st.at).slice(0, 16))} ${esc(t('tz'))}</span>`;
   $('#st-headline').textContent = st.headline;
   $('#st-beats').innerHTML = st.beats.map((b) => `<li>${esc(b).replace(/^(\d\d:\d\d)/, '<b>$1</b>')}</li>`).join('');
   const w = $('#st-without');
@@ -98,7 +98,7 @@ function timeChart(svg, o) {
   let g = '';
   for (const v of o.ticks) g += `<line class="grid" x1="${m.l}" x2="${w - m.r}" y1="${fy(v)}" y2="${fy(v)}"/><text x="${m.l - 6}" y="${fy(v) + 4}" text-anchor="end">${v}</text>`;
   const step = (X1 - X0) / 3.6e6 > 6 ? 2 * 3.6e6 : (X1 - X0) / 3.6e6 > 2 ? 3.6e6 : 15 * 6e4;
-  for (let x = Math.ceil(X0 / step) * step; x <= X1; x += step) {
+  for (const x of tsTicks(X0, X1, step)) { // round Romania-time ticks
     const iso = new Date(x).toISOString();
     g += `<line class="ax" x1="${fx(iso)}" x2="${fx(iso)}" y1="${h - m.b}" y2="${h - m.b + 4}"/><text x="${fx(iso)}" y="${h - 6}" text-anchor="middle">${hm(iso)}</text>`;
   }
@@ -233,7 +233,7 @@ function laneChart(svg, st, show) {
     y += H + gap;
   }
   const step = 2 * 3.6e6;
-  for (let x = Math.ceil(X0 / step) * step; x <= X1; x += step) {
+  for (const x of tsTicks(X0, X1, step)) {
     const iso = new Date(x).toISOString();
     g += `<text x="${fx(iso)}" y="${h - 6}" text-anchor="middle">${hm(iso)}</text>`;
   }

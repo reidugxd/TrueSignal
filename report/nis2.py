@@ -24,7 +24,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "dashboard"))  # doar citire: verdict.py, i18n.py, server.py
 
-from i18n import event_reason  # noqa: E402
+from i18n import TZ_NAME, both_times, event_reason  # noqa: E402
 from verdict import DELAYED_SOURCES, EVIDENCE_KEYS, STALE_DEFAULT_MIN  # noqa: E402
 
 STAGES = ["early_warning", "notification", "final"]
@@ -302,6 +302,12 @@ def _iso(t) -> str | None:
     return t.strftime("%Y-%m-%dT%H:%M:%SZ") if t else None
 
 
+def _hum(t, lang: str) -> str | None:
+    """Ora pentru oameni, in textul raportului: ora Romaniei si UTC („23:55:00 ora României (21:55:00 UTC)”).
+    Campurile-masina (detected_at, evidence[].time) raman ISO 8601 UTC."""
+    return both_times(_ts(t), lang) or None
+
+
 def _plain(x):
     """Valori JSON simple (fara numpy/pandas)."""
     if isinstance(x, dict):
@@ -389,7 +395,7 @@ def _timeline(events: list[dict], site: str, now: datetime, start: datetime, lan
         if t < start or prev == ev["status"]:
             continue
         scope = "site" if _site_of(ev) else "global"
-        lines.append(f"{_iso(t)} {ev['source']} ({scope}): {prev or '-'} -> {ev['status']}: "
+        lines.append(f"{_hum(t, lang)} {ev['source']} ({scope}): {prev or '-'} -> {ev['status']}: "
                      f"{event_reason(ev.get('reason'), ev.get('details'), lang)}")
     return lines[-limit:]
 
@@ -421,7 +427,7 @@ def _indicators(src: str, evs: list[dict], lang: str = "en") -> list[str]:
     elif src == "kineis":
         for e, d in zip(evs, ds):
             if d.get("verified") is False or e["status"] == "alert":
-                out.append(f"{_iso(e['_t'])} counter {d.get('counter')}"
+                out.append(f"{_hum(e['_t'], lang)} counter {d.get('counter')}"
                            + (f", raw {d['raw']}" if d.get("raw") else "")
                            + f": {event_reason(e.get('reason'), d, lang)}")
     elif src == "egnos":
@@ -440,12 +446,12 @@ def _indicators(src: str, evs: list[dict], lang: str = "en") -> list[str]:
         for d in ds:
             pos = "; ".join(f"{p.get('lat')},{p.get('lon')}" for p in d.get("without_ais_positions") or []
                             if isinstance(p, dict))
-            out.append(f"Sentinel-1 pass {d.get('pass_time')}: {d.get('without_ais')} of {d.get('detections')} "
+            out.append(f"Sentinel-1 pass {_hum(d.get('pass_time'), lang) or d.get('pass_time')}: {d.get('without_ais')} of {d.get('detections')} "
                        f"vessels without AIS" + (f" at {pos}" if pos else ""))
     elif src == "cams":
         for e, d in zip(evs, ds):
             ref = d.get("ghi_clear_wm2", d.get("ghi_clear_sky"))
-            out.append(f"{_iso(e['_t'])} light {d.get('light')}/255 vs clear-sky {ref} W/m²"
+            out.append(f"{_hum(e['_t'], lang)} light {d.get('light')}/255 vs clear-sky {ref} W/m²"
                        + (f", sun elevation {d['sun_elevation_deg']}°" if "sun_elevation_deg" in d else ""))
     seen, uniq = set(), []
     for x in out:  # fara duplicate, ordinea pastrata
@@ -510,14 +516,14 @@ def build_report(sheet: dict, events: list[dict], stage: str = "early_warning", 
     susp_label = {"yes": t["susp_yes"], "no": t["susp_no"], "undetermined": t["susp_und"]}[susp]
 
     # --- texte reutilizate
-    src_lines = [t["src_item"].format(src=s, status=status_now.get(s, "?"), first=_iso(a["first"]),
-                                      last=_iso(a["last"]), n=len(a["events"]),
+    src_lines = [t["src_item"].format(src=s, status=status_now.get(s, "?"), first=_hum(a["first"], lang),
+                                      last=_hum(a["last"], lang), n=len(a["events"]),
                                       sim=t["simulated"] if a["simulated"] else "")
                  + (t["delayed"] if a["delayed"] else "")
                  for s, a in sorted(aff.items(), key=lambda kv: kv[1]["first"])]
     corr_lines = [t["corr_item"].format(title=(c.get("title") or {}).get(lang, c.get("type")),
                                         conf=c.get("confidence"), srcs=srcs_txt([x["source"] for x in c["sources"]]),
-                                        first=_iso(_corr_since(c)), last=_iso(c.get("last")))
+                                        first=_hum(_corr_since(c), lang), last=_hum(c.get("last"), lang))
                   for c in corrs]
     window = corrs[0].get("window_min") if corrs else 30
     if correlations is None:
@@ -542,8 +548,8 @@ def build_report(sheet: dict, events: list[dict], stage: str = "early_warning", 
         dl_hint = t["deadline_final_hint"]
     else:
         hours = 24 if stage == "early_warning" else 72
-        dl_hint = t["deadline_if"].format(t=_iso(first_alert + timedelta(hours=hours)) if first_alert else t["na"],
-                                          aware=_iso(first_alert) or t["na"])
+        dl_hint = t["deadline_if"].format(t=_hum(first_alert + timedelta(hours=hours), lang) if first_alert else t["na"],
+                                          aware=_hum(first_alert, lang) or t["na"])
     origin = (t["origin_mixed"].format(dir=sheet.get("events_dir"), srcs=srcs_txt(sim_srcs)) if sim_srcs
               else t["origin_real"].format(dir=sheet.get("events_dir")))
     S["meta"] = [
@@ -553,7 +559,7 @@ def build_report(sheet: dict, events: list[dict], stage: str = "early_warning", 
         _field("deadline", t["f_deadline"], deadline),
         _field("deadline_hint", t["f_deadline_hint"], dl_hint, "proposal"),
         _field("data_origin", t["f_origin"], origin),
-        _field("generated_at", t["f_generated"], _iso(datetime.now(timezone.utc))),
+        _field("generated_at", t["f_generated"], _hum(datetime.now(timezone.utc), lang)),
     ]
     S["entity"] = [
         to_fill("legal_name", t["f_legal_name"]),
@@ -564,12 +570,12 @@ def build_report(sheet: dict, events: list[dict], stage: str = "early_warning", 
         _field("coordinates", t["f_coords"], f"{sheet.get('site_lat')}, {sheet.get('site_lon')}"),
     ]
     S["incident"] = [
-        _field("detected_at", t["f_detected"], _iso(detected) or t["na"]),
-        _field("first_alert_at", t["f_first_alert"], _iso(first_alert) or t["na"]),
+        _field("detected_at", t["f_detected"], _hum(detected, lang) or t["na"]),
+        _field("first_alert_at", t["f_first_alert"], _hum(first_alert, lang) or t["na"]),
         to_fill("aware_at", t["f_aware"], t["hint_aware"]),
         to_fill("significant", t["f_significant"], t["hint_significant"]),
         _field("verdict", t["f_verdict"], f"`{sheet.get('verdict')}` ({sheet.get('sources_live')})"),
-        _field("evaluated_at", t["f_evaluated"], f"{sheet.get('evaluated_at')} ({sheet.get('clock')})"),
+        _field("evaluated_at", t["f_evaluated"], f"{_hum(sheet.get('evaluated_at'), lang) or t['na']} ({sheet.get('clock')})"),
         _field("ongoing", t["f_ongoing"], t["ongoing_yes"] if ongoing else t["ongoing_no"]),
         _field("affected_sources", t["f_sources"], src_lines or [t["none"]]),
         _field("correlation", t["f_correlation"], corr_value),
@@ -596,7 +602,7 @@ def build_report(sheet: dict, events: list[dict], stage: str = "early_warning", 
                        for s, a in sorted(aff.items())] or [_field("indicators", t["f_iocs"], t["none"])]
     S["description"] = [
         _field("description", t["f_description"], t["description"].format(
-            v=sheet.get("verdict"), site=sheet.get("site_name"), det=_iso(detected) or t["na"],
+            v=sheet.get("verdict"), site=sheet.get("site_name"), det=_hum(detected, lang) or t["na"],
             srcs=srcs_txt(sorted(aff)), corr="; ".join(corr_lines)), "proposal"),
         _field("timeline", t["f_timeline"], _timeline(events, site, now, start, lang) or [t["none"]]),
     ]
@@ -641,7 +647,7 @@ def build_report(sheet: dict, events: list[dict], stage: str = "early_warning", 
         "simulated_banner": t["sim_banner"].format(srcs=", ".join(sim_srcs)) if sim_srcs else None,
         "stage": stage, "lang": lang, "site": site, "title": t["title"].format(stage=t[f"stage_{stage}"]),
         "verdict": sheet.get("verdict"), "detected_at": detected, "first_alert_at": first_alert,
-        "evaluated_at": now, "lookback_h": lookback_h,
+        "evaluated_at": now, "lookback_h": lookback_h, "display_timezone": TZ_NAME,
         "malicious_suspected": susp,
         "sections": [{"id": k, "title": t[f"s_{k}"], "fields": S[k]} for k in SECTIONS[stage] if S.get(k)],
         "evidence": evidence,
@@ -682,7 +688,7 @@ def to_markdown(report: dict) -> str:
         sim = t["simulated"].lstrip(", ") if ev["simulated"] else ""
         L.append(f"### {ev['source']}: `{ev['status_now']}` ({ev['degraded_events']}) {sim}".rstrip())
         for it in ev["items"]:
-            L.append(f"- {it['time']} `{it['status']}` ({it['scope']}), `{it['provenance']}`"
+            L.append(f"- {_hum(it['time'], report.get('lang', 'en')) or it['time']} `{it['status']}` ({it['scope']}), `{it['provenance']}`"
                      f"{t['simulated'] if it['simulated'] else ''}: {it['reason']}")
             if it["evidence"]:
                 L.append(f"  - `{json.dumps(it['evidence'], ensure_ascii=False)[:700]}`")

@@ -50,11 +50,14 @@ function t(key, vars) {
 const label = (src) => t('src_' + src);
 const siteName = (id) => (id ? t('site_' + id) : t('global'));
 const stL = (st) => t('st_' + st);
-const hms = (iso) => (iso ? iso.slice(11, 19) : '–');
-const hm = (iso) => (iso ? iso.slice(11, 16) : '–');
-const full = (iso) => (iso ? iso.slice(0, 19).replace('T', ' ') : '–');
+// times on screen: Romania time (time.js); the data and the API stay UTC
+const full = (iso) => tsLocal(iso) || '–';
+const hms = (iso) => full(iso).slice(11, 19) || '–';
+const hm = (iso) => full(iso).slice(11, 16) || '–';
+const dayOf = (iso) => full(iso).slice(0, 10);
+const fullTz = (iso) => `${full(iso)} ${t('tz')}`;
 const ms = (iso) => Date.parse(iso);
-const sinceStr = (iso) => (!iso ? '–' : S && iso.slice(0, 10) !== S.now.slice(0, 10) ? full(iso) : hms(iso)); // a dispatcher must not read an old start as today
+const sinceStr = (iso) => (!iso ? '–' : S && dayOf(iso) !== dayOf(S.now) ? full(iso) : hms(iso)); // a dispatcher must not read an old start as today
 function age(sec) {
   if (sec == null) return '–';
   const s = Math.max(Math.floor(sec), 0);
@@ -158,8 +161,8 @@ function render() {
 // header clock: date (shown from 1680px) + time; the full stamp stays in the title
 function renderClock(iso) {
   const el = $('#clock'), f = full(iso);
-  el.replaceChildren(Object.assign(document.createElement('span'), { className: 'clock-d', textContent: f.slice(0, 11) }), f.slice(11) + ' UTC');
-  el.title = f + ' UTC';
+  el.replaceChildren(Object.assign(document.createElement('span'), { className: 'clock-d', textContent: f.slice(0, 11) }), f.slice(11));
+  el.title = `${f} ${t('tz')} (${(iso || '').slice(0, 19).replace('T', ' ')} UTC)`;
 }
 function renderTop() {
   $('#clock-label').textContent = t('clock_' + S.clock);
@@ -179,7 +182,7 @@ function renderTop() {
 function renderNotices() {
   const n = [];
   // i18n.py strings may carry <code>: they are repo text, not event data
-  if (lostAt) n.push(`<div class="notice warn"><b>${esc(t('ui_conn_lost_label'))}</b><span>${esc(t('ui_conn_lost', { t: lostAt.toISOString().slice(11, 19) + ' UTC' }))}</span></div>`);
+  if (lostAt) n.push(`<div class="notice warn"><b>${esc(t('ui_conn_lost_label'))}</b><span>${esc(t('ui_conn_lost', { t: hms(lostAt) + ' ' + t('tz') }))}</span></div>`);
   if (S.mode === 'drill') n.push(`<div class="notice"><b>${esc(t('notice_drill_label'))}</b><span>${t('notice_drill')}</span></div>`);
   if (S.story) n.push(`<div class="notice"><b>${esc(t('notice_story_label'))}</b><span>${t('notice_story')} <a href="/story?case=${S.story}&lang=${S.lang}">${esc(t('nav_story'))} →</a></span></div>`);
   if (!S.dir_exists) n.push(`<div class="notice warn"><b>${esc(t('notice_nodata_label'))}</b><span>${t('notice_nodata', { dir: esc(S.events_dir) })}</span></div>`);
@@ -216,7 +219,7 @@ function renderSites() {
     const incidents = S.correlations.filter((c) => c.site === site.id).map((c) => `
       <div class="incident s-${worst(c.sources.map((x) => x.status))}${chLine(c) ? ' has-ch' : ''}" title="${esc(t('corr_explain_' + c.type))}">
         <div class="incident-t">${esc(t('corr_short_' + c.type))}<div class="incident-k">${esc(t('corr_conf_' + c.confidence))}${c.simulated ? simTag() : ''}${c.natural ? natTag() : ''}</div>${S.plain?.correlations?.[c.type]?.what_happened ? `<div class="incident-p">${esc(S.plain.correlations[c.type].what_happened)}</div>` : ''}</div>
-        <div class="chips">${c.sources.map((x) => `<span class="tag c-${now(x.source)}" title="${esc(stL(now(x.source)))}">${lc(now(x.source))}${esc(t('lane_' + x.source))}<span class="num">${x.delayed ? esc((x.pass_time || x.time || '').slice(0, 10)) : x.since && x.since.slice(0, 10) !== S.now.slice(0, 10) ? esc(x.since.slice(0, 16).replace('T', ' ')) : hm(x.since)}</span></span>`).join('')}</div>
+        <div class="chips">${c.sources.map((x) => `<span class="tag c-${now(x.source)}" title="${esc(stL(now(x.source)))}">${lc(now(x.source))}${esc(t('lane_' + x.source))}<span class="num">${x.delayed ? esc(dayOf(x.pass_time || x.time)) : x.since && dayOf(x.since) !== dayOf(S.now) ? esc(full(x.since).slice(0, 16)) : hm(x.since)}</span></span>`).join('')}</div>
         <button type="button" class="btn" data-corr="${esc(c.site)}|${esc(c.type)}">${esc(t('ui_open_plan'))}</button>
         ${chLine(c)}
       </div>`).join('');
@@ -312,7 +315,7 @@ function renderMap() {
       // shape = source (marks.js glyph), colour and badge border = state, rounded square = simulated
       marks.push({ cls: `mk mk-ic st-${r.status} c-${r.status}${r.simulated ? ' sim' : ''}`, icon: tsSvg(r.source), lat: atSite ? site.lat : ev.lat, lon: atSite ? site.lon : ev.lon,
         dx: atSite ? 36 * Math.cos(a) : 0, dy: atSite ? 36 * Math.sin(a) : 0, key: `${site.id}:${r.source}`, sel: `source|${site.id}|${r.source}`,
-        tip: [label(r.source), r.status, `${siteName(site.id)} · ${full(ev.time)} UTC`, r.reason, r.simulated ? t('simulated_tag') : ''] });
+        tip: [label(r.source), r.status, `${siteName(site.id)} · ${fullTz(ev.time)}`, r.reason, r.simulated ? t('simulated_tag') : ''] });
     });
   }
   for (const v of S.vessels) {
@@ -473,8 +476,8 @@ function renderTimeline() {
   });
   const step = niceStep(d1 - d0, Math.max(2, Math.min(8, Math.floor((W - LW) / (rem * 5))))), ticksY = top + lanes.length * H + rem;
   let axis = '';
-  for (let v = Math.ceil(d0 / step) * step; v <= d1; v += step) {
-    const iso = new Date(v).toISOString(), lbl = d1 - d0 > 864e5 ? `${iso.slice(5, 10)} ${iso.slice(11, 16)}` : iso.slice(11, 16);
+  for (const v of tsTicks(d0, d1, step)) { // round Romania-time ticks; a span over a day also shows the date
+    const f = full(v), lbl = d1 - d0 > 864e5 ? `${f.slice(5, 10)} ${f.slice(11, 16)}` : f.slice(11, 16);
     axis += `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="0" y2="${ticksY - 12}"/><text class="axis" x="${x(v)}" y="${ticksY}" text-anchor="middle">${lbl}</text>`;
   }
   el.innerHTML = `<svg height="${ticksY + 6}" role="img" aria-label="${esc(t('sec_timeline'))}">
@@ -501,7 +504,7 @@ $('#timeline').addEventListener('pointermove', (e) => {
   const b = e.target.closest('.band');
   if (!b) return hideTip();
   const ev = nearestEvent(b.dataset.src, e.clientX);
-  if (ev) showTip(tipHtml([label(ev.source), ev.status, `${siteName(ev.site)} · ${full(ev.time)} UTC`, ev.reason, ev.simulated ? t('simulated_tag') : '']), e.clientX, e.clientY);
+  if (ev) showTip(tipHtml([label(ev.source), ev.status, `${siteName(ev.site)} · ${fullTz(ev.time)}`, ev.reason, ev.simulated ? t('simulated_tag') : '']), e.clientX, e.clientY);
 });
 $('#timeline').addEventListener('pointerleave', hideTip);
 $('#timeline').addEventListener('click', (e) => {
@@ -594,13 +597,13 @@ function renderDrawer() {
     if (!c) return drawerGone();
     head = c.title;
     const notes = [t('corr_window', { n: c.window_min, now: hm(S.now) }),
-      ...c.sources.filter((x) => x.delayed).map((x) => t('corr_delayed', { label: label(x.source), t: full(x.pass_time || x.time) + ' UTC' }))];
+      ...c.sources.filter((x) => x.delayed).map((x) => t('corr_delayed', { label: label(x.source), t: fullTz(x.pass_time || x.time) }))];
     d.innerHTML = drawerHead(head, `${lc(c.confidence === 'high' ? 'alert' : 'warning')}<span>${esc(t('corr_conf_' + c.confidence))}</span><span>${esc(siteName(c.site))}</span>${c.simulated ? simTag() : ''}`)
       + plainHtml(S.plain?.correlations?.[c.type], c.natural)
       + `<div class="dr-sec"><p class="dr-reason">${esc(t('corr_explain_' + c.type))}</p><p class="muted" style="margin-top:8px;font-size:.87rem">${notes.map(esc).join('<br>')}</p>${c.natural ? `<p class="plain-nat">${esc(t('corr_natural'))}</p>` : ''}</div>`
       + `<div class="dr-sec"><h3>${esc(t('th_source_reason'))}</h3><table class="src-rows"><tbody>${c.sources.map((x) => `<tr class="pick" tabindex="0" data-sel="source|${c.site}|${x.source}">
           <td class="st" style="padding-left:0">${stateCell(x.status)}</td><td><span class="src-name">${esc(label(x.source))}</span>${x.simulated ? simTag() : ''}${x.natural ? natTag() : ''}<div class="reason">${esc(x.reason)}</div></td>
-          <td class="age num" style="padding-right:0">${x.delayed ? esc((x.pass_time || '').slice(0, 10)) : esc(t('since', { t: hm(x.since) }))}</td></tr>`).join('')}</tbody></table></div>`
+          <td class="age num" style="padding-right:0">${x.delayed ? esc(x.pass_time ? dayOf(x.pass_time) : '') : esc(t('since', { t: hm(x.since) }))}</td></tr>`).join('')}</tbody></table></div>`
       + `<div class="dr-sec"><h3>${esc(t('det_steps'))}</h3>${planHtml(c.plan_key)}</div>`;
     d.hidden = false; return;
   }

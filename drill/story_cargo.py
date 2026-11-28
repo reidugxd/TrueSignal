@@ -14,10 +14,10 @@ Calibrare (docs/research/use-case-options.md, fisele a si g; docs/jamming-faq.md
   - Kineis: mesajul pleaca la trecerea satelitului; aici o trecere la 15 min (:08, :23, :38, :53), deci alarma
     bruiajului de la 23:10 ajunge la 23:23 [ipoteza; revizita ~15 min dintr-o sursa secundara, neconfirmata];
   - nava: vrachier handysize, 30.000 t de grau [exemplu], 12 noduri; se fura 3.000 t in ~5 h cu macaralele [ipoteza];
-  - Sentinel-1: trecerea de dimineata ~04:25 UTC vede doua nave alaturate fara AIS potrivit; datele GFW apar abia
+  - Sentinel-1: trecerea de dimineata ~04:25 ora Romaniei [exemplu] vede doua nave alaturate fara AIS potrivit; datele GFW apar abia
     dupa 3-5 zile (`details.available_at`), deci sunt dovada intarziata, nu alarma.
 
-Ceasul (UTC; T0 implicit acum doua zile, 18:00):
+Ceasul (ORA ROMANIEI, cum o arata dashboard-ul; T0 implicit acum doua zile, 18:00 ora Romaniei = 16:00 UTC iarna):
   18:00       nava pleaca din Constanta spre Bosfor; trapele sunt sigilate de inspector; cutia pe capacul magaziei 3
   19:30       nava paraseste ruta planificata spre est
   21:41       ajunge la punctul de intalnire, ~40 NM est de Constanta, si sta
@@ -28,7 +28,7 @@ Ceasul (UTC; T0 implicit acum doua zile, 18:00):
   05:10       nava pleaca spre ruta; 05:30 AIS-ul revine adevarat
   06:08       sfarsitul povestii
 
-  python3 drill/story_cargo.py --out data/events-cargo [--t0 2026-11-26T18:00:00Z]
+  python3 drill/story_cargo.py --out data/events-cargo [--t0 2026-11-26T16:00:00Z]   (--t0 in UTC)
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ import argparse
 import json
 import math
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from pathlib import Path
 
 import cargo_check
@@ -107,10 +107,9 @@ def ais_track(rng: random.Random) -> list[dict]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--t0", default=None, help="implicit: acum doua zile, 18:00 UTC (povestea trece in ziua urmatoare)")
+    ap.add_argument("--t0", default=None, help="in UTC; implicit: acum doua zile, 18:00 ora Romaniei (povestea trece in ziua urmatoare)")
     a = ap.parse_args()
-    t0 = sc.parse_t(a.t0) if a.t0 else (datetime.now(timezone.utc) - timedelta(days=2)).replace(
-        hour=18, minute=0, second=0, microsecond=0)
+    t0 = sc.parse_t(a.t0) if a.t0 else sc.local_t0(2, 18)
     out = a.out
     rng = random.Random(2022)
     key = sc.story_key()
@@ -174,9 +173,10 @@ def main() -> int:
         "tons": TONS, "total_t": TOTAL_T, "eur_per_t": [200, 230], "passes_min": list(PASSES),
         "coast": [{"lat": la, "lon": lo} for la, lo in cargo_check.COAST], "custody": CUSTODY})
     n = {p.stem: len(sc.read_jsonl(p)) for p in sorted(out.glob("*.jsonl"))}
-    print(f"  cargo: {json.dumps(n)} · T0 {sc.iso(t0)} · deviere {at(DIVERT)[11:16]}, AIS oprit {at(AIS_OFF)[11:16]}, "
-          f"falsificat {at(AIS_SPOOF)[11:16]}-{at(AIS_TRUE)[11:16]}, bruiaj {at(JAM_ON)[11:16]}-{at(JAM_OFF)[11:16]}, "
-          f"trapa {at(HATCH_OPEN)[11:16]}-{at(HATCH_CLOSE)[11:16]}")
+    hm = lambda m: sc.local(at(m))  # noqa: E731  (ora Romaniei)
+    print(f"  cargo: {json.dumps(n)} · T0 {sc.iso(t0)} · ora Romaniei: deviere {hm(DIVERT)}, AIS oprit {hm(AIS_OFF)}, "
+          f"falsificat {hm(AIS_SPOOF)}-{hm(AIS_TRUE)}, bruiaj {hm(JAM_ON)}-{hm(JAM_OFF)}, "
+          f"trapa {hm(HATCH_OPEN)}-{hm(HATCH_CLOSE)}, Sentinel-1 {hm(S1_PASS)}")
     return 0
 
 
