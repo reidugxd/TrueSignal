@@ -5,7 +5,8 @@ Scenariul din `docs/strategy.md`, secțiunea 7, jucat pe terminalul din portul C
 ## Pornire
 
 ```bash
-./dashboard/run.sh drill            # dashboard-ul pe data/events-drill/, într-un terminal
+./dashboard/run.sh drill            # dashboard-ul (pagina HTML, http://127.0.0.1:8501) pe data/events-drill/, într-un terminal
+./dashboard/run.sh streamlit drill  # rezerva: vechea interfață Streamlit, http://127.0.0.1:8502
 drill/run_drill.sh                  # alt terminal: Enter între pași (prezentare live)
 drill/run_drill.sh --pause 20       # pauză de 20 s între pași, fără Enter
 drill/run_drill.sh --fast           # fără pauze (~25 s, din care Copernicus cere rețea)

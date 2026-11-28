@@ -175,7 +175,7 @@ class Translations(unittest.TestCase):
         from events import SITES as SITE_KEYS, SOURCES, STATUSES
         from i18n import T
         used = set()
-        for name in ("app.py", "verdict.py"):
+        for name in ("app.py", "verdict.py", "web/app.js"):
             text = (Path(__file__).resolve().parent / name).read_text(encoding="utf-8")
             used |= set(re.findall(r"""\bt\(["']([a-z_]+)["']""", text))
             used |= set(re.findall(r"""\btr\(lang, ["']([a-z_]+)["']""", text))

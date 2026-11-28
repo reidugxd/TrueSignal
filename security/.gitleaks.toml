@@ -20,6 +20,7 @@ paths = [
   '''^cams/sim/''',
   '''^data/''',
   '''^security/reports/''',
+  '''(^|/)\.impeccable/''',  # starea pluginului de design, ignorată de git; „key” e un id de 32 de caractere, nu un secret
   '''(^|/)\.env$''',
   '''^firmware/TrueSignal/secrets\.h$''',
   '''^\.git/''',

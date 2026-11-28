@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrueSignal · Integrity monitor</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top" id="top">
+  <div class="brand"><span class="brand-name">TrueSignal</span><span class="brand-sub" data-t="brand_sub">Integrity monitor</span></div>
+  <div class="meta"><span class="meta-k" id="clock-label">UTC</span><span class="meta-v num" id="clock">–</span></div>
+  <div class="meta meta-data"><span class="meta-k" data-t="data">Data</span><span class="meta-v" id="data">–</span></div>
+  <div class="grow"></div>
+  <div class="seg" id="mode" role="group" aria-label="Data source">
+    <button type="button" data-mode="live">Live</button><button type="button" data-mode="drill">Drill</button><button type="button" data-mode="mock">Mock</button>
+  </div>
+  <div class="seg" id="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="en">EN</button><button type="button" data-lang="ro">RO</button>
+  </div>
+  <div class="overall" id="overall" aria-live="polite"></div>
+</header>
+<div id="notices"></div>
+<main id="main">
+  <section class="sites" id="sites" aria-label="Site verdict"></section>
+  <div class="row2">
+    <section class="card" id="card-map" data-panel="map">
+      <div class="card-head"><h2 data-t="sec_map">Map</h2><span class="hint" data-t="sec_map_hint"></span>
+        <span class="grow"></span>
+        <button type="button" class="icon-btn" id="map-full" data-tip="ui_fullscreen"></button>
+        <button type="button" class="icon-btn collapse" aria-expanded="true"></button></div>
+      <div class="card-body">
+        <div class="map" id="map" tabindex="0">
+          <div class="tiles" id="tiles"></div><div class="marks" id="marks"></div>
+          <div class="map-zoom"><button type="button" class="icon-btn" id="zoom-in"></button><button type="button" class="icon-btn" id="zoom-out"></button></div>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+        <div class="map-foot" id="map-foot"></div>
+      </div>
+    </section>
+    <section class="card" id="card-timeline" data-panel="timeline">
+      <div class="card-head"><h2 data-t="sec_timeline">Timeline</h2><span class="hint" data-t="sec_timeline_hint"></span>
+        <span class="grow"></span>
+        <div class="seg seg-sm" id="win" role="group"><button type="button" data-win="1">1 h</button><button type="button" data-win="6">6 h</button><button type="button" data-win="24">24 h</button><button type="button" data-win="0" data-t="win_all">All</button></div>
+        <button type="button" class="icon-btn collapse" aria-expanded="true"></button></div>
+      <div class="card-body"><div id="timeline" class="timeline"></div><div class="legend" id="tl-legend"></div></div>
+    </section>
+  </div>
+  <section class="card" id="card-active" data-panel="active">
+    <div class="card-head"><h2 data-t="sec_active">Active alerts and response plan</h2><span class="hint" id="active-hint"></span>
+      <span class="grow"></span><button type="button" class="icon-btn collapse" aria-expanded="true"></button></div>
+    <div class="card-body" id="active"></div>
+  </section>
+  <section class="card" id="card-records" data-panel="records">
+    <div class="card-head"><h2 data-t="sec_records">Records</h2><span class="hint" id="records-hint"></span>
+      <span class="grow"></span>
+      <div class="seg seg-sm" id="rec-filter" role="group"><button type="button" data-rec="alerts" data-t="ui_filter_alerts">Alerts and warnings</button><button type="button" data-rec="all" data-t="ui_filter_all">All events</button><button type="button" data-rec="ignored" data-t="ui_filter_ignored">Ignored lines</button></div>
+      <button type="button" class="icon-btn collapse" aria-expanded="true"></button></div>
+    <div class="card-body" id="records"></div>
+  </section>
+</main>
+<aside class="drawer" id="drawer" hidden aria-labelledby="drawer-title"></aside>
+<script src="app.js"></script>
+</body>
+</html>
