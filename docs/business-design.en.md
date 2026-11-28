@@ -13,10 +13,10 @@ value used only to make the model run; the team replaces it. **[team score]** is
 | --- | --- |
 | 1. Team | 2 people instead of the recommended 3–5. CEO, CTO, CMO and CDO are covered by combining roles; CBO is the real gap. |
 | 2. Customer | First segment: terminal operators in the Port of Constanța. Second: coastal and offshore energy in Dobrogea. Defence follows a civil case study. Telecom/timing stays out of the first 3 years. |
-| 3. Problem | The highest-scoring problems are linked: "I don't know whether my GNSS position and time can be trusted" and "I must prove to NIS2 auditors what I checked and when". |
-| 4. Product | One trust verdict per site from independent sources, with a response plan and a NIS2 report draft. OSNMA receivers are our sources, not our competitors. |
+| 3. Problem | The highest-scoring problems are linked: "I don't know whether my site is being jammed right now" and "I must prove to NIS2 auditors what I checked and when". **Focus, on a mentor's advice: one attack vector, GNSS jamming.** Spoofing and signal replay come after. |
+| 4. Product | GNSS jamming detected per site from independent witnesses without hardware on site (aircraft ADS-B, ships, OSNMA, EGNOS), confirmed by correlation, with a response plan and a NIS2 draft. The same engine already checks Copernicus, Kineis telemetry and CAMS. |
 | 5. Business | Subscription per monitored site plus a field box. 36/70 on the 7 questions. The 3-year forecast reaches 14 sites and about €120,000 a year in 2029; break-even is about 20 paid sites [assumption]. |
-| 6. Pitch | The playbook's 10 slides, with the live demo in slide 4: [`pitch-proposal.md`](pitch-proposal.md). |
+| 6. Pitch | The playbook's 10 slides, jamming first, live demo in slide 4, "same engine, other signals" in slide 5: [`pitch-proposal.md`](pitch-proposal.md). |
 | Gaps | Small team. No customer interviews yet. The price is a calculation value, not a validated price. |
 
 ## Step 1: Team
@@ -69,7 +69,7 @@ study, S4 out of scope for 3 years.
 | # | Customer problem | I | T | U | L | Total |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Prove to NIS2/CER what was checked and report within 24 h / 72 h | 4 | 5 | 3 | 5 | **17** |
-| 2 | Is GNSS position and time at my site trustworthy? | 5 | 3 | 4 | 4 | **16** |
+| 2 | Is my site being jammed right now, how badly, and what do I do? | 5 | 3 | 4 | 4 | **16** |
 | 3 | Several sources degrade together; nobody joins them | 4 | 2 | 5 | 3 | **14** |
 | 4 | Remote-site telemetry goes silent or is forged | 4 | 4 | 3 | 3 | **14** |
 | 5 | Field sensor covered or moved while the message is authentic | 3 | 3 | 4 | 2 | **12** |
@@ -80,16 +80,34 @@ I = Important, T = Tangible, U = Unsatisfied, L = Lucrative; 1–5 [team score].
 dispatcher wants to know what to trust, the CISO must prove it. The pitch opens with 2 and closes with 1. No documented case of a
 tampered Copernicus product was found, so 7 is a feature, not a selling point.
 
+**Focus (28 Nov, on a mentor's advice): one attack vector, GNSS jamming.** It is the most frequent and best documented on the Black
+Sea (124,235 ships jammed in Q3 2026, Windward), and its witnesses (aircraft, ships) already exist without our hardware. Spoofing and
+meaconing come next on the same engine. Problems 4, 5 and 7 stay in the product, in the background: two of them are Challenge #1
+scenarios (Copernicus monitoring, contingency drill), and relevance to the challenge breaks ties.
+
 Online evidence: Windward (30% of observed jamming in the Black Sea, Q3 2026); EASA lists FIR Bucharest among the top 6 regions
 (25 Nov 2026); IMCA IN 1730; the Border Police OSNMA procurement. Keyword and patent searches: **not done yet**.
 
 ## Step 4: Product
 
+### GNSS jamming: what we see, what we don't, what comes next
+
+| Question | Honest answer |
+| --- | --- |
+| What we see | jamming **effects** on receivers, from independent witnesses: aircraft (ADS-B NIC/NACp, real, live, radius up to 250 NM), ships (Sentinel-1 radar detections without AIS, via GFW, 3–5 days late), Galileo OSNMA (pilot: on-site receiver; today: a real recording), EGNOS (whether the system itself is healthy, so a cause is local; simulated until EDAS). Plus Kp (NOAA) for a natural cause. |
+| How we confirm | at least 2 independent witnesses degraded at the same site within 30 min → incident "probable GNSS interference"; 3 or more → high confidence. In the drill, all 4 degrade at the terminal. |
+| Bands | **L1/E1 only**: aircraft mostly use GPS L1, OSNMA is on Galileo E1, EGNOS on L1. Not L2, L5 or E5. |
+| Type (spot, sweep, barrage, pulsed) | **not seen**: we don't listen to the spectrum. |
+| Source location | **not found**. |
+| Jamming vs spoofing | a hint from ADS-B: jamming drops both integrity values; spoofing shows good integrity on a wrong position. Characterisation (area, duration, intensity, hint) is being added to `adsb/` by another session; claim it only if it runs. |
+| Roadmap | (1) **a ground sensor** per site (receiver with interference monitoring, or SDR) → jamming type and bands; (2) **2–3 sensors** → source location; (3) **spoofing and replay**: on-site OSNMA plus timing checks. |
+| Limits | ADS-B does not see at ground level; coverage over the sea east of Constanța is thin; few aircraft at night. Minutes, not real time. |
+
 ### Value proposition
 
 | Rank | Job to be done | Promise | Features | Status (28 Nov) |
 | --- | --- | --- | --- | --- |
-| 1 | "Can I trust my site's data right now?" | one per-site verdict; missing data is never `ok` | worst-state verdict, staleness limits, cross-source correlation | done (31 tests) |
+| 1 | "Is my site being jammed right now, and can I trust its data?" | one per-site verdict and a jamming incident with confidence, within minutes; missing data is never `ok` | the witnesses above, worst-state verdict, staleness limits, correlation | done; ADS-B real; on-site OSNMA only in the pilot |
 | 2 | "When something is wrong, what do I do?" | a response plan next to each alert | `docs/response-plan.en.md` on each alert | done |
 | 3 | "I must prove it to the auditor and report on time." | verdict sheet and NIS2 report draft | `/api/sheet`, `report/nis2.py` | done, as a draft |
 | 4 | "I don't want to depend on one signal." | an attacker must fool Galileo, Copernicus and the sensor at once | OSNMA, Copernicus provenance, signed Kineis, CAMS; extra EGNOS, dark vessels, ADS-B | partial: no receiver in port; EGNOS simulated |
@@ -105,17 +123,22 @@ Online evidence: Windward (30% of observed jamming in the Black Sea, Q3 2026); E
 | Response plan + NIS2 draft | **yes** | no | reports | no | for IT/OT |
 | Public price | not yet | kit €1,195 | on request | not public | Nozomi: $218,880/yr for 5,000 assets |
 
-"No" means we did not find the feature in public material. USPs we defend: (1) the per-site verdict from independent sources, as IMCA
-recommends, with receivers as our sources; (2) NIS2 evidence made from the same data; (3) "unknown" is never green (on 24 Nov 2026
+On jamming specifically: anti-jam receivers and antennas protect one device and tell nobody; interference sensors (GPSPatron, GMV,
+Rohde & Schwarz) see the emitter but need hardware at each site; AIS analytics and public maps (Windward, Spire, GPSJam, EASA) show
+regional jamming. We give a per-site jamming verdict from day one without hardware, and plug their devices in as witnesses in the pilot.
+
+"No" means we did not find the feature in public material. USPs we defend: (1) the per-site verdict from independent sources (for
+jamming: aircraft, ships, OSNMA, EGNOS), as IMCA recommends, with receivers and sensors as our sources; (2) NIS2 evidence made from the same data; (3) "unknown" is never green (on 24 Nov 2026
 OSNMA had a planned outage: a system treating missing proof as fine would have shown green).
 
 ### MVP for a pilot
 
-Critical: per-site verdict, response plan, verdict sheet and NIS2 draft, correlation (all done). Technical must-haves still missing:
-**an OSNMA receiver at the site**, **timing checks against replay/meaconing** (OSNMA alone does not catch it), **accounts, roles and
-customer hosting** (the server now listens only on 127.0.0.1); the Kineis box for the energy pilot (not yet tested over satellite).
-Secondary: CAMS, Copernicus provenance, ADS-B context (real data, Watch page only, not yet in the verdict; it cannot see at ground
-level), EGNOS (simulated until EDAS access), dark vessels (GFW data is **CC BY-NC 4.0, non-commercial**: a paying customer needs a
+Critical: per-site verdict, response plan, verdict sheet and NIS2 draft, correlation, **ADS-B integrity** (real, live, in the
+terminal's verdict and in the correlation; it cannot see at ground level). Technical must-haves still missing: **a ground sensor at
+the site** (receiver with interference monitoring or SDR: jamming type and bands; on-site OSNMA), **accounts, roles and customer
+hosting** (the server now listens only on 127.0.0.1); the Kineis box for the energy pilot (not yet tested over satellite). Later:
+localisation with 2–3 sensors; timing checks against replay/meaconing (OSNMA alone does not catch it).
+Secondary: CAMS, Copernicus provenance, EGNOS (simulated until EDAS access), dark vessels (GFW data is **CC BY-NC 4.0, non-commercial**: a paying customer needs a
 GFW agreement), SIEM/CAP export, Kineis Doppler position.
 
 ## Step 5: Business
@@ -188,5 +211,6 @@ questions. Submission checklist and TAIKAI texts: [`taikai-submission.md`](taika
 - 2 people instead of 3–5; no CBO.
 - No customer interviews yet: personas, scores and prices are assumptions. Validation starts today ([`validation-kit.md`](validation-kit.md)).
 - No GNSS receiver at the port: OSNMA runs on the public galmon feed or a recording, which shows the mechanism, not on-site detection.
+- We don't see the jamming type, bands other than L1/E1, or the source location: that needs the ground sensor (roadmap).
 - ADS-B does not see at ground level; EGNOS is simulated until EDAS access is approved; the demo's Copernicus product is not of Constanța.
 - GFW data is non-commercial; protection from competition is weak (2/10); no forecast number is validated.

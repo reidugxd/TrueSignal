@@ -17,10 +17,10 @@ Versiunea în engleză, condensată: [`business-design.en.md`](business-design.e
 | --- | --- |
 | 1. Echipa | 2 oameni față de 3–5 recomandați. Rolurile CEO, CTO, CMO, CDO și CBO sunt acoperite prin cumul; CBO e golul real. |
 | 2. Clientul | Primul segment: operatorii de terminale din portul Constanța. Al doilea: energia de coastă și offshore din Dobrogea. Apărarea vine după un studiu de caz civil. Telecom/timing rămâne în afara primilor 3 ani. |
-| 3. Problema | Scorul cel mai mare îl au două probleme legate: „nu știu dacă poziția și timpul GNSS sunt de încredere” și „trebuie să dovedesc la NIS2 ce am verificat și când”. |
-| 4. Produsul | Un verdict de încredere pe loc, din surse independente, cu plan de răspuns și ciorna raportului NIS2. Receptoarele cu OSNMA sunt surse, nu concurenți. |
+| 3. Problema | Scorul cel mai mare îl au două probleme legate: „nu știu dacă locul meu e bruiat acum” și „trebuie să dovedesc la NIS2 ce am verificat și când”. **Focusul, la sfatul unui mentor: un singur vector de atac, bruiajul GNSS.** Falsificarea și retransmiterea vin după. |
+| 4. Produsul | Bruiajul GNSS detectat pe loc din martori independenți fără hardware pe loc (avioane prin ADS-B, nave, OSNMA, EGNOS), confirmat prin corelare, cu plan de răspuns și ciorna NIS2. Același motor verifică deja Copernicus, telemetria Kineis și CAMS. |
 | 5. Business | Abonament pe loc monitorizat plus cutie de teren. Scor 36/70 la cele 7 întrebări. Prognoza pe 3 ani ajunge la 14 locuri și circa 120.000 € pe an în 2029; pragul de rentabilitate e la circa 20 de locuri plătite [ipoteză]. |
-| 6. Pitch | Cele 10 slide-uri ale playbook-ului, cu demo-ul live în slide-ul 4. Detaliile sunt în [`pitch-proposal.md`](pitch-proposal.md). |
+| 6. Pitch | Cele 10 slide-uri ale playbook-ului, cu bruiajul în centru și demo-ul live (ADS-B real, apoi incidentul din exercițiu) în slide-ul 4; Copernicus, Kineis și CAMS pe slide-ul 5, „același motor, alte semnale”. Detaliile sunt în [`pitch-proposal.md`](pitch-proposal.md). |
 | Goluri | Echipa e mică. Nu am vorbit încă cu niciun client. Prețul e o valoare de calcul, nu un preț validat. |
 
 ---
@@ -165,7 +165,7 @@ nerezolvată? **Lucrative**: sunt mulți și ar plăti?
 | # | Problema clientului | Important | Tangible | Unsatisfied | Lucrative | Total | De ce |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Trebuie să dovedesc la NIS2 și CER ce am verificat, când, și să raportez în 24 h / 72 h | 4 | 5 | 3 | 5 | **17** | termen și amendă în lege (până la 10 mil. € sau 2%, [OUG 155/2024](https://legislatie.just.ro/Public/DetaliiDocument/293121), art. 60); există consultanță, dar nu pentru datele din spațiu |
-| 2 | Nu știu dacă poziția și timpul GNSS de la locul meu sunt de încredere | 5 | 3 | 4 | 4 | **16** | receptorul spune „sigur” pe o poziție falsă (Novorossiysk 2017); Marea Neagră a avut 30% din bruiajul observat de Windward în T3 2026 ([Windward](https://windward.ai/blog/gps-jamming-in-contested-waters-demands-an-all-source-operational-picture/)) |
+| 2 | Nu știu dacă locul meu e bruiat acum, cât de grav și ce fac | 5 | 3 | 4 | 4 | **16** | bruiajul GPS a atins 124.235 de nave în T3 2026, iar Marea Neagră a avut 30% din bruiajul observat de Windward ([Windward](https://windward.ai/blog/gps-jamming-in-contested-waters-demands-an-all-source-operational-picture/)); „activ și constant” în apele românești (gen. Petrescu, 2023, [RFE/RL](https://www.rferl.org/a/russia-gps-jamming-black-sea-romania-bulgaria-ukraine/32655397.html)); receptorul nu anunță pe nimeni |
 | 3 | Mai multe surse se degradează împreună și nimeni nu le pune cap la cap | 4 | 2 | 5 | 3 | **14** | IMCA cere verificare încrucișată; fiecare echipă (IT, OT, navigație) își vede doar sistemul ei |
 | 4 | Telemetria locului izolat tace sau e falsificată | 4 | 4 | 3 | 3 | **14** | Viasat 2022, Polonia 2025 |
 | 5 | Senzorul de pe teren e acoperit sau mutat, deși mesajul e autentic | 3 | 3 | 4 | 2 | **12** | „senzorul a trimis, deci e adevărat” |
@@ -175,6 +175,11 @@ nerezolvată? **Lucrative**: sunt mulți și ar plăti?
 **Concluzia.** Problemele 1 și 2 sunt aceeași poveste văzută de doi oameni: dispecerul vrea să știe dacă poate avea încredere în
 date, iar CISO vrea să dovedească asta la audit. Pitch-ul începe cu problema 2 (cârligul) și se închide cu problema 1 (cine
 plătește). Imaginile Copernicus (problema 7) rămân o verificare din produs, nu un argument de vânzare.
+
+**Focusul (28.11, la sfatul unui mentor).** Din problema 2 alegem **un singur vector de atac: bruiajul GNSS**. E cel mai frecvent și
+cel mai bine documentat la Marea Neagră, iar martorii lui (avioanele, navele) există deja fără hardware al nostru. Falsificarea
+(spoofing) și retransmiterea (meaconing) vin după, pe același motor. Problemele 4, 5 și 7 rămân în produs, în plan secund: le
+acoperă același motor, iar două dintre ele sunt scenarii Challenge #1 (monitorizarea Copernicus, exercițiul de criză).
 
 ### 3.2 Dovezi online (playbook, p. 14, „primul moment al adevărului”)
 
@@ -196,13 +201,26 @@ AIS arată flota, monitorizarea OT presupune că semnalele din spațiu sunt core
 
 ## Pasul 4: Produsul
 
+### 4.0 Bruiajul GNSS: ce vedem, ce nu vedem și ce urmează
+
+| Întrebare | Răspunsul cinstit |
+| --- | --- |
+| Ce vedem | **efectele** bruiajului pe receptoare, din martori independenți: avioanele (ADS-B: NIC/NACp, date reale, live, pe o rază de până la 250 NM), navele (detectate de radarul Sentinel-1 fără AIS, prin GFW, cu 3–5 zile întârziere), Galileo OSNMA (la pilot, cu receptor pe loc; azi pe o înregistrare reală) și EGNOS (spune dacă sistemul e sănătos, deci dacă o cauză e locală; simulat până la EDAS). Plus Kp (NOAA), pentru o cauză naturală. |
+| Cum confirmăm | corelarea: cel puțin 2 martori independenți degradați la același loc în 30 de minute dau un incident „probable GNSS interference”; 3 sau mai mulți dau încredere ridicată (`dashboard/verdict.py`). În exercițiu, toți 4 se degradează la terminal. |
+| Ce benzi | doar **L1/E1**: avioanele folosesc în principal GPS L1, OSNMA e pe Galileo E1, EGNOS pe L1. L2, L5 și E5 nu le vedem. |
+| Tipul (spot, sweep, barrage, pulsat) | **nu îl vedem**: nu ascultăm spectrul. |
+| Locul sursei | **nu îl găsim**. |
+| Bruiaj sau spoofing | un indiciu, din ADS-B: la bruiaj cad ambele valori de integritate; la spoofing integritatea pare bună pe o poziție greșită (Spire, [incidents.md](research/incidents.md), 2.2). Caracterizarea (zona, durata, intensitatea, indiciul) e adăugată acum de altă sesiune în `adsb/`; o spunem doar dacă rulează. |
+| Ce urmează (roadmap) | (1) **un senzor la sol** pe loc: receptor cu monitorizare de interferență sau SDR → tipul bruiajului și benzile; (2) **2–3 senzori** → localizarea sursei; (3) **falsificarea și retransmiterea**: OSNMA pe loc plus verificări de timp. |
+| Limite | ADS-B nu vede la sol, iar deasupra mării, la est de Constanța, acoperirea adsb.lol e slabă; noaptea sunt puține avioane (`adsb/README.md`). Nu e „timp real”: minute. |
+
 ### 4.1 Propunerea de valoare: nevoi → promisiuni → funcții (playbook, p. 19)
 
 Nevoile sunt ordonate după importanță [scor al echipei, de validat].
 
 | Rang | Nevoia clientului (job to be done) | Valoarea critică | Promisiunea TrueSignal | Funcțiile care o livrează | Stare la 28.11 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | „Vreau să știu dacă pot avea încredere acum în datele locului meu.” | un singur răspuns, explicabil | Un verdict pe loc: `ok`, `warning`, `alert` sau `unknown`. Lipsa datelor nu e niciodată `ok`. | verdictul ca stare cea mai gravă; limitele de vechime; corelarea între surse | gata (`dashboard/verdict.py`, 31 de teste) |
+| 1 | „Vreau să știu dacă locul meu e bruiat acum și dacă pot avea încredere în datele lui.” | un singur răspuns, explicabil, în câteva minute | Un verdict pe loc: `ok`, `warning`, `alert` sau `unknown`, și un incident de bruiaj cu nivel de încredere. Lipsa datelor nu e niciodată `ok`. | martorii de la 4.0; verdictul ca stare cea mai gravă; limitele de vechime; corelarea | gata (`dashboard/verdict.py`); ADS-B real, OSNMA la loc doar în pilot |
 | 2 | „Când ceva nu e în regulă, vreau să știu ce fac.” | pași clari în primele 15 minute | Un plan de răspuns lângă fiecare alertă | planul din `docs/response-plan.md`, afișat pe alertă | gata |
 | 3 | „Trebuie să dovedesc la audit ce am verificat și să raportez la timp.” | dovezi, ore exacte | Fișa verdictului și ciorna raportului NIS2 (24 h, 72 h, o lună) | `/api/sheet`, `report/nis2.py`; câmpurile operatorului rămân marcate | gata, ca ciornă |
 | 4 | „Nu vreau să depind de un singur semnal.” | surse independente | Un atacator trebuie să păcălească simultan Galileo, Copernicus și senzorul | OSNMA, proveniența Copernicus, Kineis semnat, CAMS; extra EGNOS, nave fără AIS, ADS-B | parțial: fără receptor în port; EGNOS simulat |
@@ -236,8 +254,14 @@ Concurența e luată din [market.md](research/market.md), secțiunea 4. „Nu”
 | Are nevoie de hardware propriu | cutie de teren + un receptor (cumpărat) | e hardware | da, senzori | nu | da, senzori |
 | Preț public | nu încă | kit 1.195 € | la cerere | nepublic | Nozomi: 218.880 USD / an / 5.000 de active |
 
+**Pe bruiaj, concret:** receptoarele și antenele anti-bruiaj protejează un singur aparat și nu anunță pe nimeni; senzorii de
+interferență (GPSPatron, GMV, Rohde & Schwarz) văd emițătorul, dar cer hardware pe fiecare loc; analiza AIS și hărțile publice
+(Windward, Spire, GPSJam, EASA) arată bruiajul regional. Noi dăm, din prima zi și fără hardware, un verdict de bruiaj **pe loc**,
+confirmat din martori independenți, și îi integrăm pe ceilalți ca martori în pilot.
+
 **USP-urile pe care le susținem** (au valoare mare pentru client și sunt rare):
-1. **Verdictul pe loc din surse independente.** Exact ce cere IMCA. Receptoarele sunt **sursele** noastre, nu concurența.
+1. **Verdictul pe loc din surse independente** (pentru bruiaj: avioane, nave, OSNMA, EGNOS). Exact ce cere IMCA. Receptoarele și
+   senzorii sunt **sursele** noastre, nu concurența.
 2. **Dovada pentru NIS2 făcută din aceleași date.** Cumpărătorul primește o fișă cu ore și dovezi, nu o lumină colorată.
 3. **„Necunoscut” nu e verde.** Pe 24 noiembrie 2026, OSNMA a fost oprit planificat. Un sistem care tratează lipsa dovezii ca
    „în regulă” ar fi arătat verde ([GSC NAGU](https://www.gsc-europa.eu/system-status/user-notifications-archived)).
@@ -262,11 +286,14 @@ Concurența e luată din [market.md](research/market.md), secțiunea 4. „Nu”
 | 10 | Conturi, acces pe roluri, găzduire la client | obligatoriu tehnic | **da** | lipsește: serverul ascultă doar pe 127.0.0.1 |
 | 11 | EGNOS prin EDAS | secundar | nu, până la aprobarea EDAS | decodor gata, date simulate |
 | 12 | Nave fără AIS (GFW) | secundar | nu în varianta comercială | gata; **licența GFW e CC BY-NC 4.0 (necomercial)**, deci la un client plătitor cere acordul GFW |
-| 13 | Integritatea raportată de avioane (ADS-B) și Kp | secundar | da, ca context | real (adsb.lol), pe pagina Watch; nu intră încă în verdictul pe loc. ADS-B nu vede la sol |
+| 13 | Integritatea raportată de avioane (ADS-B) și Kp | **critic pentru bruiaj** | **da** | real (adsb.lol), live; în verdictul terminalului și în corelare; caracterizarea (zona, durata, intensitatea, bruiaj sau spoofing) se adaugă acum. ADS-B nu vede la sol |
+| 13b | Senzor la sol: tipul bruiajului și benzile (receptor cu monitorizare de interferență sau SDR) | secundar în MVP, primul pas din roadmap | da, în pilot | neconstruit; modelul de receptor și ce expune (spectru, C/N0, AGC) sunt de verificat pe fișa tehnică |
+| 13c | Localizarea sursei cu 2–3 senzori | secundar | nu | neconstruit |
 | 14 | Export spre SIEM sau în format deschis (CAP 1.2) | secundar | nu | neconstruit |
 | 15 | Poziția Doppler Kineis, independentă de GNSS | secundar | nu | neîntrebat încă pe Discord |
 
-**MVP-ul de pilot = 1–7 și 10.** Cel mai scurt drum spre valoare: un receptor (1.195 €), conturi și găzduire, plus ce există deja.
+**MVP-ul de pilot = 1–7, 10, 13 și 13b.** Cel mai scurt drum spre valoare pentru bruiaj: ADS-B și corelarea (gata), plus un senzor
+la sol pe loc (receptorul cu OSNMA de 1.195 € e un candidat, dacă expune indicatorii de interferență), conturi și găzduire.
 
 ### 4.5 Validarea (playbook, p. 21)
 
@@ -409,7 +436,8 @@ maximum 15. La egalitate decide relevanța, apoi inovația. Predarea și textele
 | Echipa are 2 oameni, playbook-ul cere 3–5 | CMO și CBO sunt acoperiți prin cumul sau deloc | o spunem în pitch; căutăm un CBO |
 | Niciun interviu cu clienți | toate fișele, scorurile și prețurile sunt ipoteze | [`validation-kit.md`](validation-kit.md), azi |
 | Niciun receptor GNSS în port | OSNMA arată mecanismul pe galmon sau pe o înregistrare, nu detecție pe loc | receptorul e primul lucru din pilot |
-| ADS-B nu vede la sol | avioanele zboară pe rute și la altitudine; noaptea sunt puține | îl prezentăm ca context regional, nu ca detecție în port |
+| ADS-B nu vede la sol | avioanele zboară pe rute și la altitudine; noaptea sunt puține; deasupra mării, la est, acoperirea e slabă | spunem „bruiajul care ajunge în spațiul aerian din jurul portului”, nu „bruiajul din port” |
+| Nu vedem tipul bruiajului, benzile în afară de L1/E1 și locul sursei | nu ascultăm spectrul | senzorul la sol din pilot, apoi 2–3 senzori pentru localizare |
 | EGNOS e simulat | accesul EDAS e cerut, neaprobat | spus pe ecran |
 | Imaginea Copernicus din demo nu e de la Constanța | tile-ul T16DDJ ține locul imaginii portului | spus pe ecran |
 | Licența GFW e necomercială | navele fără AIS nu pot intra așa într-un abonament plătit | acord cu GFW sau altă sursă |
