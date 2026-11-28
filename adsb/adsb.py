@@ -173,6 +173,7 @@ def parse_aircraft(raw: dict) -> dict:
         "lon": raw.get("lon"),
         "alt_baro": raw.get("alt_baro"),
         "alt_geom": raw.get("alt_geom"),
+        "track": _num(raw.get("track")) if _num(raw.get("track")) is not None else _num(raw.get("true_heading")),
         "nic": nic,
         "nac_p": nac_p,
         "seen_pos": seen_pos,
@@ -372,9 +373,9 @@ def summarize(aircraft: list[dict], kp: dict | None) -> dict:
         "kinds": {k: sum(1 for a in aircraft if a.get("degraded") and (a.get("jam") or "degraded") == k)
                   for k in COUNTED_KINDS + EXCLUDED_KINDS},
         "degraded_positions": [{"lat": a["lat"], "lon": a["lon"], "nic": a["nic"], "nac_p": a["nac_p"],
-                                "flight": a["flight"], "kind": a.get("jam") or "degraded"} for a in bad],
+                                "flight": a["flight"], "kind": a.get("jam") or "degraded", "track": a.get("track")} for a in bad],
         "excluded_positions": [{"lat": a["lat"], "lon": a["lon"], "nic": a["nic"], "nac_p": a["nac_p"],
-                                "flight": a["flight"], "kind": a.get("jam")} for a in excluded],
+                                "flight": a["flight"], "kind": a.get("jam"), "track": a.get("track")} for a in excluded],
     }
 
 

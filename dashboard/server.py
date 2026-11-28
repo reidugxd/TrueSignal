@@ -311,6 +311,7 @@ def build_state(mode: str, lang: str, window: float) -> dict:
                                          "simulated": r["event"]["simulated"],
                                          "kind": str(pos.get("kind") or ("avionics" if excluded else "degraded"))[:16],
                                          "excluded": excluded, "radius_nm": d.get("radius_nm"),
+                                         "track": watch._track(pos.get("track")),
                                          "dist_km": round(watch.dist_nm(info["lat"], info["lon"], lat, lon) * 1.852)})
                     except (KeyError, TypeError, ValueError):
                         continue

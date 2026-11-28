@@ -158,6 +158,15 @@ def parse_days(d) -> int:
 
 
 # ---------- geometrie si timp ----------
+def _track(v):
+    """Directia de zbor (grade de la nord, 0-360) sau None: doar un numar finit, ca pagina sa nu primeasca altceva."""
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return round(x % 360, 1) if math.isfinite(x) else None
+
+
 def dist_nm(lat1, lon1, lat2, lon2) -> float:
     p1, p2 = math.radians(lat1), math.radians(lat2)
     dp, dl = p2 - p1, math.radians(lon2 - lon1)

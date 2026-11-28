@@ -451,7 +451,7 @@ class Http(Base):
         self.assertEqual(s["report_stages"], ["early_warning", "notification", "final"])
         self.assertEqual(s["aircraft"], [{"lat": 44.86, "lon": 29.49, "site": "constanta-terminal", "flight": "SIM<b>40",
                                           "nic": 0, "nac_p": 0, "time": "2026-11-27T10:28:00Z", "simulated": True,
-                                          "kind": "degraded", "excluded": False, "radius_nm": None, "dist_km": 103}])
+                                          "kind": "degraded", "excluded": False, "radius_nm": None, "track": None, "dist_km": 103}])
         row = next(r for site in s["sites"] if site["id"] == "constanta-terminal" for r in site["sources"]
                    if r["source"] == "adsb")
         self.assertEqual((row["status"], row["natural"], row["plan_key"]), ("alert", True, "gnss-interference"))

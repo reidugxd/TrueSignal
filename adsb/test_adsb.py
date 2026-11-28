@@ -67,7 +67,7 @@ class TestClassify(unittest.TestCase):
 
     def test_interface_keys(self):
         a = adsb.parse_aircraft(raw())
-        self.assertEqual(set(a), {"hex", "flight", "lat", "lon", "alt_baro", "alt_geom", "nic", "nac_p", "seen_pos",
+        self.assertEqual(set(a), {"hex", "flight", "lat", "lon", "alt_baro", "alt_geom", "track", "nic", "nac_p", "seen_pos",
                                   "degraded", "why", "sil", "version", "gps_ok_before", "gps_ok_lat", "gps_ok_lon",
                                   "jam"})
         self.assertEqual(a["flight"], "TST1")
@@ -462,7 +462,7 @@ class TestMonitor(unittest.TestCase):
         d = ev["details"]
         for k in ("n_aircraft", "n_degraded", "radius_nm", "kp", "degraded_positions", "data_source", "reason_en"):
             self.assertIn(k, d)
-        self.assertEqual(set(d["degraded_positions"][0]), {"lat", "lon", "nic", "nac_p", "flight", "kind"})
+        self.assertEqual(set(d["degraded_positions"][0]), {"lat", "lon", "nic", "nac_p", "flight", "kind", "track"})
         self.assertEqual(d["n_excluded"], 0)
         kinds = sorted(p["kind"] for p in d["degraded_positions"])
         self.assertEqual(kinds, ["degraded"] * 4 + ["gps_lost"] * 4)     # proba: 4 cu gpsOkBefore

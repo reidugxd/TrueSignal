@@ -360,7 +360,7 @@ function renderMap() {
   }
   for (const a of S.aircraft) { // aircraft from the site's last ADS-B reading: anywhere in the reading's radius, not at the site
     const where = t('tt_aircraft_where', { r: a.radius_nm ?? '–', site: t('site_gen_' + a.site), km: a.dist_km ?? '–' });
-    marks.unshift({ cls: `mk mk-plain mk-plane${a.excluded ? ' excl' : ' bad'}`, icon: tsSvg('aircraft', a.excluded ? 'hollow' : ''), lat: a.lat, lon: a.lon,
+    marks.unshift({ cls: `mk mk-plain mk-plane${a.excluded ? ' excl' : ' bad'}`, icon: tsSvg('aircraft', a.excluded ? 'hollow' : ''), rot: a.track, lat: a.lat, lon: a.lon,
       key: `${a.site}:adsb`, sel: `source|${a.site}|adsb`, color: a.excluded ? COLOR.unknown : COLOR.alert,
       tip: [a.flight || t('tt_aircraft_title'), null, `${t(a.excluded ? 'tt_aircraft_excl_title' : 'tt_aircraft_title')} · ${where}`,
         `${t('tt_aircraft', { nic: a.nic ?? '–', nacp: a.nac_p ?? '–', t: hm(a.time) })}. ${t('kind_' + a.kind)}`, a.simulated ? t('simulated_tag') : ''] });
@@ -379,6 +379,7 @@ function renderMap() {
     if (m.sel) { m.el.type = 'button'; m.el.dataset.sel = m.sel; }
     m.el.className = m.cls; m.el.dataset.key = m.key; m.el.style.color = m.color || (m.cls.includes('mk-ship') ? '' : COLOR[m.tip[1]] || '');
     if (m.icon) m.el.innerHTML = m.icon; // static SVG from marks.js, no event data in it
+    tsRotate(m.el, m.rot); // aircraft point where they fly
     m.el.setAttribute('aria-label', m.tip.filter(Boolean).join(', ').replace(/,\s*(ok|warning|alert|unknown),/, (x, s) => `, ${stL(s)},`));
     layer.append(m.el);
     if (m.label) { m.labelEl = document.createElement('span'); m.labelEl.className = 'mk-label'; m.labelEl.textContent = m.label; layer.append(m.labelEl); }

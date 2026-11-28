@@ -104,3 +104,10 @@ function tsTileImgs(z, tx, ty, parent) {
     parent.append(img); return img;
   });
 }
+
+// Turn a mark's glyph to a direction (degrees from north, clockwise); the aircraft glyph is drawn nose-up.
+// Only a finite number is used, so a missing or odd track leaves the icon upright.
+function tsRotate(el, deg) {
+  const svg = el && el.firstElementChild;
+  if (svg && typeof deg === 'number' && Number.isFinite(deg)) svg.style.transform = `rotate(${deg}deg)`;
+}

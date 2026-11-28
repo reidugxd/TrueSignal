@@ -447,7 +447,7 @@ function drawMarks() {
 function redrawMap() { if (D) { drawTiles(); drawMarks(); } }
 function renderMap() {
   const marks = [], shapes = [];
-  const mk = (cls, lat, lon, color, tip, key, sel, label, icon) => { if (lat != null && lon != null) marks.push({ cls, lat, lon, color, tip, key, sel, label, icon }); };
+  const mk = (cls, lat, lon, color, tip, key, sel, label, icon, rot) => { if (lat != null && lon != null) marks.push({ cls, lat, lon, color, tip, key, sel, label, icon, rot }); };
   if (D) {
     const site = (s) => mk(`mk mk-site st-${s.status} c-${s.status}`, s.lat, s.lon, COLOR[s.status], [siteName(s.id), s.status, t('tt_site_verdict'), '', ''], 'site:' + s.id, null, siteName(s.id));
     if (D.kind === 'vessel') {
@@ -481,7 +481,7 @@ function renderMap() {
         const where = t('w_ac_where', { km: fmt(distNm(D.lat, D.lon, a.lat, a.lon) * 1.852), r: D.radius_nm });
         mk(`mk mk-plain mk-plane ${cls}`, a.lat, a.lon, COLOR[st],
           [a.flight || a.hex || '–', st, `NIC ${a.nic ?? '–'} · NACp ${a.nac_p ?? '–'} · ${a.alt_baro ?? '–'} ft · ${where}`,
-            a.degraded ? `${a.why}. ${t('kind_' + (a.jam || 'degraded'))}` : a.why, ''], 'ac:' + a.hex, null, null, tsSvg('aircraft', excl || a.degraded == null ? 'hollow' : ''));
+            a.degraded ? `${a.why}. ${t('kind_' + (a.jam || 'degraded'))}` : a.why, ''], 'ac:' + a.hex, null, null, tsSvg('aircraft', excl || a.degraded == null ? 'hollow' : ''), a.track);
       }
       for (const r of R.filter((x) => x.kind === 'event')) mk(`mk mk-ic st-${r.st} c-${r.st}${r.sim ? ' sim' : ''}`, r.lat, r.lon, COLOR[r.st], [r.title, r.st, `${full(r.time)} ${tz()} · ${r.where}`, r.detail, r.sim ? t('simulated_tag') : ''], r.key, r.i, null, tsSvg(r.src));
       const p0 = D.dark_passes.find((p) => p.positions.length);
@@ -505,6 +505,7 @@ function renderMap() {
     m.el.className = m.cls; m.el.dataset.key = m.key;
     if (m.color) m.el.style.color = m.color;
     if (m.icon) m.el.innerHTML = m.icon; // static SVG from marks.js
+    tsRotate(m.el, m.rot); // aircraft point where they fly
     m.el.setAttribute('aria-label', m.tip.filter(Boolean).map((x) => (SEV[x] != null ? stL(x) : x)).join(', '));
     layer.append(m.el);
     if (m.label) { m.labelEl = document.createElement('span'); m.labelEl.className = 'mk-label'; m.labelEl.textContent = m.label; layer.append(m.labelEl); }
