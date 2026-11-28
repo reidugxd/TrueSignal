@@ -68,6 +68,16 @@ Trecerea cu mouse-ul peste un rând aprinde marcajul lui pe hartă și banda lui
 
 **Securitate.** Tot ce vine din evenimente trece prin `esc()` înainte de DOM. Pagina nu încarcă scripturi din afară (Content-Security-Policy: `script-src 'self'`); din rețea vin doar dalele hărții. Fără rețea, harta rămâne fără fundal, restul merge.
 
+## Date live, reale
+
+```bash
+./scripts/live.sh                 # sursele live + dashboard-ul, apoi http://127.0.0.1:8501/?mode=live
+./scripts/live.sh --no-dashboard  # doar sursele, dacă dashboard-ul rulează deja
+./scripts/live.sh --status        # ultimul eveniment al fiecărei surse
+```
+
+Scriptul pornește tot ce poate rula pe date reale și repornește singur ce se oprește: Galileo OSNMA pe fluxul live galmon (continuu), ADS-B în jurul terminalului Constanța (la 3 minute, din cauza limitei adsb.lol), navele fără AIS din GFW (la o oră; GFW publică oricum cu 3–5 zile întârziere) și reverificarea celui mai nou produs Sentinel-2 T35TPJ descărcat (la 6 ore). Jurnalele stau în `data/live/`. Nu pornește EGNOS (simulat până la aprobarea EDAS), Kineis și CAMS (cer cutia de teren). Pagina cere starea la 5 secunde, deci ce scriu sursele apare singur. Coloana „Ultimul eveniment” arată cât de vechi e fiecare.
+
 ## Watch: o țintă urmărită în timp
 
 A doua pagină, <http://127.0.0.1:8501/watch> (link „Sites / Watch” în bara de sus a ambelor pagini). Pagina principală răspunde „e sigur fiecare loc?”. Watch răspunde altă întrebare: **ce a făcut ținta asta, semnal cu semnal, și cât de proaspăt e ce văd?** Nu dă verdicte noi. Arată semnalele unei ținte și vechimea lor.
