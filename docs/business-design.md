@@ -16,11 +16,11 @@ Versiunea în engleză, condensată: [`business-design.en.md`](business-design.e
 | Pas din playbook | Rezultatul pentru TrueSignal |
 | --- | --- |
 | 1. Echipa | 2 oameni față de 3–5 recomandați. Rolurile CEO, CTO, CMO, CDO și CBO sunt acoperite prin cumul; CBO e golul real. |
-| 2. Clientul | Primul segment: operatorii de terminale din portul Constanța. Al doilea: energia de coastă și offshore din Dobrogea. Apărarea vine după un studiu de caz civil. Telecom/timing rămâne în afara primilor 3 ani. |
+| 2. Clientul | **Două use case-uri (28.11, după a doua discuție cu mentorul; detaliul în [`use-cases.md`](use-cases.md)):** (1) **energia**: parcul eolian sau fotovoltaic cu monitorizarea de la distanță bruiată sau falsificată; (2) **marfa sensibilă pe mare** (țiței, cereale, marfă refrigerată). **Portul** e locul unde se întâlnesc (predarea custodiei; terminalele ca locuri fixe). Apărarea vine după un studiu de caz civil. Telecom/timing rămâne în afara primilor 3 ani. |
 | 3. Problema | Scorul cel mai mare îl au două probleme legate: „nu știu dacă locul meu e bruiat acum” și „trebuie să dovedesc la NIS2 ce am verificat și când”. **Focusul, la sfatul unui mentor: un singur vector de atac, bruiajul GNSS.** Falsificarea și retransmiterea vin după. |
 | 4. Produsul | **Repoziționat (28.11, seara):** produsul e o **rețea de senzori GNSS la locurile clienților**: un receptor cu autentificare Galileo OSNMA și monitorizare de interferență, plus cutia de teren Kineis unde nu e rețea sau ca a doua cale. Peste ele, stratul nostru de analiză. Clientul află în sub un minut [țintă] că GNSS-ul de la el e bruiat sau falsificat, ce sisteme îi sunt afectate și ce face, cu raportul NIS2 și dovezile atașate. **Datele publice** (ADS-B, OSNMA prin galmon, Copernicus, GFW) sunt nivelul gratuit, contextul regional și dovada de concept de azi. Senzorii **nu există încă**. |
-| 5. Business | Nivel gratuit pe date publice; abonament pe loc cu senzor (hardware plus serviciu); integrare cu sistemele clientului. Scor 37/70 la cele 7 întrebări (costurile de schimbare și protecția cresc prin senzori și efectul de rețea; încasarea și costurile scad). Prognoza pe 3 ani ajunge la 14 locuri și circa 120.000 € pe an în 2029; pragul de rentabilitate e la circa 20 de locuri plătite [ipoteză]. |
-| 6. Pitch | Cele 10 slide-uri ale playbook-ului: bruiajul în centru, produsul ca rețea de senzori, demo-ul motorului pe date publice în slide-ul 4, energia pe slide-ul 5, „de ce nu singur?” pe slide-ul 7. Detaliile sunt în [`pitch-proposal.md`](pitch-proposal.md). |
+| 5. Business | **Un produs, două linii de venit:** abonament lunar pe loc (energie, terminale) și plată pe container sau pe voiaj (marfă); plus nivel gratuit pe date publice și integrare. Scor 37/70 la cele 7 întrebări (costurile de schimbare și protecția cresc prin senzori și efectul de rețea; încasarea și costurile scad). Prognoza pe 3 ani ajunge la 14 locuri, 1.000 de container-voiaje și circa 180.000 € pe an în 2029; pragul de rentabilitate e la circa 19–20 de locuri plătite [ipoteză]. |
+| 6. Pitch | Cele 10 slide-uri ale playbook-ului, construite pe două povești: Mihai, dispecerul parcului eolian, și Ana, proprietara mărfii, fiecare „fără / cu TrueSignal”; cârligul e cazul BSI din 2022; demo-ul e noaptea lui Mihai (exercițiul Dobrogea) plus incidentul de bruiaj din port. Detaliile sunt în [`pitch-proposal.md`](pitch-proposal.md). |
 | Goluri | Echipa e mică. Nu am vorbit încă cu niciun client. Senzorul nu e construit. Prețul e o valoare de calcul, nu un preț validat. Licențele: GFW și galmon cer acord sau înlocuire ([`licensing.md`](licensing.md)). |
 
 ---
@@ -123,26 +123,26 @@ dispecerul, susținătorul e directorul de operațiuni al locului izolat.
 Note de la 1 (slab) la 5 (bun) [scor al echipei]. Numărul de locuri e intervalul din [strategy.md](strategy.md), secțiunea 6, el
 însuși ipoteză.
 
-| Criteriu | S1: terminale portuare (Constanța, apoi Dunărea) | S2: energie de coastă și offshore (Dobrogea) | S3: apărare și uz dublu | S4: telecom și timing (5G, sincronizare) |
+| Criteriu | S1: energie (parcuri eoliene și fotovoltaice, stații; offshore mai târziu) | S2: logistica maritimă a mărfii sensibile (țiței, cereale, marfă refrigerată) | S3: terminale portuare (Constanța, Dunărea): locul unde se întâlnesc | S4: apărare și uz dublu |
 | --- | --- | --- | --- | --- |
-| **Valoarea pieței: mărime** | 20–45 de locuri în România (15–30 în Constanța, 5–15 la Dunăre) [ipoteză] | 45–95 de locuri (parcuri 30–60, offshore 5–15, stații 10–20) [ipoteză] | necunoscut; puține locuri, dar cu buget | necunoscut; n-am cercetat numărul de locuri |
-| Creștere | trafic 2026 +3,5% până în octombrie ([Baird Maritime](https://www.bairdmaritime.com/shipping/dry-cargo/bulkers/maritime-attacks-fail-to-slow-double-digit-grain-export-jump-at-romanian-port)); rol pentru Ucraina și NATO | regenerabile noi în Constanța și Tulcea; Neptun Deep (primul gaz în 2027); GECO după 2032 | cerere nouă după 2022; DIANA, programele UE | 5G TDD cere ±1,5 µs față de UTC [doar în căutare] |
-| Marje | necunoscute | necunoscute | mari, dar cu costuri de certificare | presiune pe preț [ipoteză] |
-| Notă valoare | 3 | 4 | 3 | 2 |
-| **Accesul la piață: concurență** | slabă pe „verdict pe loc”; puternică pe OT și AIS | slabă pe „verdict pe loc”; puternică pe OT | furnizori militari consacrați | Safran, VIAVI, Septentrio (servere de timp cu anti-spoofing) |
-| Canale | direct, CISO; auditori și integratori NIS2 [ipoteză] | direct; contractorii de mentenanță [ipoteză] | Techcelerator „Defender” (premiul local), apoi DIANA | operatorii telecom, direct |
-| Drum de reglementare | NIS2 (anexa I, 2(c)), CER | NIS2 (anexa I, 1(a)), CER | achiziții publice, acreditare | NIS2 (infrastructură digitală) |
-| Notă acces | 4 | 3 | 2 | 2 |
-| **Expertiza noastră: bani** | pilot ieftin: un receptor de 1.195 € ([Septentrio](https://shop.septentrio.com/en/shop/mosaic-t-gnss-timing-module-receiver-development-kit-gnss-antenna)) | idem, plus cutia Kineis | ciclu lung, ne lipsește capitalul | cere hardware de timp pe care nu îl facem |
-| Rețea și contacte | niciuna încă | niciuna încă | mentori și jurați din apărare, fără contact de vânzare | niciuna |
-| Capacitate | demo pe terminalul Constanța | demo pe parcul eolian, cu cutia Kineis | aceeași platformă; nu înlocuim PRS | ar cere verificare de timp pe receptor, neconstruită |
-| Notă expertiză | 3 | 3 | 2 | 1 |
-| **Total (din 15)** | **10** | **10** | **7** | **5** |
+| **Valoarea pieței: mărime** | 40–80 de locuri în Dobrogea (parcuri 30–60, stații 10–20) [ipoteză, din strategie] | **necunoscută**: numărul de containere frigorifice și de voiaje cu țiței din Constanța nu l-am găsit. Context: 18,5 Mt de cereale în ian.–oct. 2026 ([Baird Maritime](https://www.bairdmaritime.com/shipping/dry-cargo/bulkers/maritime-attacks-fail-to-slow-double-digit-grain-export-jump-at-romanian-port)) | 20–45 de locuri [ipoteză, din strategie] | necunoscut; puține locuri, cu buget |
+| Creștere | regenerabile noi în Constanța și Tulcea | trafic în creștere în 2026 (+3,5% până în octombrie, aceeași sursă) | idem | cerere nouă după 2022 |
+| Notă valoare | 4 | 3 | 3 | 3 |
+| **Accesul la piață** | NIS2 (anexa I, 1(a)), CER; contractori de mentenanță ca și canal [ipoteză]; precedent oficial (BSI 2022) | trackere de containere existente (concurență puternică pe urmărire, slabă pe autentificare și dovadă); canal prin asigurători [ipoteză] | NIS2 (anexa I, 2(c)); un singur port | achiziții publice lungi; Techcelerator, apoi DIANA |
+| Notă acces | 4 | 3 | 4 | 2 |
+| **Expertiza noastră** | **demo-ul există** (exercițiul Dobrogea); cutia Kineis | piesele există (mesaj semnat, OSNMA, Sentinel-1 prin GFW); **demo-ul nu** | demo pe terminalul Constanța (bruiaj) | aceeași platformă; fără contacte de vânzare |
+| Notă expertiză | 4 | 2 | 3 | 2 |
+| **Total (din 15)** | **12** | **8** | **10** | **7** |
 
-**Decizia.** S1 și S2 au același total. Pornim cu **S1, terminalele din Constanța**: e decizia deja luată de echipă [decis în
-strategie], operatorii au nume publice, iar accesul e mai bun (un singur port, un singur loc de prospectat). **S2** vine imediat, pe
-aceeași platformă, iar parcul eolian e deja în demo. **S3** devine al doilea client după un studiu de caz civil. **S4** rămâne în
-afara primilor 3 ani: acolo sunt deja furnizori de timp specializați.
+**Decizia (28.11, după a doua discuție cu mentorul).** Pitch-ul e construit pe **două use case-uri**: **S1, energia**, primul pe linia de
+venit, fiindcă demo-ul rulează, obligația NIS2 există și precedentul e oficial; **S2, marfa sensibilă**, a doua linie de venit, cu același
+produs montat mobil. **S3, terminalele**, e locul unde se întâlnesc: marfa își schimbă custodia la terminal, iar terminalul e un loc fix,
+cu abonament. **S4** după un studiu de caz civil. Telecom/timing iese din tabel: acolo sunt deja furnizori de timp specializați.
+Versiunea anterioară (terminalele întâi) rămâne o alternativă dacă interviurile arată un acces mai bun în port.
+
+**Fișa D [ipoteză, exemplu]: proprietarul mărfii.** Ana, responsabilă de logistică la un comerciant care trimite din Constanța containere
+frigorifice. Obiective: marfa ajunge intactă; daunele se plătesc repede. Frustrări: trackerul spune -18 °C chiar dacă marfa s-a dezghețat;
+disputa cu asigurătorul și transportatorul durează luni. Influențatori: asigurătorul de marfă, clientul final, armatorul.
 
 ### 2.3 Temele pentru segmentul ales (playbook, p. 12)
 
@@ -226,7 +226,7 @@ OSNMA verifică un tag după cel puțin 30 s și are nevoie de 130–300 s la pr
 
 ### 4.01 Al doilea segment: energia (timp și date)
 
-„La port problema e poziția, la energie timpul și datele; același motor.” Primul client rămâne portul.
+„La port problema e poziția, la energie timpul și datele; același motor.” **Actualizat după a doua discuție cu mentorul: energia e primul use case** (demo-ul rulează, NIS2, precedentul BSI); detaliul în [`use-cases.md`](use-cases.md).
 
 | Tema | Ce spun sursele | Ce face TrueSignal | Stare |
 | --- | --- | --- | --- |
@@ -355,6 +355,7 @@ Modelul e decis în [strategy.md](strategy.md), secțiunea 6. Inspirația din al
 | **Abonament lunar pe loc, cu senzor** (nucleul) | senzorul (receptor cu OSNMA și monitorizare de interferență, cutia Kineis unde trebuie), verdictul, sistemele afectate, planul, cronologia semnată, raportul NIS2 | monitorizarea OT vândută ca abonament pe active (Nozomi) | venit recurent; prețul crește cu numărul de locuri |
 | **Senzorul** | hardware, vândut sau închiriat | „hardware la cost, serviciul aduce marja” | senzorul face posibil abonamentul și efectul de rețea; nu e sursa de profit |
 | **Integrare** | legătura cu sistemele clientului (SIEM, SCADA, sistemul terminalului) | servicii de integrare | proiect plătit la început; crește costul de schimbare |
+| **Marfă: pe container sau pe voiaj** (a doua linie) | cutia mobilă (GNSS cu OSNMA, Kineis, senzori de temperatură, ușă, șoc), alertele, jurnalul de custodie semnat | trackerele de containere vândute pe voiaj [ipoteză] | aceleași piese; plătește proprietarul mărfii, armatorul sau asigurătorul ([`use-cases.md`](use-cases.md)) |
 | Servicii | exerciții de criză, adaptarea planului de răspuns | firmele de consultanță în securitate | CER cere exerciții (Directiva 2022/2557, art. 13) |
 | Un client nou = un profil de loc nou | aceleași verificări, alt loc și alte surse | platformele SaaS cu configurare pe client | costul marginal pe loc e mic după pilot [ipoteză] |
 
@@ -383,9 +384,9 @@ Scala 0–10 [scor al echipei].
 | 28–29.11.2026 | Hackathon | demo, pitch, primele conversații de validare | cel puțin 5 conversații notate ([`validation-kit.md`](validation-kit.md)) |
 | Dec. 2026 | Descoperire | 10 interviuri cu CISO și operațiuni în port și energie; lista APM a operatorilor; acces la Techcelerator „Defender” dacă luăm premiul local ([cassini.eu](https://www.cassini.eu/hackathons/romania)) | 2 operatori care vor un pilot |
 | Ian. 2027 | Finanțare | aplicarea la seria de primăvară a CASSINI Business Accelerator (voucher de 75.000 €, cere tracțiune) | aplicație depusă, cu interviurile și scrisorile de interes |
-| T1–T2 2027 | Pilot | un terminal și un parc eolian, 3–6 luni; receptor cu OSNMA pe loc; conturi și găzduire | alertele reale, ce s-a făcut după ele, dovezi pentru audit |
+| T1–T2 2027 | Pilot | un parc eolian sau fotovoltaic (și, dacă se poate, un terminal), 3–6 luni; senzor și cutie Kineis pe loc; conturi și găzduire | alertele reale, ce s-a făcut după ele, dovezi pentru audit |
 | T3–T4 2027 | Primii clienți | studiul de caz; abonament plătit la cel puțin un pilot | primul client plătitor |
-| 2028 | Extindere | alți operatori din Constanța, porturile Dunării, energia din Dobrogea; primii pași în Bulgaria | 6 locuri plătite [ipoteză] |
+| 2028 | Extindere | alte parcuri și stații din Dobrogea, terminale din Constanța; **pilotul de marfă** cu un proprietar de marfă sau un asigurător (100 de container-voiaje); primii pași în Bulgaria | 6 locuri plătite [ipoteză] |
 | 2028–2029 | Uz dublu | cu studiul de caz civil, următorul apel NATO DIANA („Operational Resilience in Contested Environments”, 100.000 € pe echipă; apelul 2027 s-a închis pe 3 iulie 2026) ([NATO DIANA](https://www.diana.nato.int/connect/nato-diana-unveils-six-new-challenges-to-tackle-evolving-defence-and-security-needs.html)) | aplicație depusă |
 
 **Canalele, în ordine:** (1) vânzare directă la CISO și operațiuni; (2) auditori și integratori NIS2, care au nevoie de dovezi de la
@@ -414,6 +415,9 @@ clienții lor [ipoteză]; (3) producătorii de receptoare, ca parteneri: noi le 
 | I11 | Hardware pentru piloți | circa 1.200 € pe pilot, **limită de jos** | receptorul de 1.195 €; antena, montajul, cutia Kineis și conectivitatea: necunoscute |
 | I12 | Nivelul gratuit | 0 € venit; sursa întâlnirilor din pâlnie | „întâlnirile” din tabel includ operatorii veniți din nivelul gratuit. Neconfirmat |
 | I13 | Integrarea | 0 € în prognoză | n-avem un preț. Un plus posibil |
+| C1 | Prețul pe container-voiaj (marfă) | **60 €** [valoare de calcul, fără reper public]; sensibilitate 30 și 100 € | ales doar ca să meargă modelul; de validat cu un proprietar de marfă și un asigurător |
+| C2 | Volumul de marfă | 2028: un client pilot, 100 de container-voiaje; 2029: 2 clienți, 1.000 de container-voiaje | fără sursă; începe după energie, fiindcă demo-ul de marfă nu există |
+| C3 | Costul unei cutii mobile | 500 € [ipoteză de lucru, fără sursă]; 20 de cutii în 2028, 100 în 2029, refolosite între voiaje | prețurile trackerelor și ale conectivității Kinéis nu sunt publice |
 
 **Pâlnia și locurile**
 
@@ -428,18 +432,23 @@ clienții lor [ipoteză]; (3) producătorii de receptoare, ca parteneri: noi le 
 | | 2027 | 2028 | 2029 |
 | --- | --- | --- | --- |
 | Venit din abonamente (locuri în medie × 12.000 €) | 6.000 | 42.000 | 120.000 |
+| Venit din marfă (container-voiaje × 60 €, C1–C2) | 0 | 6.000 | 60.000 |
+| **Venit total** | **6.000** | **48.000** | **180.000** |
 | Sensibilitate la 500 € / lună | 3.000 | 21.000 | 60.000 |
 | Sensibilitate la 2.000 € / lună | 12.000 | 84.000 | 240.000 |
 | Oameni (I9) | 2 → 96.000 | 3 → 144.000 | 4 → 192.000 |
 | Hardware piloți (I11) | 2.400 | 7.200 | 12.000 |
 | Găzduire, date, deplasări, juridic (I10) | 10.000 | 20.000 | 30.000 |
-| **Costuri totale** | **108.400** | **171.200** | **234.000** |
-| **Rezultat** | **−102.400** | **−129.200** | **−114.000** |
+| Cutii mobile pentru marfă (C3) | 0 | 10.000 | 50.000 |
+| **Costuri totale** | **108.400** | **181.200** | **284.000** |
+| **Rezultat** | **−102.400** | **−133.200** | **−104.000** |
 | Finanțări posibile, **necâștigate** | CASSINI Accelerator 75.000 € (cere tracțiune); premiul local 2.000 € | următorul apel DIANA, 100.000 € | apeluri EUSPA sau Horizon, în consorțiu |
 
 **Indicatorii**
-- **Pragul de rentabilitate:** la costurile din 2029 (circa 19.500 € pe lună), trebuie circa **20 de locuri plătite la 1.000 €**, sau
-  circa 10 la 2.000 €. Asta e 14–30% din cele 66–141 de locuri estimate în România. Bulgaria nu e numărată.
+- **Pragul de rentabilitate:** la costurile din 2029 (circa 23.700 € pe lună, cu cutiile de marfă) și cu marfa la nivelul din 2029
+  (circa 5.000 € pe lună), trebuie circa **19 locuri plătite la 1.000 €**; fără marfă și fără cutii, circa 20, sau circa 10 la 2.000 €.
+  Linia de marfă ajută doar când venitul ei depășește costul cutiilor: o cutie de 500 € se plătește după circa 9 voiaje la 60 €,
+  fără conectivitate. Asta e 14–30% din cele 66–141 de locuri estimate în România. Bulgaria nu e numărată.
 - **Cifra pe care o validăm întâi:** prețul (I1). La 500 €, pragul urcă la circa 40 de locuri; modelul trebuie atunci regândit.
 - **A doua cifră:** conversia întâlnire → pilot (I4). Interviurile din decembrie o măsoară direct.
 - **Comparația cu strategia:** scenariul „Prudent” din strategie (30 de locuri, 180.000 € pe an la 500 € pe lună) e după 2029 în
