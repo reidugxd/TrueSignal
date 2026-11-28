@@ -78,6 +78,8 @@ Trecerea cu mouse-ul peste un rând aprinde marcajul lui pe hartă și banda lui
 
 Scriptul pornește tot ce poate rula pe date reale și repornește singur ce se oprește: Galileo OSNMA pe fluxul live galmon (continuu), ADS-B în jurul terminalului Constanța (la 3 minute, din cauza limitei adsb.lol), navele fără AIS din GFW (la o oră; GFW publică oricum cu 3–5 zile întârziere) și reverificarea celui mai nou produs Sentinel-2 T35TPJ descărcat (la 6 ore). Jurnalele stau în `data/live/`. Nu pornește EGNOS (simulat până la aprobarea EDAS), Kineis și CAMS (cer cutia de teren). Pagina cere starea la 5 secunde, deci ce scriu sursele apare singur. Coloana „Ultimul eveniment” arată cât de vechi e fiecare.
 
+**GFW e doar pentru demonstrație.** Datele Global Fishing Watch sunt CC BY-NC 4.0, deci necomerciale. În prototip le folosim legal, cu atribuire și cu nota „sursă doar pentru demonstrație” peste tot unde apar (cardul terminalului, harta, Watch). În produsul comercial, navele fără AIS vin din detecția noastră pe Sentinel-1 (Copernicus), iar urmărirea navelor cere acord cu GFW sau altă sursă. Vezi `docs/licensing.md`.
+
 ## Watch: o țintă urmărită în timp
 
 A doua pagină, <http://127.0.0.1:8501/watch> (link „Sites / Watch” în bara de sus a ambelor pagini). Pagina principală răspunde „e sigur fiecare loc?”. Watch răspunde altă întrebare: **ce a făcut ținta asta, semnal cu semnal, și cât de proaspăt e ce văd?** Nu dă verdicte noi. Arată semnalele unei ținte și vechimea lor.

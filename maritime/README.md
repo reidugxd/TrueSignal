@@ -98,6 +98,10 @@ susține o alertă.
   și forma corpului `geojson` (obiect sau text) nu sunt confirmate pe un apel live. Codul acceptă ambele forme
   ale răspunsului și reîncearcă `geojson` ca text dacă primește 422. Vezi „Ce e confirmat din documentație”.
 
+## Doar pentru demonstrație
+
+GFW e CC BY-NC 4.0: în prototipul de hackathon îl folosim necomercial, cu atribuire. În produsul comercial, modulul e înlocuit de detecția proprie de nave pe Sentinel-1 din Copernicus Data Space, sau se folosește cu un acord comercial cu GFW (vezi `docs/licensing.md`).
+
 ## Atribuire (cerută de GFW)
 
 Oriunde apar datele (dashboard, pitch, grafice): **„Powered by Global Fishing Watch.”**, cu link la

@@ -10,7 +10,8 @@ const SOURCES = ['galileo', 'copernicus', 'kineis', 'cams', 'egnos', 'maritime']
 const SEV = { ok: 0, unknown: 1, warning: 2, alert: 3 };
 const CHAR = { ok: 'F G', warning: 'Fl Y', alert: 'Q R', unknown: 'Unlit' };
 const COLOR = { ok: '#43C59E', warning: '#F2C14E', alert: '#FF5A4E', unknown: '#8A97A6', vessel: '#B79BE0', text: '#E4E8EC', muted: '#93A2B3' };
-const GFW = 'Powered by <a href="https://globalfishingwatch.org" target="_blank" rel="noopener">Global Fishing Watch</a>.';
+// GFW: attribution + the non-commercial note, in the chosen language at render time (an object, so ${GFW} still works)
+const GFW = { toString: () => 'Powered by <a href="https://globalfishingwatch.org" target="_blank" rel="noopener">Global Fishing Watch</a>. <span class="muted">' + esc(t('gfw_noncommercial')) + '</span>' };
 const REFRESH = { site: 5000, point: 30000, vessel: 120000 };
 const META_MS = 5000;
 const svg = (d) => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -265,7 +266,7 @@ function renderHead() {
     if (D.offline) fresh = `<b>${esc(t('w_offline_label'))}</b><span>${esc(t('w_offline_vessel'))}</span>`;
     else if (D.errors.length) fresh = `<b>${esc(t('w_err_label'))}</b><span>${D.errors.map((e) => esc(t('w_err_' + e.code)) + (e.detail ? ` <span class="num">(${esc(e.detail)})</span>` : '')).join(' · ')}</span>`;
     else fresh = `<b>${esc(t('w_gfw_delay_label'))}</b><span>${esc(t('w_gfw_delay', { last: day(D.latency?.last_ais), age: age(D.latency?.last_ais_age_s), ev: day(D.latency?.last_event) }))}</span>`;
-    h += `<div class="th-fresh${D.offline || D.errors.length ? ' warn' : ''}">${fresh}</div><div class="attr-line">${GFW} ${esc(t('w_gfw_terms'))}</div>`;
+    h += `<div class="th-fresh${D.offline || D.errors.length ? ' warn' : ''}">${fresh}</div><div class="attr-line">${GFW}</div>`;
   } else if (D.kind === 'point') {
     const s = D.summary;
     st = s?.status || 'unknown';
@@ -805,7 +806,7 @@ function renderDrawer() {
     <div class="dr-sec"><p class="dr-reason">${esc(r.detail || '–')}</p></div>
     <div class="dr-sec"><dl class="dl">${fields.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
     <div class="dr-sec"><details open><summary>${esc(t('det_json'))}</summary><pre class="json">${esc(JSON.stringify(r.raw, null, 2))}</pre></details></div>
-    ${r.src === 'gfw' || r.kind === 'pass' ? `<div class="dr-sec limits">${GFW} ${esc(t('w_gfw_terms'))}</div>` : ''}`;
+    ${r.src === 'gfw' || r.kind === 'pass' ? `<div class="dr-sec limits">${GFW}</div>` : ''}`;
   setHTML(d, html);
   d.hidden = false;
 }
