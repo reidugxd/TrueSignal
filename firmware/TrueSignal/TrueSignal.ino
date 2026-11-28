@@ -153,9 +153,20 @@ void readAndSendData() {
     Serial.println(F("Kineis - Powering on KIM1 and sending..."));
     kineis.KIM_powerON(true);
     delay(200);
-    kineis.KIM_sendATCommandSet(TX, sizeof(TX), hexPayload, TS_PAYLOAD_LEN * 2);
+    // KIM1 intră în repaus: îl trezim și verificăm că răspunde (PING) înainte de TX.
+    bool ready = false;
+    for (uint8_t attempt = 0; attempt < 5 && !ready; attempt++) {
+      ready = kineis.KIM_check();
+      if (!ready) delay(300);
+    }
+    Serial.print(F("Kineis - ping before TX: ")); Serial.println(ready ? F("ok") : F("no answer"));
+    char *reply = kineis.KIM_sendATCommandSet(TX, sizeof(TX), hexPayload, TS_PAYLOAD_LEN * 2);
     delay(1000);
-    if (kineis.KIM_getState() == KIM_OK) {
+    retStatusKIM_t st = kineis.KIM_getState();
+    // Diagnostic: 0 = OK, 1 = eroare de la KIM1, 2 = timp expirat (confirmarea de transmisie n-a venit)
+    Serial.print(F("Kineis - TX state: ")); Serial.print((int)st);
+    Serial.print(F(", reply: ")); Serial.println(reply);
+    if (st == KIM_OK) {
       Serial.println(F("Kineis - Payload sent!"));
     } else {
       Serial.println(F("Kineis - Error!"));

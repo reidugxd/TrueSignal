@@ -40,6 +40,15 @@ Octeții 0–8 sunt la fel ca în exemplul organizatorilor, deci convertorul ABC
    3. Cheia rămâne în `.env` până după demo, pentru că mesajele reale primite în ora cu kitul se verifică doar cu ea. Ajunge la noi necompromisă, pentru că Wipe a șters-o de pe placă înainte de predare. După hackathon: `python3 bridge/make_key.py --rotate`.
 7. Salvează fiecare `RAW_DATA` real, cu ora din platformă, în `bridge/recorded/real.jsonl`, câte o linie `{"raw": "...", "time": "..."}`. Mesajele nu sunt secrete și le putem arăta în demo cu `decoder.py stdin`.
 
+## Rezultatul orei cu kitul (28.11)
+
+- Placa Grove (DHT20, BMP280 `0x58`) + KIM1 (ID 217122, firmware `KIM1_V2.1`) a funcționat. Mesajele semnate sunt acceptate de decodor pe USB.
+- **Reparație:** KIM1 intră în repaus și nu răspundea la `AT+TX` (timp expirat). Firmware-ul îl trezește acum și face PING înainte de fiecare transmisie. Exemplul organizatorilor nu face asta. După reparație, KIM1 confirmă fiecare TX cu `+TX=0`.
+- Peste 90 de mesaje transmise afară, pe ploaie, în trecerile de la 11:26–12:25 (calculate din orbitele CelesTrak). **Pe platformă nu a ajuns niciunul.** Cauza nu e cunoscută: recepție sau legătura Kineis–Verhaert pentru ID-ul 217122. Organizatorii au fost întrebați pe Discord.
+- **Senzorul de lumină (A6) al kitului nu a reacționat** nici la lanternă (~5/255). Ceilalți senzori merg.
+- Clipul pentru demo e făcut cu `bridge/demo_usb.py`: mesaj real OK, octet modificat → HMAC invalid, mesaj retrimis → repetat.
+- Predare: `Wipe.ino` încărcat și confirmat („Wipe gata”).
+
 ## Limite
 
 - Compilat pentru Arduino Uno (arduino-cli 1.4.1, arduino:avr 1.8.7), dar nu e rulat pe placă. `TrueSignal.ino`: 20 560 de octeți de flash (63%) și 904 de octeți de RAM (44%), deci rămân 1 144 de octeți pentru stivă. `Wipe.ino`: 31 650 de octeți (98%). Partea de semnare e testată, compilată nativ, pe Mac.
