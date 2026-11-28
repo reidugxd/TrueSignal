@@ -7,6 +7,8 @@ Pornire: ./dashboard/run.sh [mock|drill]  (vezi dashboard/README.md)
   GET /                       pagina (dashboard/web/)
   GET /api/state?mode=drill&lang=en&window=30
   GET /api/sheet?mode=drill&lang=en&site=constanta-terminal&fmt=md|json   fisa verdictului
+  GET /api/report?mode=drill&lang=en&site=...&stage=early_warning|notification|final&fmt=md|json
+                              ciorna raportului NIS2/CER (report/nis2.py), cu antetul DRAFT
   GET /watch                  pagina Watch (web/watch.html): o tinta urmarita in timp, vezi watch.py
   GET /api/watch/meta?mode=&lang=                      ceasul, textele, locurile
   GET /api/watch/vessel?mode=&lang=&q=636021356&id=&days=30   GFW (doar live; tokenul ramane pe server)
@@ -16,6 +18,7 @@ Pornire: ./dashboard/run.sh [mock|drill]  (vezi dashboard/README.md)
 
 from __future__ import annotations
 
+import errno
 import json
 import math
 import os
@@ -33,10 +36,62 @@ from i18n import LANGS, T, event_reason, norm_lang, tr
 from plan import load_plans_for, plan_file_for, plan_key
 import watch
 from verdict import (CORRELATION_WINDOW_MIN, EVIDENCE_KEYS, LIMITS, LIMITS_RO, SITE_INFO, STALE_DEFAULT_MIN,
-                     correlate, sheet_markdown, site_verdict, source_reason, verdict_sheet, worst)
+                     correlate, natural_cause, sheet_markdown, site_verdict, source_reason, verdict_sheet, worst)
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
+
+# report/nis2.py (ciorna NIS2/CER, scrisa de modulul report; importata prin sys.path, doar citire)
+try:
+    sys.path.insert(0, str(REPO / "report"))
+    import nis2  # noqa: E402
+    REPORT_STAGES = list(nis2.STAGES)  # early_warning, notification, final
+except ImportError:  # fara report/: butoanele nu apar, endpoint-ul da 404
+    nis2 = None
+    REPORT_STAGES = []
+finally:
+    if sys.path and sys.path[0] == str(REPO / "report"):
+        sys.path.pop(0)
+
+# docs/plain-language.json: „In plain words” pentru manageri, pe sursa si stare (texte din repo, nu din evenimente)
+PLAIN_FILE = REPO / "docs" / "plain-language.json"
+PLAIN_FIELDS = ("what_happened", "why_it_matters", "first_action")
+_plain_cache: dict = {"mtime": None, "data": {}}
+
+
+def _plain_entry(entry, lang: str) -> dict | None:
+    """Doar campurile cu text in limba aleasa; fara text, nimic (nu un text inventat)."""
+    texts = entry.get(lang) if isinstance(entry, dict) else None
+    if not isinstance(texts, dict):
+        return None
+    out = {k: texts[k].strip() for k in PLAIN_FIELDS if isinstance(texts.get(k), str) and texts[k].strip()}
+    return out or None
+
+
+def load_plain(lang: str) -> dict:
+    """{'sources': {src: {status: {...}}}, 'correlations': {tip: {...}}, 'natural_cause': text}; fisier lipsa -> {}."""
+    lang = norm_lang(lang)
+    try:
+        mtime = PLAIN_FILE.stat().st_mtime
+        if _plain_cache["mtime"] != mtime:
+            _plain_cache.update(mtime=mtime, data=json.loads(PLAIN_FILE.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        _plain_cache.update(mtime=None, data={})
+    raw = _plain_cache["data"] if isinstance(_plain_cache["data"], dict) else {}
+    out: dict = {"sources": {}, "correlations": {}}
+    for src, by_status in (raw.get("sources") or {}).items():
+        if src not in SOURCES or not isinstance(by_status, dict):
+            continue
+        entries = {st: e for st in ("ok", "warning", "alert", "unknown") if (e := _plain_entry(by_status.get(st), lang))}
+        if entries:
+            out["sources"][src] = entries
+        note = by_status.get("natural_cause_note")
+        if src == "adsb" and isinstance(note, dict) and isinstance(note.get(lang), str) and note[lang].strip():
+            out["natural_cause"] = note[lang].strip()
+    for kind, entry in (raw.get("correlations") or {}).items():
+        if (e := _plain_entry(entry, lang)):
+            out["correlations"][kind] = e
+    return out
 WEB = HERE / "web"
 MODES = {"live": REPO / "data" / "events", "drill": REPO / "data" / "events-drill", "mock": HERE / "mock"}
 DEFAULT_MODE = os.environ.get("TRUESIGNAL_SOURCE", "live") if os.environ.get("TRUESIGNAL_SOURCE") in MODES else "live"
@@ -108,6 +163,8 @@ def build_state(mode: str, lang: str, window: float) -> dict:
                 "stale": bool(top and top["stale"]), "simulated": sv["simulated"], "monitored": sv["monitored"],
                 "plan_key": plan_key(plans, src, sv["status"]) if sv["status"] != "ok" else None,
                 "event": _event(top["event"], lang, plans) if top else None,
+                "natural": bool(top and src == "adsb" and sv["status"] in ("warning", "alert")
+                                and natural_cause(top["event"]["details"])),
             })
         sites.append({"id": s, "lat": info["lat"], "lon": info["lon"], "status": v["status"], "live": v["live"],
                       "total": v["total"], "sources": rows})
@@ -118,10 +175,11 @@ def build_state(mode: str, lang: str, window: float) -> dict:
             corrs.append({
                 "type": c["type"], "site": s, "confidence": c["confidence"], "window_min": c["window_min"],
                 "title": c["title"][norm_lang(lang)], "plan_key": c["plan_key"], "simulated": c["simulated"],
-                "first": c["first"], "last": c["last"],
+                "first": c["first"], "last": c["last"], "natural": c["possible_natural_cause"],
                 "sources": [{"source": x["source"], "status": x["status"], "since": x["since"], "time": x["time"],
                              "delayed": x["delayed"], "simulated": x["simulated"],
                              "pass_time": x["details"].get("pass_time"),
+                             "natural": x["source"] == "adsb" and natural_cause(x["details"]),
                              "reason": event_reason(x["reason"], x["details"], lang)} for x in c["sources"]],
             })
 
@@ -133,7 +191,8 @@ def build_state(mode: str, lang: str, window: float) -> dict:
         g = groups.setdefault(r["plan_key"], {"key": r["plan_key"], "status": r["status"], "items": []})
         g["items"].append({"site": s, "source": r["source"]})
     for c in corrs:  # planul corelarii, daca nu e deja printre ele
-        groups.setdefault(c["plan_key"], {"key": c["plan_key"], "status": "alert", "items": [], "incident": c["type"]})
+        g = groups.setdefault(c["plan_key"], {"key": c["plan_key"], "status": "alert", "items": []})
+        g.setdefault("incident", c["type"])  # adsb `alert` are acelasi plan (gnss-interference): panoul arata si incidentul
 
     vessels = []
     for site in sites:
@@ -149,6 +208,21 @@ def build_state(mode: str, lang: str, window: float) -> dict:
                 except (KeyError, TypeError, ValueError):
                     continue
 
+    # avioanele cu GNSS degradat din ultima citire adsb a fiecarui loc (nu dintr-una veche: ar arata o zona trecuta)
+    aircraft = []
+    for site in sites:
+        for r in site["sources"]:
+            if r["source"] != "adsb" or not r["event"] or r["stale"]:
+                continue
+            for pos in r["event"]["details"].get("degraded_positions") or []:
+                try:
+                    aircraft.append({"lat": float(pos["lat"]), "lon": float(pos["lon"]), "site": site["id"],
+                                     "flight": str(pos.get("flight") or "")[:16], "nic": pos.get("nic"),
+                                     "nac_p": pos.get("nac_p"), "time": r["event"]["time"],
+                                     "simulated": r["event"]["simulated"]})
+                except (KeyError, TypeError, ValueError):
+                    continue
+
     recent = df.iloc[-MAX_EVENTS:] if not df.empty else df
     events = [_event(ev, lang, plans) for ev in reversed(recent.to_dict("records"))]
     return clean({
@@ -161,7 +235,8 @@ def build_state(mode: str, lang: str, window: float) -> dict:
         "sites": sites, "correlations": corrs, "active": [{"site": s, **r} for s, r in active],
         "plans": plans, "plan_groups": list(groups.values()),
         "plan_file": str(plan_file_for(lang).relative_to(REPO)),
-        "events": events, "vessels": vessels, "rejected": res.rejected,
+        "events": events, "vessels": vessels, "aircraft": aircraft, "rejected": res.rejected,
+        "plain": load_plain(lang), "report_stages": REPORT_STAGES,
         "evidence_keys": EVIDENCE_KEYS, "limits": LIMITS_RO if norm_lang(lang) == "ro" else LIMITS,
         "t": T[norm_lang(lang)],
     })
@@ -176,6 +251,25 @@ def build_sheet(mode: str, lang: str, site: str, fmt: str) -> tuple[str, str, st
     if fmt == "json":
         return json.dumps(sheet, ensure_ascii=False, indent=1), "application/json", name + ".json"
     return sheet_markdown(sheet), "text/markdown", name + ".md"
+
+
+def build_report_file(mode: str, lang: str, site: str, stage: str, fmt: str) -> tuple[str, str, str]:
+    """Ciorna NIS2/CER pentru un loc (report/nis2.py), cu aceleasi date si acelasi „acum” ca /api/sheet.
+
+    Nu folosim nis2.from_dashboard(): ar importa a doua oara server.py (aici ruleaza ca __main__)."""
+    lang = norm_lang(lang)
+    res, now, stale = load(mode)
+    v = site_verdict(res.events, site, now, stale)
+    plans = load_plans_for(lang)
+    sheet = verdict_sheet(v, now, tr(lang, f"clock_{_clock(mode)}_sheet"), str(MODES[mode].relative_to(REPO)), plans,
+                          lang=lang)
+    corrs = correlate(res.events, site, now, CORRELATION_WINDOW_MIN, stale)
+    events = res.events.to_dict("records") if not res.events.empty else []
+    rep = nis2.build_report(sheet, events, stage, lang, correlations=corrs, plans=plans)
+    name = f"nis2-{stage}-{site}-{now:%Y%m%dT%H%M%SZ}-{lang}"
+    if fmt == "json":
+        return json.dumps(clean(rep), ensure_ascii=False, indent=1), "application/json", name + ".json"
+    return nis2.to_markdown(rep), "text/markdown", name + ".md"
 
 
 def _clock(mode: str) -> str:
@@ -264,6 +358,8 @@ class Handler(SimpleHTTPRequestHandler):
                 body, ctype, name = json.dumps(data, ensure_ascii=False), "application/json", None
             elif url.path == "/api/sheet" and q.get("site") in SITES:
                 body, ctype, name = build_sheet(mode, lang, q["site"], q.get("fmt", "md"))
+            elif url.path == "/api/report" and q.get("site") in SITES and q.get("stage") in REPORT_STAGES:
+                body, ctype, name = build_report_file(mode, lang, q["site"], q["stage"], q.get("fmt", "md"))
             else:
                 return self.send_error(404)
         except Exception as e:  # o eroare de date nu opreste serverul; pagina arata ultima stare buna
@@ -291,14 +387,26 @@ class Handler(SimpleHTTPRequestHandler):
             super().log_message(fmt, *args)
 
 
-def main() -> None:
+def main() -> int:
     port = int(os.environ.get("TRUESIGNAL_PORT", "8501"))
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(WEB)))
+    try:
+        httpd = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(WEB)))
+    except OSError as e:
+        if e.errno != errno.EADDRINUSE:
+            raise
+        # fara traceback: portul e ocupat, de obicei de un dashboard pornit deja
+        print(f"TrueSignal: port {port} is already in use (probably a dashboard is already running). "
+              f"Open http://127.0.0.1:{port}/ or start on another port: TRUESIGNAL_PORT={port + 1} ./dashboard/run.sh\n"
+              f"TrueSignal: portul {port} e deja ocupat (probabil rulează deja un dashboard). "
+              f"Deschide http://127.0.0.1:{port}/ sau pornește pe alt port: TRUESIGNAL_PORT={port + 1} ./dashboard/run.sh",
+              file=sys.stderr, flush=True)
+        return 1
     print(f"TrueSignal: http://127.0.0.1:{port}/  (mode {DEFAULT_MODE}; only on 127.0.0.1)", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
+    return 0
 
 
 if __name__ == "__main__":

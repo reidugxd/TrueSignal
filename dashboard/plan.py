@@ -8,14 +8,17 @@ from pathlib import Path
 PLAN_FILE = Path(__file__).resolve().parent.parent / "docs" / "response-plan.md"  # textul de referinta (RO)
 # planul pe limba; o limba fara fisier, sau o sectiune lipsa din el, cade pe planul in romana
 PLAN_FILES = {"ro": PLAN_FILE, "en": PLAN_FILE.with_name("response-plan.en.md")}
+# Surse fara sectiune proprie la `alert`: ADS-B (avioane degradate in zona) are aceiasi pasi ca interferenta GNSS.
+ALERT_PLAN = {"adsb": "gnss-interference"}
 _RE = re.compile(r"<!--\s*plan:([a-z-]+)\s*-->(.*?)<!--\s*/plan\s*-->", re.S)
 
 
 def plan_key(plans: dict[str, str], source: str, status: str) -> str:
     """Sectiunea pentru (sursa, status): `alert` -> sursa; altfel `sursa-status` daca exista
-    (de exemplu `maritime-warning`), altfel pasii generici pentru status (`warning`, `unknown`)."""
+    (de exemplu `maritime-warning`), altfel pasii generici pentru status (`warning`, `unknown`).
+    O sursa din ALERT_PLAN (adsb) foloseste la `alert` planul acela (`gnss-interference`)."""
     if status == "alert":
-        return source
+        return ALERT_PLAN.get(source, source)
     specific = f"{source}-{status}"
     return specific if specific in plans else status
 

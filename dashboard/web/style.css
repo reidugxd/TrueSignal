@@ -94,6 +94,7 @@ main { padding: var(--gap) var(--pad) 48px; display: flex; flex-direction: colum
 .incident.s-warning { border-color: #574A22; background: var(--warn-tint); }
 .incident-t { font-weight: 650; }
 .incident-k { color: var(--muted); font-size: .8rem; font-weight: 400; }
+.incident-p { color: var(--muted); font-size: .87rem; font-weight: 400; line-height: 1.4; margin-top: 4px; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; flex: 1 1 0; min-width: 0; }
 @media (min-width: 900px) { .incident { flex-wrap: nowrap; } .incident-t { flex: none; max-width: 40%; } }
 .incident .tag { display: inline-flex; align-items: center; gap: 6px; }
@@ -102,6 +103,12 @@ main { padding: var(--gap) var(--pad) 48px; display: flex; flex-direction: colum
 .btn { border: 1px solid var(--rule-2); background: var(--raised); border-radius: 6px; padding: 5px 11px; font-size: .8rem; white-space: nowrap; text-decoration: none; color: var(--text); display: inline-flex; gap: 6px; align-items: center; }
 .btn svg { width: 14px; height: 14px; }
 .btns { display: flex; gap: 8px; margin-left: auto; }
+/* NIS2 report draft (degraded sites only): label + one button per stage; edged in the site's state */
+.rep { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rep-k { color: var(--muted); }
+.rep-alert .btn { border-color: #5A2622; }
+.rep-warning .btn { border-color: #574A22; }
+.rep + .btns { margin-left: auto; }
 .btn:hover { background: var(--hover); border-color: var(--faint); }
 .incident .btn { margin-left: auto; }
 
@@ -155,6 +162,10 @@ tr.pick.sel { background: var(--raised); outline: 1px solid var(--rule-2); outli
 .mk-src.st-unknown { background: #0B0F14; box-shadow: 0 0 0 2px #0B0F14; outline: 1.5px dashed currentColor; outline-offset: -1.5px; }
 .mk-src.sim { border-radius: 2px; }
 .mk-vessel { width: 9px; height: 9px; background: var(--vessel); box-shadow: 0 0 0 2px #0B0F14; }
+/* aircraft (ADS-B): also used by watch.js; degraded = a small square in the alert light */
+.mk-ac { width: 8px; height: 8px; background: currentColor; box-shadow: 0 0 0 1.5px #0B0F14; }
+.mk-ac.bad { width: 11px; height: 11px; border-radius: 1px; }
+.mk-ac.none { background: #0B0F14; outline: 1.5px dashed currentColor; outline-offset: -1.5px; }
 .mk-label { position: absolute; transform: translate(20px, -50%); font-size: .8rem; font-weight: 600; white-space: nowrap; pointer-events: none;
   text-shadow: 0 0 3px #000, 0 0 6px #000; }
 .mk.lit { outline: 2px solid var(--text); outline-offset: 3px; z-index: 2; }
@@ -229,6 +240,14 @@ details.plan > summary:hover { background: var(--hover); }
 pre.json { margin: 8px 0 0; padding: 10px; background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; font: .8rem/1.5 var(--mono); overflow: auto; max-height: 360px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dr-sec details > summary { cursor: pointer; color: var(--muted); font-size: .87rem; }
 .limits { color: var(--muted); font-size: .87rem; }
+/* "In plain words" (docs/plain-language.json): first in the drawer, for a non-technical reader */
+.plain { background: var(--raised); }
+.plain h3 { color: var(--text); }
+.plain-row + .plain-row { margin-top: 10px; }
+.plain-row b { display: block; font-size: .8rem; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+.plain-row p { margin: 0; font-size: 1.07rem; line-height: 1.45; max-width: 60ch; }
+.plain-nat { margin: 10px 0 0; padding-left: 10px; border-left: 2px dashed var(--muted); color: var(--muted); font-size: .87rem; }
+.sim.nat { border-style: solid; border-color: var(--rule-2); }
 .drawer .md { padding: 0; }
 
 /* narrow screens: one column, nothing wider than the viewport */

@@ -10,10 +10,11 @@ Subcomenzi:
   copernicus IN OUT --t0 T --at MIN [--site S] [--simulated]
   window    IN OUT --t0 T --until MIN [--after MIN]   copiaza liniile cu ora in fereastra (deja pe ceasul exercitiului)
   maritime  IN OUT --t0 T --at MIN [--lag-days 3] [--last-only]   trecerile GFW, cu intarzierea lor
+  adsb      IN OUT --t0 T --from MIN --until MIN [--every 5]   citirea adsb/monitor.py --sample, repetata pe ceas
   cams      IN KINEIS OUT    copiaza liniile noi din IN, cu `site` luat din mesajul kineis verificat
   verdict   DIR [--json]     verdictul pe loc, cu acelasi cod ca dashboard-ul (ruleaza cu dashboard/.venv)
   plan      DIR              pasii de raspuns pentru sursele in alerta (docs/response-plan.md)
-  correlate DIR [--expect SITE=TIP:INCREDERE,...]   corelarile intre surse (dashboard/verdict.py, correlate)
+  correlate DIR [--expect SITE=TIP:INCREDERE[:SURSA+SURSA...],...]   corelarile (dashboard/verdict.py, correlate)
 """
 
 from __future__ import annotations
@@ -161,6 +162,33 @@ def cmd_maritime(a) -> int:
     return 0
 
 
+def cmd_adsb(a) -> int:
+    """adsb/monitor.py --sample: o citire reala a modulului (summarize() pe un raspuns adsb.lol de proba). Monitorul
+    real citeste la fiecare `--interval` secunde; aici aceeasi citire e pusa pe ceasul exercitiului la fiecare
+    `--every` minute, intre `--from` si `--until` (inclusiv). Nimic altceva nu se schimba."""
+    evs = read_jsonl(Path(a.inp))
+    if not evs:
+        sys.exit(f"EROARE: {a.inp} nu are evenimente adsb")
+    src = evs[-1]
+    t0 = parse_t(a.t0)
+    out, m = [], a.start
+    while m <= a.until + 1e-9:
+        e = json.loads(json.dumps(src))
+        d = e.setdefault("details", {})
+        d["drill"] = {"original_time": src["time"], "minute": m, "interval_min": a.every,
+                      "note": "real adsb/monitor.py reading on a sample response, repeated on the drill clock "
+                              "as the monitor would read every few minutes"}
+        e["time"] = iso(t0 + timedelta(minutes=m))
+        out.append(e)
+        m += a.every
+    append(Path(a.out), out)
+    d = src.get("details") or {}
+    print(f"  adsb site={src.get('site', 'global')}: {len(out)} citiri {src['status']} "
+          f"({out[0]['time'][11:16]}..{out[-1]['time'][11:16]}): {d.get('n_degraded')} din "
+          f"{d.get('n_with_integrity')} avioane degradate, Kp {d.get('kp')}")
+    return 0
+
+
 def cmd_cams(a) -> int:
     """cams/check.py nu copiaza `site` din evenimentul kineis: fara asta, alerta CAMS a unui loc ar fi globala."""
     sites = {}
@@ -266,12 +294,17 @@ def cmd_correlate(a) -> int:
     bad = []
     for item in filter(None, (a.expect or "").split(",")):
         site, _, rest = item.partition("=")
-        kind, _, conf = rest.partition(":")
+        kind, _, rest = rest.partition(":")
+        conf, _, srcs = rest.partition(":")
         c = found.get((site, kind))
         if c is None:
             bad.append(f"{site}: astept corelarea {kind}, lipseste")
         elif conf and c["confidence"] != conf:
             bad.append(f"{site} {kind}: astept incredere {conf}, este {c['confidence']}")
+        elif srcs:
+            missing = set(srcs.split("+")) - {x["source"] for x in c["sources"]}
+            if missing:
+                bad.append(f"{site} {kind}: lipsesc sursele {', '.join(sorted(missing))}")
     if bad:
         print("  VERIFICARE ESUATA: " + "; ".join(bad))
         return 1
@@ -309,6 +342,12 @@ def main() -> int:
     mt.add_argument("--at", type=float, required=True)
     mt.add_argument("--lag-days", type=float, default=3.0)
     mt.add_argument("--last-only", action="store_true")
+    ad = sub.add_parser("adsb")
+    ad.add_argument("inp"), ad.add_argument("out")
+    ad.add_argument("--t0", required=True)
+    ad.add_argument("--from", dest="start", type=float, required=True, help="minutul primei citiri")
+    ad.add_argument("--until", type=float, required=True, help="minutul ultimei citiri (inclusiv)")
+    ad.add_argument("--every", type=float, default=5.0, help="minute intre citiri (monitorul: --interval 300)")
     m = sub.add_parser("cams")
     m.add_argument("inp"), m.add_argument("kineis"), m.add_argument("out")
     v = sub.add_parser("verdict")
@@ -322,7 +361,7 @@ def main() -> int:
     p = sub.add_parser("plan")
     p.add_argument("dir")
     a = ap.parse_args()
-    return {"galileo": cmd_galileo, "copernicus": cmd_copernicus, "cams": cmd_cams, "window": cmd_window, "maritime": cmd_maritime, "verdict": cmd_verdict, "plan": cmd_plan,
+    return {"galileo": cmd_galileo, "copernicus": cmd_copernicus, "cams": cmd_cams, "adsb": cmd_adsb, "window": cmd_window, "maritime": cmd_maritime, "verdict": cmd_verdict, "plan": cmd_plan,
             "correlate": cmd_correlate}[a.cmd](a)
 
 

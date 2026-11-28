@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
-SOURCES = ["galileo", "copernicus", "kineis", "cams", "egnos", "maritime"]
+SOURCES = ["galileo", "copernicus", "kineis", "cams", "egnos", "maritime", "adsb"]
 # Locurile monitorizate (contracts/README.md, „Locuri”). Un eveniment fara `site` e global.
 SITES = ["constanta-terminal", "dobrogea-wind"]
 STATUSES = ["ok", "warning", "alert", "unknown"]

@@ -312,5 +312,105 @@ class Correlation(unittest.TestCase):
         self.assertEqual(site_verdict(df, "constanta-terminal", NOW, LIMITS), before)
 
 
+class Adsb(unittest.TestCase):
+    """Sursa `adsb` (adsb/monitor.py): integritatea GNSS raportata de avioane, plus Kp.
+    Campurile folosite (contractul adsb asteapta confirmarea lui reidu): details.degraded_positions,
+    details.possible_natural_cause, details.storm, details.kp."""
+
+    JAM = dict(n_aircraft=27, n_with_integrity=26, n_degraded=8, share_degraded=0.308, kp=2.67, storm=False,
+               possible_natural_cause=False, simulated=True,
+               degraded_positions=[{"lat": 44.86, "lon": 29.49, "nic": 0, "nac_p": 0, "flight": "SIM040"}])
+
+    def test_adsb_is_a_contract_source_with_stale_limit(self):
+        from events import SOURCES
+        from verdict import STALE_DEFAULT_MIN
+        self.assertIn("adsb", SOURCES)
+        self.assertEqual(STALE_DEFAULT_MIN["adsb"], 15)
+        e, why = parse_line(json.dumps(ev("adsb", "alert", "2026-11-28T10:25:00Z", site="constanta-terminal", **self.JAM)))
+        self.assertIsNotNone(e, why)
+        df = frame(*ALL_OK, ev("adsb", "ok", "2026-11-28T10:00:00Z", site="constanta-terminal"))
+        v = site_verdict(df, "constanta-terminal", NOW, {**LIMITS, "adsb": 15})
+        self.assertEqual(v["sources"]["adsb"]["status"], "unknown")  # 30 min fara citire > 15 min
+        self.assertNotIn("adsb", site_verdict(df, "dobrogea-wind", NOW, LIMITS)["sources"])  # alt loc
+
+    def test_adsb_alert_uses_gnss_plan_and_sheet_evidence(self):
+        from plan import plan_key
+        plans = load_plans()
+        self.assertEqual(plan_key(plans, "adsb", "alert"), "gnss-interference")
+        self.assertEqual(plan_key(plans, "adsb", "warning"), "warning")
+        df = frame(*ALL_OK, ev("adsb", "alert", "2026-11-28T10:25:00Z", site="constanta-terminal", **self.JAM))
+        v = site_verdict(df, "constanta-terminal", NOW, {**LIMITS, "adsb": 15})
+        sheet = verdict_sheet(v, NOW, "test", "t", plans)
+        a = next(x for x in sheet["sources"] if x["source"] == "adsb")
+        self.assertEqual(a["response_plan_key"], "gnss-interference")
+        self.assertEqual(a["streams"][0]["evidence"]["n_degraded"], 8)
+        self.assertIn("ADS-B", a["known_limits"])
+
+    def test_adsb_joins_gnss_correlation(self):
+        from verdict import correlate
+        df = frame(*ALL_OK, ev("galileo", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"),
+                   ev("adsb", "alert", "2026-11-28T10:25:00Z", site="constanta-terminal", **self.JAM))
+        c = {x["type"]: x for x in correlate(df, "constanta-terminal", NOW)}["gnss_interference"]
+        self.assertEqual([x["source"] for x in c["sources"]], ["galileo", "adsb"])
+        self.assertFalse(c["possible_natural_cause"])
+        self.assertFalse(any(x["delayed"] for x in c["sources"]))
+
+    def test_storm_is_noted_not_lowered(self):
+        from verdict import correlate, natural_cause
+        storm = {**self.JAM, "kp": 5.67, "storm": True, "possible_natural_cause": True}
+        df = frame(*ALL_OK, ev("egnos", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"),
+                   ev("adsb", "alert", "2026-11-28T10:25:00Z", site="constanta-terminal", **storm))
+        c = correlate(df, "constanta-terminal", NOW)[0]
+        self.assertTrue(c["possible_natural_cause"])
+        self.assertEqual(c["confidence"], "medium")  # nu scade
+        v = site_verdict(df, "constanta-terminal", NOW, {**LIMITS, "adsb": 15})
+        self.assertEqual(v["sources"]["adsb"]["status"], "alert")
+        self.assertTrue(natural_cause({"storm": True}))
+        self.assertFalse(natural_cause({"kp": 7}))  # doar campurile scrise de monitor decid
+        self.assertFalse(natural_cause(None))
+
+
+class PlainLanguage(unittest.TestCase):
+    """docs/plain-language.json in server.py: textele exista in ambele limbi; ce lipseste nu se inventeaza."""
+
+    def test_texts_loaded_per_language(self):
+        import server
+        for lang in ("en", "ro"):
+            p = server.load_plain(lang)
+            self.assertEqual(set(p["sources"]["galileo"]["alert"]), {"what_happened", "why_it_matters", "first_action"})
+            self.assertIn("alert", p["sources"]["adsb"])
+            self.assertIn("gnss_interference", p["correlations"])
+            self.assertTrue(p["natural_cause"])
+        self.assertNotEqual(server.load_plain("en")["sources"]["galileo"]["alert"]["what_happened"],
+                            server.load_plain("ro")["sources"]["galileo"]["alert"]["what_happened"])
+        self.assertNotIn("alert", server.load_plain("en")["sources"]["maritime"])  # maritime nu da niciodata alert
+
+    def test_missing_text_gives_nothing(self):
+        import tempfile
+        from unittest import mock
+        import server
+        doc = {"sources": {"galileo": {"alert": {"en": {"what_happened": "Seal failed.", "why_it_matters": "  "}},
+                                       "ok": {"ro": {"what_happened": "Doar în română."}}},
+                           "nope": {"alert": {"en": {"what_happened": "x"}}}},
+               "correlations": {"gnss_interference": {"en": {}}}}
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "plain.json"
+            f.write_text(json.dumps(doc), encoding="utf-8")
+            with mock.patch.object(server, "PLAIN_FILE", f):
+                p = server.load_plain("en")
+            with mock.patch.object(server, "PLAIN_FILE", Path(d) / "missing.json"):
+                empty = server.load_plain("en")
+        self.assertEqual(p["sources"], {"galileo": {"alert": {"what_happened": "Seal failed."}}})
+        self.assertEqual(p["correlations"], {})
+        self.assertNotIn("natural_cause", p)
+        self.assertEqual(empty, {"sources": {}, "correlations": {}})
+
+    def test_page_escapes_plain_texts(self):
+        js = (Path(__file__).resolve().parent / "web" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("<p>${esc(v)}</p>", js)
+        self.assertIn("esc(S.plain.natural_cause)", js)
+        self.assertIn("esc(S.plain.correlations[c.type].what_happened)", js)
+
+
 if __name__ == "__main__":
     unittest.main()

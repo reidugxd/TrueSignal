@@ -363,6 +363,58 @@ class Http(Base):
         self.assertNotIn(TOKEN.encode(), body)
         self.assertEqual(json.loads(body)["identity"]["mmsi"], "636021356")
 
+    def test_report_endpoint_is_a_draft(self):
+        st, h, body = self.get("/api/report?mode=mock&lang=en&site=constanta-terminal&stage=final")
+        self.assertEqual(st, 200)
+        text = body.decode("utf-8")
+        self.assertTrue(text.startswith("> **DRAFT: to be verified by the operator before submission**"), text[:120])
+        self.assertIn("text/markdown", h["Content-Type"])
+        self.assertRegex(h["Content-Disposition"], r'attachment; filename="nis2-final-constanta-terminal-\d{8}T\d{6}Z-en\.md"')
+        st, h, body = self.get("/api/report?mode=drill&lang=ro&site=dobrogea-wind&stage=early_warning&fmt=json")
+        self.assertEqual(st, 200)
+        rep = json.loads(body)
+        self.assertEqual(rep["lang"], "ro")
+        self.assertIn("DRAFT", rep["banner"])
+        for path in ("/api/report?site=constanta-terminal&stage=nope", "/api/report?site=../x&stage=final",
+                     "/api/report?site=constanta-terminal"):
+            self.assertEqual(self.get(path)[0], 404, path)
+
+    def test_state_has_adsb_aircraft_plain_and_report_stages(self):
+        adsb = ev("2026-11-27T10:28:00Z", "adsb", "alert", "constanta-terminal", 44.155, 28.64, n_aircraft=27,
+                  n_with_integrity=26, n_degraded=8, kp=5.67, storm=True, possible_natural_cause=True, simulated=True,
+                  degraded_positions=[{"lat": 44.86, "lon": 29.49, "nic": 0, "nac_p": 0, "flight": "SIM<b>40"}],
+                  reason_en="GNSS degraded on 8 of 26 aircraft")
+        write_dir(self.dir, EVENTS + [adsb])
+        st, _, body = self.get("/api/state?mode=drill&lang=ro")
+        self.assertEqual(st, 200)
+        s = json.loads(body)
+        self.assertEqual(s["report_stages"], ["early_warning", "notification", "final"])
+        self.assertEqual(s["aircraft"], [{"lat": 44.86, "lon": 29.49, "site": "constanta-terminal", "flight": "SIM<b>40",
+                                          "nic": 0, "nac_p": 0, "time": "2026-11-27T10:28:00Z", "simulated": True}])
+        row = next(r for site in s["sites"] if site["id"] == "constanta-terminal" for r in site["sources"]
+                   if r["source"] == "adsb")
+        self.assertEqual((row["status"], row["natural"], row["plan_key"]), ("alert", True, "gnss-interference"))
+        self.assertEqual(s["t"]["src_adsb"], "Integritate GNSS (avioane, ADS-B)")
+        self.assertIn("cuvinte", s["t"]["plain_title"])
+        self.assertTrue(s["plain"]["sources"]["adsb"]["alert"]["first_action"])
+        corr = next(c for c in s["correlations"] if c["type"] == "gnss_interference")  # galileo + adsb
+        self.assertTrue(corr["natural"])
+        self.assertTrue(next(x for x in corr["sources"] if x["source"] == "adsb")["natural"])
+        self.assertFalse([r for r in s["rejected"] if r["file"] == "adsb.jsonl"])
+
+    def test_port_in_use_short_message_exit_1(self):
+        import contextlib
+        import io
+        port = self.httpd.server_address[1]  # ocupat de serverul testului
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, {"TRUESIGNAL_PORT": str(port)}), contextlib.redirect_stderr(err):
+            self.assertEqual(server.main(), 1)
+        msg = err.getvalue()
+        self.assertIn(f"port {port} is already in use", msg)
+        self.assertIn(f"portul {port} e deja ocupat", msg)
+        self.assertIn(f"http://127.0.0.1:{port}/", msg)
+        self.assertNotIn("Traceback", msg)
+
     def test_foreign_host_refused(self):
         st, _, _ = self.get("/api/watch/meta", host="evil.example")
         self.assertEqual(st, 403)

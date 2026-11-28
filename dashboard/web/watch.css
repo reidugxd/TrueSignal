@@ -93,9 +93,6 @@ a.overall:hover { border-color: var(--faint); }
 .mk-ev.loiter { width: 9px; height: 9px; }
 .mk-ev.enc { border-radius: 2px; transform: translate(-50%, -50%) rotate(45deg); }
 .mk-ev.last { width: 15px; height: 15px; box-shadow: 0 0 0 3px var(--bg); }
-.mk-ac { width: 8px; height: 8px; background: currentColor; box-shadow: 0 0 0 1.5px #0B0F14; }
-.mk-ac.bad { width: 11px; height: 11px; border-radius: 1px; }
-.mk-ac.none { background: #0B0F14; outline: 1.5px dashed currentColor; outline-offset: -1.5px; }
 .mk-center { width: 14px; height: 14px; border-radius: 0; background: none; }
 .mk-center::before, .mk-center::after { content: ""; position: absolute; background: var(--focus); }
 .mk-center::before { left: 6px; top: 0; width: 2px; height: 14px; }

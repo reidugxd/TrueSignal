@@ -8,3 +8,4 @@ firmware/TrueSignal/KIM_Arduino_Library.*
 
 # starea de lucru a pluginului de design (impeccable); nu intra in git
 .impeccable/
+__pycache__/

@@ -5,7 +5,7 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const SOURCES = ['galileo', 'copernicus', 'kineis', 'cams', 'egnos', 'maritime'];
+const SOURCES = ['galileo', 'copernicus', 'kineis', 'cams', 'egnos', 'maritime', 'adsb'];
 const SEV = { ok: 0, unknown: 1, warning: 2, alert: 3 };
 const CHAR = { ok: 'F G', warning: 'Fl Y', alert: 'Q R', unknown: 'Unlit' }; // IALA light characteristics
 const COLOR = { ok: '#43C59E', warning: '#F2C14E', alert: '#FF5A4E', unknown: '#8A97A6' };
@@ -64,6 +64,14 @@ const lc = (st) => `<span class="lc ${st}" aria-hidden="true"></span>`;
 const stCap = (st) => (st === 'ok' ? 'OK' : stL(st).charAt(0).toUpperCase() + stL(st).slice(1));
 const stateCell = (st) => `<div class="state c-${st}">${lc(st)}<div>${esc(stCap(st))}<small>${CHAR[st]}</small></div></div>`;
 const simTag = () => `<span class="sim">${esc(t('simulated_tag'))}</span>`;
+const natTag = () => `<span class="sim nat">${esc(t('natural_tag'))}</span>`; // Kp storm on a degraded ADS-B reading
+// "In plain words" (docs/plain-language.json, loaded by server.py): only the texts that exist, never a made-up one
+function plainHtml(p, natural) {
+  const rows = p ? [['plain_what', p.what_happened], ['plain_why', p.why_it_matters], ['plain_first', p.first_action]].filter(([, v]) => v) : [];
+  const nat = natural && S.plain?.natural_cause ? `<p class="plain-nat">${esc(S.plain.natural_cause)}</p>` : '';
+  if (!rows.length && !nat) return '';
+  return `<div class="dr-sec plain"><h3>${esc(t('plain_title'))}</h3>${rows.map(([k, v]) => `<div class="plain-row"><b>${esc(t(k))}</b><p>${esc(v)}</p></div>`).join('')}${nat}</div>`;
+}
 // Replace a region only when its HTML changed: hover, open <details> and the focused row survive a refresh.
 function setHTML(el, html) { if (el._html !== html) { el.innerHTML = html; el._html = html; } }
 const worst = (xs) => xs.reduce((a, b) => (SEV[b] > SEV[a] ? b : a), 'ok');
@@ -162,6 +170,10 @@ function scopeText(r) {
 }
 const siteSince = (site) => site.sources.filter((r) => r.status === site.status && r.since).map((r) => r.since).sort()[0];
 const sheetUrl = (site, fmt) => `/api/sheet?${new URLSearchParams({ mode: S.mode, lang: S.lang, site, fmt })}`;
+const reportUrl = (site, stage, fmt) => `/api/report?${new URLSearchParams({ mode: S.mode, lang: S.lang, site, stage, fmt })}`;
+// NIS2/CER report draft (report/nis2.py), only for a degraded site: an ok verdict does not call for a report
+const reportBtns = (site) => (!S.report_stages?.length || !['alert', 'warning'].includes(site.status) ? ''
+  : `<span class="rep rep-${site.status}" role="group" aria-label="${esc(t('rep_label'))}"><span class="rep-k">${esc(t('rep_label'))}</span>${S.report_stages.map((st) => `<a class="btn" href="${reportUrl(site.id, st, 'md')}" download title="${esc(t('rep_tip_' + st))}" aria-label="${esc(t('rep_label') + ' · ' + t('rep_tip_' + st))}">${ICON.down}${esc(t('rep_' + st))}</a>`).join('')}</span>`);
 
 function renderSites() {
   setHTML($('#sites'), S.sites.map((site) => {
@@ -169,14 +181,14 @@ function renderSites() {
     const now = (src) => site.sources.find((r) => r.source === src)?.status || 'unknown';
     const incidents = S.correlations.filter((c) => c.site === site.id).map((c) => `
       <div class="incident s-${worst(c.sources.map((x) => x.status))}" title="${esc(t('corr_explain_' + c.type))}">
-        <div class="incident-t">${esc(t('corr_short_' + c.type))}<div class="incident-k">${esc(t('corr_conf_' + c.confidence))}${c.simulated ? simTag() : ''}</div></div>
+        <div class="incident-t">${esc(t('corr_short_' + c.type))}<div class="incident-k">${esc(t('corr_conf_' + c.confidence))}${c.simulated ? simTag() : ''}${c.natural ? natTag() : ''}</div>${S.plain?.correlations?.[c.type]?.what_happened ? `<div class="incident-p">${esc(S.plain.correlations[c.type].what_happened)}</div>` : ''}</div>
         <div class="chips">${c.sources.map((x) => `<span class="tag c-${now(x.source)}" title="${esc(stL(now(x.source)))}">${lc(now(x.source))}${esc(t('lane_' + x.source))}<span class="num">${x.delayed ? esc((x.pass_time || x.time || '').slice(0, 10)) : x.since && x.since.slice(0, 10) !== S.now.slice(0, 10) ? esc(x.since.slice(0, 16).replace('T', ' ')) : hm(x.since)}</span></span>`).join('')}</div>
         <button type="button" class="btn" data-corr="${esc(c.site)}|${esc(c.type)}">${esc(t('ui_open_plan'))}</button>
       </div>`).join('');
     const rows = site.sources.map((r) => `
       <tr class="pick" tabindex="0" data-sel="source|${site.id}|${r.source}" data-key="${site.id}:${r.source}">
         <td class="st">${stateCell(r.status)}</td>
-        <td><span class="src-name">${esc(label(r.source))}</span>${r.simulated ? simTag() : ''}<div class="reason" title="${esc(r.reason)}">${esc(r.reason || '–')}</div></td>
+        <td><span class="src-name">${esc(label(r.source))}</span>${r.simulated ? simTag() : ''}${r.natural ? natTag() : ''}<div class="reason" title="${esc(r.reason)}">${esc(r.reason || '–')}</div></td>
         <td class="age num"><b>${age(r.age_s)}</b>${r.since ? esc(t('since', { t: sinceStr(r.since) })) : ''}<div class="scope">${esc(scopeText(r))}</div></td>
       </tr>`).join('');
     const gfw = site.sources.some((r) => r.source === 'maritime') ? `<span>${esc(t('gfw_card'))} ${GFW}</span>` : '';
@@ -190,7 +202,7 @@ function renderSites() {
       </div>
       ${incidents}
       <table class="src-rows"><thead><tr><th>${esc(t('th_status'))}</th><th>${esc(t('th_source_reason'))}</th><th style="text-align:right">${esc(t('th_last_event'))}</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="site-foot">${gfw}<span class="btns">
+      <div class="site-foot">${gfw}${reportBtns(site)}<span class="btns">
         <a class="btn" href="${sheetUrl(site.id, 'md')}" download>${ICON.down}${esc(t('btn_sheet_md'))}</a>
         <a class="btn" href="${sheetUrl(site.id, 'json')}" download>${ICON.down}${esc(t('btn_sheet_json'))}</a></span></div>
     </article>`;
@@ -205,7 +217,7 @@ function proj(lat, lon, z) {
   return [((lon + 180) / 360) * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
 }
 function fitMap() {
-  const pts = [...S.sites.map((s) => [s.lat, s.lon]), ...S.vessels.map((v) => [v.lat, v.lon])];
+  const pts = [...S.sites.map((s) => [s.lat, s.lon]), ...S.vessels.map((v) => [v.lat, v.lon]), ...S.aircraft.map((a) => [a.lat, a.lon])];
   const w = mapEl.clientWidth, h = mapEl.clientHeight;
   if (!w || !h) return;
   for (let z = 12; z >= 3; z--) {
@@ -263,7 +275,7 @@ function renderMap() {
       const ev = r.event;
       if (!ev || ev.lat == null) return;
       const atSite = Math.abs(ev.lat - site.lat) < 0.02 && Math.abs(ev.lon - site.lon) < 0.02;
-      const a = ((-90 + SOURCES.indexOf(r.source) * 60) * Math.PI) / 180;
+      const a = ((-90 + (SOURCES.indexOf(r.source) * 360) / SOURCES.length) * Math.PI) / 180;
       marks.push({ cls: `mk mk-src st-${r.status} c-${r.status}${r.simulated ? ' sim' : ''}`, lat: atSite ? site.lat : ev.lat, lon: atSite ? site.lon : ev.lon,
         dx: atSite ? 28 * Math.cos(a) : 0, dy: atSite ? 28 * Math.sin(a) : 0, key: `${site.id}:${r.source}`, sel: `source|${site.id}|${r.source}`,
         tip: [label(r.source), r.status, `${siteName(site.id)} · ${full(ev.time)} UTC`, r.reason, r.simulated ? t('simulated_tag') : ''] });
@@ -273,12 +285,16 @@ function renderMap() {
     marks.push({ cls: 'mk mk-vessel', lat: v.lat, lon: v.lon, key: `${v.site}:maritime`, sel: `source|${v.site}|maritime`,
       tip: [t('tt_vessel_title'), null, t('tt_detections', { n: v.n }), `${t('tt_pass', { t: v.pass_time || '–' })} · GFW`, v.simulated ? t('simulated_tag') : ''] });
   }
+  for (const a of S.aircraft) { // degraded aircraft from the site's last ADS-B reading: same mark as on Watch; drawn first, under site labels
+    marks.unshift({ cls: 'mk mk-ac bad', lat: a.lat, lon: a.lon, key: `${a.site}:adsb`, sel: `source|${a.site}|adsb`, color: COLOR.alert,
+      tip: [a.flight || t('tt_aircraft_title'), null, t('tt_aircraft', { nic: a.nic ?? '–', nacp: a.nac_p ?? '–', t: hm(a.time) }), `${t('tt_aircraft_title')} · ${siteName(a.site)}`, a.simulated ? t('simulated_tag') : ''] });
+  }
   const layer = $('#marks');
   layer.textContent = '';
   for (const m of marks) {
     m.el = document.createElement(m.sel ? 'button' : 'span');
     if (m.sel) { m.el.type = 'button'; m.el.dataset.sel = m.sel; }
-    m.el.className = m.cls; m.el.dataset.key = m.key; m.el.style.color = m.cls.includes('mk-vessel') ? '' : COLOR[m.tip[1]] || '';
+    m.el.className = m.cls; m.el.dataset.key = m.key; m.el.style.color = m.color || (m.cls.includes('mk-vessel') ? '' : COLOR[m.tip[1]] || '');
     m.el.setAttribute('aria-label', m.tip.filter(Boolean).join(', ').replace(/,\s*(ok|warning|alert|unknown),/, (x, s) => `, ${stL(s)},`));
     layer.append(m.el);
     if (m.label) { m.labelEl = document.createElement('span'); m.labelEl.className = 'mk-label'; m.labelEl.textContent = m.label; layer.append(m.labelEl); }
@@ -288,8 +304,8 @@ function renderMap() {
   const states = ['ok', 'warning', 'alert', 'unknown'].map((s) => `<span>${lc(s)}${esc(stL(s))}</span>`).join('');
   const north = [...S.sites].sort((a, b) => b.lat - a.lat).map((s) => `<span>${esc(siteName(s.id))} <b class="c-${s.status}">${esc(stL(s.status))}</b></span>`).join('');
   setHTML($('#map-foot'), `<div class="legend"><span class="muted">${esc(t('map_sites'))}</span>${north}</div>
-    <div class="legend">${states}${S.vessels.length ? `<span><span class="mk-vessel" style="position:static;display:inline-block;border-radius:50%"></span>${esc(t('map_vessel'))}</span>` : ''}</div>
-    <div>${esc(t('map_caption'))}${S.vessels.length ? ' ' + esc(t('map_caption_vessels')) + ' ' + GFW : ''}</div>
+    <div class="legend">${states}${S.vessels.length ? `<span><span class="mk-vessel" style="position:static;display:inline-block;border-radius:50%"></span>${esc(t('map_vessel'))}</span>` : ''}${S.aircraft.length ? `<span><span class="mk-ac bad" style="position:static;display:inline-block;color:${COLOR.alert}"></span>${esc(t('map_aircraft'))}</span>` : ''}</div>
+    <div>${esc(t('map_caption'))}${S.vessels.length ? ' ' + esc(t('map_caption_vessels')) + ' ' + GFW : ''}${S.aircraft.length ? ' ' + esc(t('map_caption_aircraft')) : ''}</div>
     <div class="attr">${esc(t('map_basemap_esri'))}</div>`);
 }
 
@@ -460,8 +476,9 @@ function renderActive() {
   const groups = S.plan_groups.map((g) => {
     const srcs = [...new Set(g.items.map((i) => i.source))].map(label);
     const sites = [...new Set(g.items.map((i) => i.site))].map(siteName);
-    const title = g.items.length ? `${stL(g.status).toUpperCase()} · ${srcs.join(', ')} · ${sites.join(', ')}`
-      : S.correlations.filter((c) => c.plan_key === g.key).map((c) => c.title).join(' · ');
+    const corrTitles = S.correlations.filter((c) => c.plan_key === g.key).map((c) => c.title);
+    const title = g.items.length ? [`${stL(g.status).toUpperCase()} · ${srcs.join(', ')} · ${sites.join(', ')}`, ...corrTitles].join(' · ')
+      : corrTitles.join(' · ');
     return `<details class="plan" data-plan="${esc(g.key)}" ${ui.openPlans.has(g.key) ? 'open' : ''}>
       <summary>${lc(g.status)}<span>${esc(title)}</span>${g.incident ? `<span class="tag">${esc(t('corr_label'))}</span>` : ''}</summary>${planHtml(g.key)}</details>`;
   }).join('');
@@ -530,9 +547,10 @@ function renderDrawer() {
     const notes = [t('corr_window', { n: c.window_min, now: hm(S.now) }),
       ...c.sources.filter((x) => x.delayed).map((x) => t('corr_delayed', { label: label(x.source), t: full(x.pass_time || x.time) + ' UTC' }))];
     d.innerHTML = drawerHead(head, `${lc(c.confidence === 'high' ? 'alert' : 'warning')}<span>${esc(t('corr_conf_' + c.confidence))}</span><span>${esc(siteName(c.site))}</span>${c.simulated ? simTag() : ''}`)
-      + `<div class="dr-sec"><p class="dr-reason">${esc(t('corr_explain_' + c.type))}</p><p class="muted" style="margin-top:8px;font-size:.87rem">${notes.map(esc).join('<br>')}</p></div>`
+      + plainHtml(S.plain?.correlations?.[c.type], c.natural)
+      + `<div class="dr-sec"><p class="dr-reason">${esc(t('corr_explain_' + c.type))}</p><p class="muted" style="margin-top:8px;font-size:.87rem">${notes.map(esc).join('<br>')}</p>${c.natural ? `<p class="plain-nat">${esc(t('corr_natural'))}</p>` : ''}</div>`
       + `<div class="dr-sec"><h3>${esc(t('th_source_reason'))}</h3><table class="src-rows"><tbody>${c.sources.map((x) => `<tr class="pick" tabindex="0" data-sel="source|${c.site}|${x.source}">
-          <td class="st" style="padding-left:0">${stateCell(x.status)}</td><td><span class="src-name">${esc(label(x.source))}</span>${x.simulated ? simTag() : ''}<div class="reason">${esc(x.reason)}</div></td>
+          <td class="st" style="padding-left:0">${stateCell(x.status)}</td><td><span class="src-name">${esc(label(x.source))}</span>${x.simulated ? simTag() : ''}${x.natural ? natTag() : ''}<div class="reason">${esc(x.reason)}</div></td>
           <td class="age num" style="padding-right:0">${x.delayed ? esc((x.pass_time || '').slice(0, 10)) : esc(t('since', { t: hm(x.since) }))}</td></tr>`).join('')}</tbody></table></div>`
       + `<div class="dr-sec"><h3>${esc(t('det_steps'))}</h3>${planHtml(c.plan_key)}</div>`;
     d.hidden = false; return;
@@ -552,8 +570,10 @@ function renderDrawer() {
   const det = ev?.details || {};
   const keys = (S.evidence_keys[src] || []).filter((k) => k in det);
   const val = (v) => (typeof v === 'object' ? JSON.stringify(v) : String(v)).slice(0, 400);
-  d.innerHTML = drawerHead(label(src), `${stateCell(status)}<span>${esc(siteName(site))}</span>${sim ? simTag() : ''}`)
-    + `<div class="dr-sec"><h3>${esc(t('det_reason'))}</h3><p class="dr-reason">${esc(reason || '–')}</p></div>`
+  const natural = src === 'adsb' && ['warning', 'alert'].includes(status) && (det.possible_natural_cause === true || det.storm === true);
+  d.innerHTML = drawerHead(label(src), `${stateCell(status)}<span>${esc(siteName(site))}</span>${sim ? simTag() : ''}${natural ? natTag() : ''}`)
+    + plainHtml(S.plain?.sources?.[src]?.[status], natural)
+    + `<div class="dr-sec"><h3>${esc(t('det_reason'))}</h3><p class="dr-reason">${esc(reason || '–')}</p>${natural && !S.plain?.natural_cause ? `<p class="plain-nat">${esc(t('natural_note', { kp: det.kp ?? '–' }))}</p>` : ''}</div>`
     + `<div class="dr-sec"><dl class="dl">${fields.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>`
     + (ev ? (keys.length ? `<div class="dr-sec"><h3>${esc(t('det_key'))}</h3><table class="ev"><tbody>${keys.map((k) => `<tr><td>${esc(k)}</td><td>${esc(val(det[k]))}</td></tr>`).join('')}</tbody></table></div>` : '')
       + `<div class="dr-sec"><details><summary>${esc(t('det_json'))}</summary><pre class="json">${esc(JSON.stringify(det, null, 2))}</pre></details></div>`

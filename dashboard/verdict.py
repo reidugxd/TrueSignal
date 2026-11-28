@@ -52,6 +52,12 @@ LIMITS = {
                 "cover the whole area. AIS spoofing is not detected directly. Objects within 1 km of the shore "
                 "are not classified. Positions are 0.01 deg cell centres. Never `alert`: one delayed source "
                 "cannot support an alert. Non-commercial licence (CC BY-NC 4.0).",
+    "adsb": "Aircraft fly only on routes and at altitude: ADS-B does not see the port at ground level, and a "
+            "degraded aircraft 200 km away does not mean jamming in the port. Few aircraft at night means unknown. "
+            "Coverage depends on adsb.lol volunteer receivers (little to the east of Constanța, over the sea). "
+            "Well-made spoofing that keeps NIC/NACp good is not seen; old avionics can report low integrity "
+            "permanently. ADS-B is unauthenticated. Kp is global, per 3 hours. 500 requests/day/IP without a key. "
+            "ADS-B data: adsb.lol, ODbL 1.0; Kp: NOAA SWPC.",
 }
 
 LIMITS_RO = {
@@ -74,12 +80,19 @@ LIMITS_RO = {
                 "mereu toată zona. Falsificarea AIS nu e detectată direct. Obiectele la mai puțin de 1 km de mal "
                 "nu sunt clasificate. Pozițiile sunt centre de celule de 0,01°. Niciodată `alert`: o singură "
                 "sursă întârziată nu poate susține o alertă. Licență necomercială (CC BY-NC 4.0).",
+    "adsb": "Avioanele zboară doar pe rute și la altitudine: ADS-B nu vede portul la sol, iar un avion degradat la "
+            "200 km nu înseamnă bruiaj în port. Noaptea, puține avioane înseamnă `unknown`. Acoperirea depinde de "
+            "receptoarele voluntarilor adsb.lol (puține la est de Constanța, deasupra mării). Un spoofing bine făcut, "
+            "care păstrează NIC/NACp bune, nu se vede; avionica veche poate raporta mereu integritate mică. ADS-B nu "
+            "e autentificat. Kp e global, pe 3 ore. 500 de cereri/zi/IP fără cheie. Date ADS-B: adsb.lol, ODbL 1.0; "
+            "Kp: NOAA SWPC.",
 }
 
 # Vechimea maxima implicita a ultimului eveniment, pe sursa, in minute (C1). Peste ea, sursa e `unknown`.
 # maritime: GFW publica trecerile Sentinel-1 cu ~3-5 zile intarziere, deci limita e 7 zile.
+# adsb: adsb/monitor.py citeste la cel putin 180 s (implicit 300 s in README); 15 min = 3-5 citiri pierdute.
 STALE_DEFAULT_MIN = {"galileo": 2, "kineis": 15, "cams": 15, "copernicus": 24 * 60, "egnos": 5,
-                     "maritime": 7 * 24 * 60}
+                     "maritime": 7 * 24 * 60, "adsb": 15}
 
 
 def worst(statuses) -> str:
@@ -167,8 +180,10 @@ def source_reason(sv: dict, lang: str = "en") -> str:
 #  - `maritime` (nave fara AIS) e date intarziate: GFW publica trecerea Sentinel-1 la 3-5 zile dupa ea, deci ora
 #    evenimentului nu poate cadea in fereastra. Conteaza daca ultima trecere a locului e `warning`/`alert` si nu e
 #    mai veche decat limita ei de vechime (7 zile). E un indiciu de navigatie afectata, nu o masuratoare.
-#  - „Probable GNSS interference”: cel putin 2 surse independente din {galileo, egnos, maritime} degradate.
-#    Galileo OSNMA si EGNOS sunt sisteme diferite; navele fara AIS vin din radar, nu din GNSS.
+#  - „Probable GNSS interference”: cel putin 2 surse independente din {galileo, egnos, maritime, adsb} degradate.
+#    Galileo OSNMA si EGNOS sunt sisteme diferite; navele fara AIS vin din radar, nu din GNSS; adsb e integritatea
+#    raportata de receptoarele GNSS ale avioanelor din zona. Un Kp mare (furtuna, `details.possible_natural_cause`)
+#    nu scade corelarea: doar o noteaza (`possible_natural_cause` pe corelare).
 #  - „Possible field compromise”: kineis si cams degradate amandoua la acelasi loc, cu `alert` sau `warning`
 #    (mesaj respins plus senzor neplauzibil). Aici un `unknown` nu ajunge: CAMS tace oricum cand Kineis tace.
 #  - Increderea: 2 surse = medium, 3 sau mai multe = high.
@@ -176,7 +191,7 @@ def source_reason(sv: dict, lang: str = "en") -> str:
 CORRELATION_WINDOW_MIN = 30
 DELAYED_SOURCES = {"maritime"}
 CORRELATION_RULES = {
-    "gnss_interference": {"sources": ["galileo", "egnos", "maritime"], "unknown_after_ok": True,
+    "gnss_interference": {"sources": ["galileo", "egnos", "maritime", "adsb"], "unknown_after_ok": True,
                           "plan": "gnss-interference"},
     "field_compromise": {"sources": ["kineis", "cams"], "unknown_after_ok": False, "plan": "kineis"},
 }
@@ -217,6 +232,13 @@ def _latest_delayed(sub: pd.DataFrame, now: datetime, max_age_min: float) -> dic
     return None
 
 
+def natural_cause(details: dict | None) -> bool:
+    """Kp mare (furtuna geomagnetica) la o citire adsb degradata: cauza posibil naturala; starea nu scade.
+    Campurile `possible_natural_cause` si `storm` sunt cele scrise de adsb/monitor.py (contractul adsb e in asteptare)."""
+    d = details or {}
+    return d.get("possible_natural_cause") is True or d.get("storm") is True
+
+
 def correlate(events: pd.DataFrame, site: str, now: datetime, window_min: float = CORRELATION_WINDOW_MIN,
               stale_min: dict[str, float] | None = None) -> list[dict]:
     """Corelarile de la un loc (vezi regulile de mai sus). Functie pura: aceleasi date, acelasi rezultat."""
@@ -251,6 +273,7 @@ def correlate(events: pd.DataFrame, site: str, now: datetime, window_min: float 
             "window_min": window_min, "first": min(timed), "last": max(timed), "plan_key": rule["plan"],
             "title": {lg: tr(lg, f"corr_{kind}", site=tr(lg, f"site_{site}")) for lg in ("en", "ro")},
             "simulated": any(x["simulated"] for x in involved),
+            "possible_natural_cause": any(natural_cause(x["details"]) for x in involved),
         })
     return out
 
@@ -269,6 +292,8 @@ EVIDENCE_KEYS = {
                  "without_ais_positions", "with_ais_cells", "with_ais_vessels", "dataset", "area", "interval",
                  "data_source", "attribution"],
     "egnos": ["geo_status", "geos", "data_source", "input", "location_source", "scenario", "window_s"],
+    "adsb": ["n_aircraft", "n_with_integrity", "n_degraded", "share_degraded", "radius_nm", "kp", "kp_time", "storm",
+             "possible_natural_cause", "degraded_positions", "data_source", "attribution"],
 }
 
 
