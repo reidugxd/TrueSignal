@@ -1,0 +1,417 @@
+# TrueSignal: Business Design Playbook, completat
+
+Sâmbătă, 28 noiembrie 2026. Aplicăm „Business Design Playbook”-ul Verhaert pentru hackathoanele CASSINI (37 de pagini, 6 pași) pe
+TrueSignal. Fiecare tabel din playbook are aici varianta lui completată.
+
+**Cum citești cifrele**
+- O cifră cu link vine din sursă. Majoritatea sunt deja în [`strategy.md`](strategy.md) și [`research/market.md`](research/market.md).
+- **[ipoteză]**: presupunerea sau calculul nostru, cu raționamentul lui. Nu e fapt.
+- **[ipoteză de lucru]**: un parametru intern (de exemplu costul unui om) pus doar ca să meargă calculul. Echipa îl înlocuiește cu cifra ei.
+- **[scor al echipei]**: o notă dată de noi, fără interviuri. Se revizuiește după [`validation-kit.md`](validation-kit.md).
+
+Versiunea în engleză, condensată: [`business-design.en.md`](business-design.en.md). Propunerea de pitch: [`pitch-proposal.md`](pitch-proposal.md).
+
+## 0. Pe scurt
+
+| Pas din playbook | Rezultatul pentru TrueSignal |
+| --- | --- |
+| 1. Echipa | 2 oameni față de 3–5 recomandați. Rolurile CEO, CTO, CMO, CDO și CBO sunt acoperite prin cumul; CBO e golul real. |
+| 2. Clientul | Primul segment: operatorii de terminale din portul Constanța. Al doilea: energia de coastă și offshore din Dobrogea. Apărarea vine după un studiu de caz civil. Telecom/timing rămâne în afara primilor 3 ani. |
+| 3. Problema | Scorul cel mai mare îl au două probleme legate: „nu știu dacă poziția și timpul GNSS sunt de încredere” și „trebuie să dovedesc la NIS2 ce am verificat și când”. |
+| 4. Produsul | Un verdict de încredere pe loc, din surse independente, cu plan de răspuns și ciorna raportului NIS2. Receptoarele cu OSNMA sunt surse, nu concurenți. |
+| 5. Business | Abonament pe loc monitorizat plus cutie de teren. Scor 36/70 la cele 7 întrebări. Prognoza pe 3 ani ajunge la 14 locuri și circa 120.000 € pe an în 2029; pragul de rentabilitate e la circa 20 de locuri plătite [ipoteză]. |
+| 6. Pitch | Cele 10 slide-uri ale playbook-ului, cu demo-ul live în slide-ul 4. Detaliile sunt în [`pitch-proposal.md`](pitch-proposal.md). |
+| Goluri | Echipa e mică. Nu am vorbit încă cu niciun client. Prețul e o valoare de calcul, nu un preț validat. |
+
+---
+
+## Pasul 1: Idee și echipă
+
+### 1.1 Rolurile (playbook, p. 4)
+
+| Rol din playbook | Ce acoperă | Cine, azi | Acoperire |
+| --- | --- | --- | --- |
+| CEO: leadership, management, business development | pitch-ul, relația cu mentorii și clienții, decizii | `reidu` | parțial |
+| CTO: dezvoltarea tehnică a produsului și serviciului (EO) | Galileo, Copernicus, CAMS, EGNOS, corelarea, securitatea | `coleg` | da |
+| CTO hardware (în afara playbook-ului, dar nevoie reală) | firmware, satelit IoT Kineis, cutia de teren | `reidu` | da |
+| CMO: marketing, prețuri, vânzări | segmentarea, prețul, pagina TAIKAI | `reidu` (cumul) | slab |
+| CDO: UI, UX, creativ | dashboard-ul, pagina Watch, fișa verdictului | `coleg` (cumul) | da, pentru demo |
+| CBO: modelul de business, value engineering | modelul de venit, prognoza, achizițiile publice | nimeni dedicat | **gol** |
+
+**Golul onest.** Playbook-ul cere „o echipă de 3–5 membri” (p. 5). Noi suntem 2. Comunicatul preluat de presă vorbește de echipe de
+3–8, iar regulamentul EUSPA admite persoane sau echipe, fără minim. Calitatea echipei e o treime
+din notă. Cum o spunem: „Doi oameni au construit și rulează cinci verificări, corelarea și raportul NIS2. Următorul om pe care îl
+căutăm e un CBO care cunoaște achizițiile din porturi și energie.”
+
+### 1.2 Mentorii (playbook, p. 6)
+
+| Rol de mentor | Ce îi cerem | Cine |
+| --- | --- | --- |
+| Chief mentor (business în piața EO, echipă) | segmentul ales, mărimea echipei | *de completat azi* |
+| Product mentor | lista MVP, ce intră în pilot | *de completat* |
+| Design mentor (UX) | dacă dispecerul înțelege verdictul în 10 s | *de completat* |
+| Marketing mentor | prețul pe loc, cine semnează | *de completat* |
+| IP lawyer | licențele datelor (GFW e CC BY-NC 4.0, deci necomercial), ce putem proteja | *de completat* |
+| Investor | prognoza, pragul de rentabilitate | *de completat* |
+| EO expert (Copernicus) | proveniența imaginilor, Traceability | *de completat* |
+
+Mentorilor le cerem doar păreri tehnice, nu parteneriate.
+
+### 1.3 Obiectivele echipei (playbook, p. 7)
+
+1. Duminică, 29 noiembrie, 15:00: predare completă pe TAIKAI, cu demo-ul care rulează cap-coadă.
+2. Azi: cel puțin 5 conversații de validare cu mentori și oameni din industrie ([`validation-kit.md`](validation-kit.md)).
+3. Decembrie 2026: 10 interviuri cu operatori din port și energie, cu cel puțin 2 propuneri de pilot.
+4. Ianuarie 2027: aplicarea la seria de primăvară a CASSINI Business Accelerator, care cere tracțiune ([CASSINI Accelerator](https://www.cassini.eu/accelerator/)).
+5. Primul semestru din 2027: un pilot pe un terminal și unul pe un parc eolian, cu receptor GNSS cu OSNMA pe loc.
+6. 2027: al treilea membru, cu profil de business (CBO).
+7. Visul: stratul european de încredere pentru datele din spațiu pe care se bazează infrastructura critică de pe coastă.
+
+---
+
+## Pasul 2: Clientul
+
+### 2.1 Fișe de client tip (playbook, p. 10)
+
+Personaje ipotetice, construite din research. **Nu sunt persoane reale și nu au fost intervievate.** Vârsta și genul din șablon le lăsăm
+deoparte: nu schimbă decizia de cumpărare.
+
+#### Fișa A: șeful de securitate sau OT al unui operator de terminal din Constanța (cumpărătorul principal)
+
+| Câmp | Conținut |
+| --- | --- |
+| Rol | Head of Security / CISO cu responsabilitate OT la un terminal de containere, petrol, vrac sau cereale |
+| Caracteristici | Firma e întreprindere mare din transport, deci entitate esențială NIS2 ([OUG 155/2024](https://legislatie.just.ro/Public/DetaliiDocument/293121), art. 5). Operatorii mari au venituri de 200–560 mil. lei ([USM](https://en.usm.media/cargo-turnover-at-the-port-of-constanta-fell-by-28-amid-a-decrease-in-ukrainian-transit/)). Raportează conducerii și, la unii, grupului internațional. |
+| Obiective | Trecerea auditului NIS2; raportarea la timp (24 h, 72 h, o lună); niciun incident care oprește operarea |
+| Nevoi | Un jurnal cu ce s-a verificat, când și cu ce rezultat (art. 11 alin. 4: „jurnalizarea și asigurarea trasabilității”); o alertă clară, cu pași de urmat; puține alarme false |
+| Frustrări | Uneltele IT și OT presupun că poziția și timpul GNSS sunt corecte. Receptorul spune „totul e în regulă” (Novorossiysk 2017). Pe AIS, navele apar pe uscat sau în cerc ([Spire](https://spire.com/blog/space-reconnaissance/gnss-interference-report-black-sea-romanian-airspace/)). Rapoartele de incident se scriu de mână [ipoteză]. |
+| Cine îl influențează | DNSC și auditorul; directorul de operațiuni al terminalului; securitatea grupului; asigurătorul [ipoteză] |
+| Alte aplicații folosite | SIEM, monitorizare OT (de tipul Nozomi), datele VTS, sistemul de operare al terminalului [ipoteză] |
+| Ce ar cere [ipoteză] | export spre SIEM; ciorna raportului NIS2 în română; un singur ecran pentru dispecer |
+
+#### Fișa B: managerul de operațiuni al unui parc eolian din Dobrogea sau al unei instalații offshore
+
+| Câmp | Conținut |
+| --- | --- |
+| Rol | Operations / Asset Manager la un parc eolian sau fotovoltaic din Dobrogea, sau la o instalație offshore (de tipul Neptun Deep, Midia) |
+| Caracteristici | Locuri izolate, uneori fără GSM. Parcul de referință: Fântânele-Cogealac, 600 MW, 240 de turbine ([Wikipedia](https://en.wikipedia.org/wiki/F%C3%A2nt%C3%A2nele-Cogealac_Wind_Farm)). Neptun Deep e la 160 km în larg ([OMV](https://www.omv.com/en/media/press-releases/2025/250325-omv-petrom-and-romgaz-spud-the-first-gas-production-well-of-neptun-deep-project)). |
+| Obiective | Disponibilitatea locului; monitorizarea de la distanță care nu cade; reacție rapidă la defecte |
+| Nevoi | Să știe dacă datele de pe teren sunt autentice și plauzibile; telemetrie pe altă cale când rețeaua principală cade |
+| Frustrări | Viasat KA-SAT, 2022: 5.800 de turbine Enercon fără monitorizare de la distanță ([Viasat](https://www.viasat.com/perspectives/corporate/2022/ka-sat-network-cyber-attack-overview/)). Polonia, decembrie 2025: peste 30 de parcuri eoliene și solare atacate ([CERT Polska](https://cert.pl/en/posts/2026/01/incident-report-energy-sector-2025/)). |
+| Cine îl influențează | operatorul de transport (Transelectrica); grupul proprietar; contractorul de mentenanță sau producătorul turbinelor [ipoteză] |
+| Alte aplicații folosite | SCADA, portalurile producătorului de turbine [ipoteză] |
+| Ce ar cere [ipoteză] | integrare cu SCADA; alertă pe telefon; cutie de teren care se montează fără lucrări |
+
+#### Fișa C: ofițerul de operațiuni maritime al Poliției de Frontieră sau al unei structuri de apărare (al doilea client, uz dublu)
+
+| Câmp | Conținut |
+| --- | --- |
+| Rol | ofițer de operațiuni sau de logistică într-o structură care protejează coasta sau susține mobilitatea aliată prin port |
+| Caracteristici | Statul cumpără deja poziție autentificată: Poliția de Frontieră a testat în Marea Neagră, cu Frontex și EUSPA, receptoare OSNMA și le cere acum în nave noi ([EUSPA, 28 mai 2026](https://www.euspa.europa.eu/newsroom-events/news/eu-patrol-vessels-adopt-galileo-osnma-secure-positioning)). |
+| Obiective | o imagine maritimă de încredere; continuitatea operațiunilor când GNSS e bruiat |
+| Nevoi | verificarea încrucișată a poziției, cum recomandă IMCA ([IN 1730](https://www.imca-int.com/resources/technical-library/in-1730-gnss-jamming-and-spoofing-operational-impacts-and-mitigation-for-dynamic-positioning-dp/)); date care nu pleacă din rețeaua lor |
+| Frustrări | interferența apare „aproape săptămânal” (gen. Gheorghiță Vlad, [Newsweek România](https://newsweek.ro/international/seful-armatei-romane-vlad-gheorghita-despre-toate-metodele-prin-care-rusia-ataca-constant-romania)) |
+| Cine îl influențează | MAI sau MApN, achizițiile publice, Frontex, EUSPA |
+| Alte aplicații folosite | receptoare OSNMA, VTS, radar |
+| Ce ar cere [ipoteză] | instalare locală, fără cloud; export în format deschis (de exemplu CAP 1.2); integrare cu receptoarele lor; mai târziu PRS |
+
+**Cine ce face la client** (din [strategy.md](strategy.md), secțiunea 2): cumpărătorul e responsabilul NIS2 sau CISO, utilizatorul e
+dispecerul, susținătorul e directorul de operațiuni al locului izolat.
+
+### 2.2 Alegerea segmentului (playbook, p. 11)
+
+Note de la 1 (slab) la 5 (bun) [scor al echipei]. Numărul de locuri e intervalul din [strategy.md](strategy.md), secțiunea 6, el
+însuși ipoteză.
+
+| Criteriu | S1: terminale portuare (Constanța, apoi Dunărea) | S2: energie de coastă și offshore (Dobrogea) | S3: apărare și uz dublu | S4: telecom și timing (5G, sincronizare) |
+| --- | --- | --- | --- | --- |
+| **Valoarea pieței: mărime** | 20–45 de locuri în România (15–30 în Constanța, 5–15 la Dunăre) [ipoteză] | 45–95 de locuri (parcuri 30–60, offshore 5–15, stații 10–20) [ipoteză] | necunoscut; puține locuri, dar cu buget | necunoscut; n-am cercetat numărul de locuri |
+| Creștere | trafic 2026 +3,5% până în octombrie ([Baird Maritime](https://www.bairdmaritime.com/shipping/dry-cargo/bulkers/maritime-attacks-fail-to-slow-double-digit-grain-export-jump-at-romanian-port)); rol pentru Ucraina și NATO | regenerabile noi în Constanța și Tulcea; Neptun Deep (primul gaz în 2027); GECO după 2032 | cerere nouă după 2022; DIANA, programele UE | 5G TDD cere ±1,5 µs față de UTC [doar în căutare] |
+| Marje | necunoscute | necunoscute | mari, dar cu costuri de certificare | presiune pe preț [ipoteză] |
+| Notă valoare | 3 | 4 | 3 | 2 |
+| **Accesul la piață: concurență** | slabă pe „verdict pe loc”; puternică pe OT și AIS | slabă pe „verdict pe loc”; puternică pe OT | furnizori militari consacrați | Safran, VIAVI, Septentrio (servere de timp cu anti-spoofing) |
+| Canale | direct, CISO; auditori și integratori NIS2 [ipoteză] | direct; contractorii de mentenanță [ipoteză] | Techcelerator „Defender” (premiul local), apoi DIANA | operatorii telecom, direct |
+| Drum de reglementare | NIS2 (anexa I, 2(c)), CER | NIS2 (anexa I, 1(a)), CER | achiziții publice, acreditare | NIS2 (infrastructură digitală) |
+| Notă acces | 4 | 3 | 2 | 2 |
+| **Expertiza noastră: bani** | pilot ieftin: un receptor de 1.195 € ([Septentrio](https://shop.septentrio.com/en/shop/mosaic-t-gnss-timing-module-receiver-development-kit-gnss-antenna)) | idem, plus cutia Kineis | ciclu lung, ne lipsește capitalul | cere hardware de timp pe care nu îl facem |
+| Rețea și contacte | niciuna încă | niciuna încă | mentori și jurați din apărare, fără contact de vânzare | niciuna |
+| Capacitate | demo pe terminalul Constanța | demo pe parcul eolian, cu cutia Kineis | aceeași platformă; nu înlocuim PRS | ar cere verificare de timp pe receptor, neconstruită |
+| Notă expertiză | 3 | 3 | 2 | 1 |
+| **Total (din 15)** | **10** | **10** | **7** | **5** |
+
+**Decizia.** S1 și S2 au același total. Pornim cu **S1, terminalele din Constanța**: e decizia deja luată de echipă [decis în
+strategie], operatorii au nume publice, iar accesul e mai bun (un singur port, un singur loc de prospectat). **S2** vine imediat, pe
+aceeași platformă, iar parcul eolian e deja în demo. **S3** devine al doilea client după un studiu de caz civil. **S4** rămâne în
+afara primilor 3 ani: acolo sunt deja furnizori de timp specializați.
+
+### 2.3 Temele pentru segmentul ales (playbook, p. 12)
+
+1. Lista operatorilor din port de la APM Constanța (nu o avem).
+2. Cine semnează un abonament de securitate la un terminal: CISO, directorul de operațiuni sau grupul?
+3. Cum își fac azi jurnalul NIS2 și rapoartele de incident.
+4. Ce date GNSS folosesc efectiv: macarale, AIS, timp pentru rețea.
+5. Ce buget de securitate OT există și pe ce perioadă se planifică.
+6. Primele 5 interviuri, cu [`validation-kit.md`](validation-kit.md).
+
+---
+
+## Pasul 3: Problema
+
+### 3.1 Scorul problemelor (playbook, p. 15)
+
+Scala 1–5 [scor al echipei]. **Important**: eșecul are consecințe grave? **Tangible**: se vede durerea? **Unsatisfied**: problema e
+nerezolvată? **Lucrative**: sunt mulți și ar plăti?
+
+| # | Problema clientului | Important | Tangible | Unsatisfied | Lucrative | Total | De ce |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Trebuie să dovedesc la NIS2 și CER ce am verificat, când, și să raportez în 24 h / 72 h | 4 | 5 | 3 | 5 | **17** | termen și amendă în lege (până la 10 mil. € sau 2%, [OUG 155/2024](https://legislatie.just.ro/Public/DetaliiDocument/293121), art. 60); există consultanță, dar nu pentru datele din spațiu |
+| 2 | Nu știu dacă poziția și timpul GNSS de la locul meu sunt de încredere | 5 | 3 | 4 | 4 | **16** | receptorul spune „sigur” pe o poziție falsă (Novorossiysk 2017); Marea Neagră a avut 30% din bruiajul observat de Windward în T3 2026 ([Windward](https://windward.ai/blog/gps-jamming-in-contested-waters-demands-an-all-source-operational-picture/)) |
+| 3 | Mai multe surse se degradează împreună și nimeni nu le pune cap la cap | 4 | 2 | 5 | 3 | **14** | IMCA cere verificare încrucișată; fiecare echipă (IT, OT, navigație) își vede doar sistemul ei |
+| 4 | Telemetria locului izolat tace sau e falsificată | 4 | 4 | 3 | 3 | **14** | Viasat 2022, Polonia 2025 |
+| 5 | Senzorul de pe teren e acoperit sau mutat, deși mesajul e autentic | 3 | 3 | 4 | 2 | **12** | „senzorul a trimis, deci e adevărat” |
+| 6 | Nave fără AIS lângă port | 3 | 3 | 2 | 3 | **11** | Windward, Spire și GFW o fac deja |
+| 7 | O imagine din satelit e modificată pe drum | 2 | 2 | 4 | 2 | **10** | n-am găsit niciun caz documentat cu Copernicus ([incidents.md](research/incidents.md), „Ce nu putem spune”) |
+
+**Concluzia.** Problemele 1 și 2 sunt aceeași poveste văzută de doi oameni: dispecerul vrea să știe dacă poate avea încredere în
+date, iar CISO vrea să dovedească asta la audit. Pitch-ul începe cu problema 2 (cârligul) și se închide cu problema 1 (cine
+plătește). Imaginile Copernicus (problema 7) rămân o verificare din produs, nu un argument de vânzare.
+
+### 3.2 Dovezi online (playbook, p. 14, „primul moment al adevărului”)
+
+| Ce cere playbook-ul | Ce am găsit | Unde |
+| --- | --- | --- |
+| Problema există | Windward T3 2026; EASA pune FIR București printre primele 6 regiuni cu bruiaj și spoofing (25.11.2026); interferența „aproape săptămânal” (gen. Vlad); circa 15 nave lovite în largul României și Bulgariei în 6 săptămâni (noiembrie 2026) | [strategy.md](strategy.md), secțiunea 1; [incidents.md](research/incidents.md) |
+| Cineva cumpără deja | Poliția de Frontieră cere OSNMA în nave noi | [EUSPA](https://www.euspa.europa.eu/newsroom-events/news/eu-patrol-vessels-adopt-galileo-osnma-secure-positioning) |
+| Industria cere metoda | IMCA IN 1730: mai multe receptoare GNSS nu înseamnă redundanță; verificare cu surse independente | [IMCA](https://www.imca-int.com/resources/technical-library/in-1730-gnss-jamming-and-spoofing-operational-impacts-and-mitigation-for-dynamic-positioning-dp/) |
+| Concurența | receptoare, monitoare de interferență, analiză AIS, monitorizare OT. N-am găsit un produs care combină sursele într-un verdict pe loc („negăsit”, nu „inexistent”) | [market.md](research/market.md), secțiunea 4; [why-not-standard.md](research/why-not-standard.md) |
+| Popularitatea cuvintelor cheie (Google Trends, Keyword Planner) | **nefăcut**. De rulat după hackathon | — |
+| Patente, baze de startup-uri, Copernicus Masters | **nefăcut** | — |
+
+### 3.3 Concurența, pe scurt
+
+Detaliile sunt la pasul 4.3. Ideea: receptoarele cu OSNMA verifică un semnal, monitoarele de interferență arată unde e bruiaj, analiza
+AIS arată flota, monitorizarea OT presupune că semnalele din spațiu sunt corecte. **Noi verificăm locul.**
+
+---
+
+## Pasul 4: Produsul
+
+### 4.1 Propunerea de valoare: nevoi → promisiuni → funcții (playbook, p. 19)
+
+Nevoile sunt ordonate după importanță [scor al echipei, de validat].
+
+| Rang | Nevoia clientului (job to be done) | Valoarea critică | Promisiunea TrueSignal | Funcțiile care o livrează | Stare la 28.11 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | „Vreau să știu dacă pot avea încredere acum în datele locului meu.” | un singur răspuns, explicabil | Un verdict pe loc: `ok`, `warning`, `alert` sau `unknown`. Lipsa datelor nu e niciodată `ok`. | verdictul ca stare cea mai gravă; limitele de vechime; corelarea între surse | gata (`dashboard/verdict.py`, 31 de teste) |
+| 2 | „Când ceva nu e în regulă, vreau să știu ce fac.” | pași clari în primele 15 minute | Un plan de răspuns lângă fiecare alertă | planul din `docs/response-plan.md`, afișat pe alertă | gata |
+| 3 | „Trebuie să dovedesc la audit ce am verificat și să raportez la timp.” | dovezi, ore exacte | Fișa verdictului și ciorna raportului NIS2 (24 h, 72 h, o lună) | `/api/sheet`, `report/nis2.py`; câmpurile operatorului rămân marcate | gata, ca ciornă |
+| 4 | „Nu vreau să depind de un singur semnal.” | surse independente | Un atacator trebuie să păcălească simultan Galileo, Copernicus și senzorul | OSNMA, proveniența Copernicus, Kineis semnat, CAMS; extra EGNOS, nave fără AIS, ADS-B | parțial: fără receptor în port; EGNOS simulat |
+| 5 | „Locul meu nu are GSM.” | telemetrie care ajunge | Mesaj semnat prin satelit, protejat la repetare | payload Kineis de 23 de octeți, HMAC-SHA256, contor în EEPROM | cod și simulator; hardware-ul nu e testat prin satelit |
+| 6 | „Nu vreau alarme false.” | încredere în alertă | Reguli explicabile, nu o cutie neagră; omul decide | motivul fiecărei stări, dovezile, „ce nu știm” pe fiecare sursă | gata |
+
+### 4.2 Harta valoare–atribute (playbook, p. 18, sarcina 2)
+
+| Valoare pentru client | Atribut sau funcție | Nivelul de performanță țintă | Verificarea de coerență |
+| --- | --- | --- | --- |
+| Încredere | verdict din surse independente, `unknown` ≠ `ok` | nicio sursă tăcută afișată ca verde | testele din `dashboard/test_verdict.py` |
+| Viteză | timpul de la atac la alertă | OSNMA: cel puțin 30 s pe tag, 130–300 s la prima autentificare ([galileo/README.md](../galileo/README.md)) | **de măsurat** în exercițiu, pentru slide |
+| Claritate | o fereastră de dispecer, stările se citesc și fără culoare | dispecerul înțelege în 10 s [ipoteză, de testat cu un mentor] | test de 5 secunde cu captura `html-drill-1440x900.png` |
+| Dovadă | fișa verdictului, ciorna NIS2 | fiecare câmp are sursa: date, propunere sau operator | `report/test_nis2.py` |
+| Funcționare fără rețea terestră | cutia de teren pe Kineis | un mesaj pe trecere de satelit | **netestat** prin satelit |
+| Explicabilitate | motivul, dovezile, ce nu știm | fiecare alertă are un „de ce” | panoul de detalii |
+
+### 4.3 USP-urile față de concurență (playbook, p. 18, sarcina 3)
+
+Concurența e luată din [market.md](research/market.md), secțiunea 4. „Nu” înseamnă că n-am găsit funcția în materialele publice.
+
+| Funcție | TrueSignal | Receptoare cu OSNMA (Septentrio, u-blox) | Monitorizare de interferență (GPSPatron, GMV, R&S; timp: Safran, VIAVI) | Analiză AIS și GNSS (Windward, Spire, HawkEye 360) | Monitorizare OT (Nozomi, Claroty, Dragos) |
+| --- | --- | --- | --- | --- | --- |
+| Verdict pe **loc**, din mai multe surse | **da** | nu (un semnal) | nu (doar GNSS) | nu (regional, flotă) | nu (IT/OT) |
+| Autentificare Galileo OSNMA | da, prin receptorul locului (la pilot) | **da** | parțial (anti-spoofing propriu) | nu | nu |
+| Proveniența imaginilor Copernicus | **da** | nu | nu | nu | nu |
+| Telemetrie de teren semnată prin satelit | **da** | nu | nu | nu | nu |
+| Plauzibilitatea senzorului față de CAMS | **da** | nu | nu | nu | nu |
+| Plan de răspuns și ciornă NIS2 | **da** | nu | rapoarte | nu | da, pentru IT/OT |
+| Lipsa datelor = `unknown` | **da** | — | — | — | — |
+| Are nevoie de hardware propriu | cutie de teren + un receptor (cumpărat) | e hardware | da, senzori | nu | da, senzori |
+| Preț public | nu încă | kit 1.195 € | la cerere | nepublic | Nozomi: 218.880 USD / an / 5.000 de active |
+
+**USP-urile pe care le susținem** (au valoare mare pentru client și sunt rare):
+1. **Verdictul pe loc din surse independente.** Exact ce cere IMCA. Receptoarele sunt **sursele** noastre, nu concurența.
+2. **Dovada pentru NIS2 făcută din aceleași date.** Cumpărătorul primește o fișă cu ore și dovezi, nu o lumină colorată.
+3. **„Necunoscut” nu e verde.** Pe 24 noiembrie 2026, OSNMA a fost oprit planificat. Un sistem care tratează lipsa dovezii ca
+   „în regulă” ar fi arătat verde ([GSC NAGU](https://www.gsc-europa.eu/system-status/user-notifications-archived)).
+
+**Ce nu e USP:** imaginile Copernicus singure, navele fără AIS (le fac deja alții), ADS-B (date publice).
+
+### 4.4 Lista MVP (playbook, p. 22)
+
+**Critic** = valoare pe termen scurt pentru client. **Secundar** = bine de avut. **Obligatoriu tehnic** = fără el nu merge.
+
+| # | Funcția | Importanța | În MVP-ul de pilot? | Stare la 28.11 |
+| --- | --- | --- | --- | --- |
+| 1 | Verdictul pe loc, cu `unknown` ≠ `ok` și limite de vechime | critic | **da** | gata |
+| 2 | Receptor GNSS cu OSNMA la locul monitorizat | obligatoriu tehnic | **da** | lipsește: azi OSNMA rulează pe galmon sau pe o înregistrare |
+| 3 | Verificări de timp contra retransmiterii (OSNMA singur nu o prinde) | obligatoriu tehnic | **da** | neconstruit |
+| 4 | Planul de răspuns pe alertă | critic | **da** | gata |
+| 5 | Fișa verdictului și ciorna raportului NIS2/CER | critic | **da** | gata, ca ciornă |
+| 6 | Corelarea între surse (incidente) | critic | **da** | gata |
+| 7 | Cutia de teren Kineis, semnată și protejată la repetare | obligatoriu tehnic (doar S2) | **da**, la parcul eolian | cod și simulator; netestat prin satelit |
+| 8 | Plauzibilitatea CAMS | secundar | da, la parcul eolian | gata pe date simulate de senzor |
+| 9 | Proveniența Copernicus | secundar | da (e gata) | gata pe un produs real, dar nu de la Constanța |
+| 10 | Conturi, acces pe roluri, găzduire la client | obligatoriu tehnic | **da** | lipsește: serverul ascultă doar pe 127.0.0.1 |
+| 11 | EGNOS prin EDAS | secundar | nu, până la aprobarea EDAS | decodor gata, date simulate |
+| 12 | Nave fără AIS (GFW) | secundar | nu în varianta comercială | gata; **licența GFW e CC BY-NC 4.0 (necomercial)**, deci la un client plătitor cere acordul GFW |
+| 13 | Integritatea raportată de avioane (ADS-B) și Kp | secundar | da, ca context | real (adsb.lol), pe pagina Watch; nu intră încă în verdictul pe loc. ADS-B nu vede la sol |
+| 14 | Export spre SIEM sau în format deschis (CAP 1.2) | secundar | nu | neconstruit |
+| 15 | Poziția Doppler Kineis, independentă de GNSS | secundar | nu | neîntrebat încă pe Discord |
+
+**MVP-ul de pilot = 1–7 și 10.** Cel mai scurt drum spre valoare: un receptor (1.195 €), conturi și găzduire, plus ce există deja.
+
+### 4.5 Validarea (playbook, p. 21)
+
+Test cards și scriptul de interviu: [`validation-kit.md`](validation-kit.md). Storyboard-ul are deja un echivalent rulabil: exercițiul
+de criză (`drill/run_drill.sh`), în 8 pași.
+
+---
+
+## Pasul 5: Business
+
+### 5.1 Modelul de venit („outsmart model”, playbook, p. 25)
+
+Modelul e decis în [strategy.md](strategy.md), secțiunea 6. Inspirația din alte industrii:
+
+| Element | Ce vindem | Model inspirat de | De ce se potrivește |
+| --- | --- | --- | --- |
+| Abonament lunar pe loc monitorizat | verdictul, alertele, planul, fișa și raportul lunar de dovezi | monitorizarea OT vândută ca abonament pe active (Nozomi) | venit recurent; prețul crește cu numărul de locuri, nu cu numărul de utilizatori |
+| Cutia de teren | senzori, modul Kineis, mai târziu receptor cu OSNMA; vânzare sau închiriere | „hardware la cost, serviciul aduce marja” | cutia face posibil abonamentul; nu e sursa de profit |
+| Servicii | exerciții de criză, adaptarea planului de răspuns | firmele de consultanță în securitate | CER cere exerciții (Directiva 2022/2557, art. 13) |
+| Un client nou = un profil de loc nou | aceleași verificări, alt loc și alte surse | platformele SaaS cu configurare pe client | costul marginal pe loc e mic după pilot [ipoteză] |
+
+**Prețul.** Nu există reper public pentru monitorizarea GNSS pe loc. Folosim valorile de calcul din strategie, **nu prețuri**: 500,
+1.000 și 2.000 € pe lună pe loc. Prognoza folosește 1.000 €.
+
+### 5.2 Cele 7 întrebări (playbook, p. 26)
+
+Scala 0–10 [scor al echipei].
+
+| # | Întrebarea | Scor | Justificare | Cum creștem scorul |
+| --- | --- | --- | --- | --- |
+| 1 | Costurile de schimbare | 5 | Cutia e montată pe loc, planul de răspuns e adaptat, iar istoricul de dovezi pentru audit stă la noi. Dar încă nu avem niciun contract. | contracte anuale; istoricul de dovezi exportabil, dar util doar cu noi |
+| 2 | Venit recurent | 8 | Abonamentul e lunar pe loc. Cutia și exercițiile sunt vânzări unice. | cutia închiriată, inclusă în abonament |
+| 3 | Încasăm înainte să cheltuim | 3 | Pilotul e gratuit sau finanțat, iar cutia se cumpără înainte de prima factură. Achizițiile mari plătesc târziu. | plată anuală în avans; pilot plătit sau finanțat de un program |
+| 4 | Structura de cost | 5 | Folosim date UE gratuite (Galileo, Copernicus, CAMS) și nu construim receptoare. Nu avem însă cifrele concurenților, deci nu putem spune „30% mai ieftin”. | de măsurat după pilot |
+| 5 | Alții fac munca | 7 | UE plătește Galileo OSNMA, Copernicus și CAMS; producătorii fac receptoarele; galmon și adsb.lol sunt rețele publice. **Limita:** licența GFW e necomercială. | acorduri de date; receptoarele clientului devin surse |
+| 6 | Scalabilitate | 6 | Software-ul e același, iar un client nou e un profil de loc nou. Fiecare loc cere însă o cutie și o instalare. | instalare fără vizită acolo unde clientul are deja receptor |
+| 7 | Protecția față de concurență | 2 | Componentele sunt publice (OSNMAlib, API-urile UE). Un producător de receptoare ar putea adăuga funcții. Protecția vine din integrare, din istoricul de date și din relația locală. | studii de caz; format de dovezi acceptat de auditori; know-how de corelare |
+| | **Total** | **36 / 70** | Modelul e recurent și ieftin de operat, dar fragil la început: plătim înainte să încasăm și nu avem protecție. | |
+
+### 5.3 Planul de go-to-market
+
+| Când | Etapă | Ce facem | Metrica de trecere |
+| --- | --- | --- | --- |
+| 28–29.11.2026 | Hackathon | demo, pitch, primele conversații de validare | cel puțin 5 conversații notate ([`validation-kit.md`](validation-kit.md)) |
+| Dec. 2026 | Descoperire | 10 interviuri cu CISO și operațiuni în port și energie; lista APM a operatorilor; acces la Techcelerator „Defender” dacă luăm premiul local ([cassini.eu](https://www.cassini.eu/hackathons/romania)) | 2 operatori care vor un pilot |
+| Ian. 2027 | Finanțare | aplicarea la seria de primăvară a CASSINI Business Accelerator (voucher de 75.000 €, cere tracțiune) | aplicație depusă, cu interviurile și scrisorile de interes |
+| T1–T2 2027 | Pilot | un terminal și un parc eolian, 3–6 luni; receptor cu OSNMA pe loc; conturi și găzduire | alertele reale, ce s-a făcut după ele, dovezi pentru audit |
+| T3–T4 2027 | Primii clienți | studiul de caz; abonament plătit la cel puțin un pilot | primul client plătitor |
+| 2028 | Extindere | alți operatori din Constanța, porturile Dunării, energia din Dobrogea; primii pași în Bulgaria | 6 locuri plătite [ipoteză] |
+| 2028–2029 | Uz dublu | cu studiul de caz civil, următorul apel NATO DIANA („Operational Resilience in Contested Environments”, 100.000 € pe echipă; apelul 2027 s-a închis pe 3 iulie 2026) ([NATO DIANA](https://www.diana.nato.int/connect/nato-diana-unveils-six-new-challenges-to-tackle-evolving-defence-and-security-needs.html)) | aplicație depusă |
+
+**Canalele, în ordine:** (1) vânzare directă la CISO și operațiuni; (2) auditori și integratori NIS2, care au nevoie de dovezi de la
+clienții lor [ipoteză]; (3) producătorii de receptoare, ca parteneri: noi le adăugăm valoare [ipoteză]; (4) programele publice
+(Techcelerator, CASSINI, DIANA).
+
+**Tracțiunea azi: zero clienți, zero interviuri.** Prima tracțiune posibilă e de azi: conversațiile notate în
+[`validation-kit.md`](validation-kit.md).
+
+### 5.4 Prognoza pe 3 ani [ipoteză]
+
+**Ipotezele, cu raționamentul lor**
+
+| # | Ipoteza | Valoarea | Sursa sau raționamentul |
+| --- | --- | --- | --- |
+| I1 | Prețul abonamentului pe loc | 1.000 € pe lună | valoarea de calcul din mijloc, din [strategy.md](strategy.md), secțiunea 6; sensibilitate la 500 și 2.000 € |
+| I2 | Durata pilotului | 3–6 luni, gratuit sau finanțat | [strategy.md](strategy.md), secțiunea 6 |
+| I3 | Conversia pilot → client plătitor | 50% | pilotul se face doar cu un operator care a confirmat problema în interviu. Neconfirmat |
+| I4 | Conversia întâlnire → pilot | 20% | ciclu lung de achiziție la operatorii mari ([strategy.md](strategy.md), „Riscuri”). Neconfirmat |
+| I5 | Locuri pe client | 1,5 în medie | un operator de terminal are de obicei un loc; un operator de energie poate avea mai multe parcuri. Neconfirmat |
+| I6 | Cutia de teren | vândută la cost; nu aduce marjă în prognoză | ca să nu umflăm venitul. Costul cunoscut: receptorul, cel puțin 1.195 € ([Septentrio](https://shop.septentrio.com/en/shop/mosaic-t-gnss-timing-module-receiver-development-kit-gnss-antenna)); modulul Kineis și carcasa: necunoscute |
+| I7 | Clienții care pleacă | 0 în primii 3 ani | contractele sunt anuale, iar baza e mică. Optimist |
+| I8 | Exercițiile de criză | 0 € în prognoză | n-avem un preț. Sunt un plus posibil |
+| I9 | Costul complet al unui om | 4.000 € pe lună [ipoteză de lucru] | **fără sursă**; parametru intern, de înlocuit de echipă |
+| I10 | Găzduire, date, deplasări, juridic | 10.000 € (2027), 20.000 € (2028), 30.000 € (2029) [ipoteză de lucru] | include licențele de date (GFW comercial, conectivitatea Kineis), necunoscute azi |
+| I11 | Hardware pentru piloți | circa 1.200 € pe pilot | receptorul de 1.195 €; restul cutiei necunoscut |
+
+**Pâlnia și locurile**
+
+| An | Întâlniri | Piloți (I4) | Clienți noi (I3) | Clienți la final de an | Locuri la final de an (I5) | Locuri plătite în medie, pe an | Locuri în România, din 66–141 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2027 | 10 | 2 | 1 | 1 | 1 | 0,5 (din iulie) | 1–2% |
+| 2028 | 30 | 6 | 3 | 4 | 6 | 3,5 | 4–9% |
+| 2029 | 50 | 10 | 5 | 9 | 14 | 10 | 10–21% |
+
+**Venituri și costuri (€)**
+
+| | 2027 | 2028 | 2029 |
+| --- | --- | --- | --- |
+| Venit din abonamente (locuri în medie × 12.000 €) | 6.000 | 42.000 | 120.000 |
+| Sensibilitate la 500 € / lună | 3.000 | 21.000 | 60.000 |
+| Sensibilitate la 2.000 € / lună | 12.000 | 84.000 | 240.000 |
+| Oameni (I9) | 2 → 96.000 | 3 → 144.000 | 4 → 192.000 |
+| Hardware piloți (I11) | 2.400 | 7.200 | 12.000 |
+| Găzduire, date, deplasări, juridic (I10) | 10.000 | 20.000 | 30.000 |
+| **Costuri totale** | **108.400** | **171.200** | **234.000** |
+| **Rezultat** | **−102.400** | **−129.200** | **−114.000** |
+| Finanțări posibile, **necâștigate** | CASSINI Accelerator 75.000 € (cere tracțiune); premiul local 2.000 € | următorul apel DIANA, 100.000 € | apeluri EUSPA sau Horizon, în consorțiu |
+
+**Indicatorii**
+- **Pragul de rentabilitate:** la costurile din 2029 (circa 19.500 € pe lună), trebuie circa **20 de locuri plătite la 1.000 €**, sau
+  circa 10 la 2.000 €. Asta e 14–30% din cele 66–141 de locuri estimate în România. Bulgaria nu e numărată.
+- **Cifra pe care o validăm întâi:** prețul (I1). La 500 €, pragul urcă la circa 40 de locuri; modelul trebuie atunci regândit.
+- **A doua cifră:** conversia întâlnire → pilot (I4). Interviurile din decembrie o măsoară direct.
+- **Comparația cu strategia:** scenariul „Prudent” din strategie (30 de locuri, 180.000 € pe an la 500 € pe lună) e după 2029 în
+  această prognoză. Prognoza e deci mai prudentă decât strategia.
+
+Formula, ca echipa să schimbe cifrele: `venit = locuri_medii × preț × 12`; `prag = costuri_lunare / preț`.
+
+---
+
+## Pasul 6: Pitch
+
+Pe scurt aici; totul e în [`pitch-proposal.md`](pitch-proposal.md).
+
+| Instrument din playbook | Aplicarea |
+| --- | --- |
+| Cei 5 P | **Problem:** dispecerul nu știe dacă poziția, imaginea și senzorul sunt adevărate. **Promise:** un verdict pe loc și ce faci după. **Proof:** demo-ul live, sursele reale, conversațiile de azi. **Profit:** abonament pe loc, piață de început de circa 100 de locuri. **Passion:** doi oameni, cinci verificări construite într-un weekend. |
+| 10/20/30 | 10 slide-uri; durata pitch-ului **nu e scrisă nicăieri**: nici în Participant Playbook-ul ediției a 12-a, nici în regulamentul EUSPA (verificat pe 28.11). Presupunem 5 minute plus întrebări; font de cel puțin 30. |
+| Structura poveștii | spine, hook, buy-in, main bones, call to action: în [`pitch-proposal.md`](pitch-proposal.md), secțiunea 1 |
+| CAST | audiența: evaluatorii și stilul lor de decizie |
+| Repetițiile | planul din [`pitch-proposal.md`](pitch-proposal.md), secțiunea 7 |
+
+### Criteriile oficiale de jurizare și răspunsul nostru
+
+Din regulamentul EUSPA, § 4.5 (PDF-ul acoperă formal edițiile 7–10; de confirmat pentru ediția a 12-a). Trei criterii egale, 0–5 fiecare,
+maximum 15. La egalitate decide relevanța, apoi inovația. Predarea și textele pentru TAIKAI: [`taikai-submission.md`](taikai-submission.md).
+
+| Criteriu | Ce din acest document îi răspunde | Ce lipsește |
+| --- | --- | --- |
+| Relevanța **prototipului și a ideii de business** pentru temă și provocare | pasul 3 (problema, cu dovezi din Marea Neagră), pasul 4 (verificările, 4 din cele 5 scenarii Challenge #1), pasul 5 (modelul, piața, drumul spre piață) | scenariul „imagini Copernicus pentru pagube fizice” nu e construit; nu localizăm sursa bruiajului; legătura cu Ucraina (tema ediției) trebuie spusă explicit: Constanța e principalul port maritim pentru mărfurile ucrainene din 2022 ([trade.gov](https://www.trade.gov/country-commercial-guides/romania-port-infrastructure)) |
+| Inovația și valoarea pentru utilizatori și clienți | pasul 4 (propunerea de valoare, USP-urile, MVP) | dovada valorii de la utilizatori: zero interviuri până acum ([`validation-kit.md`](validation-kit.md)); timpul măsurat de la atac la alertă |
+| Calitatea echipei | pasul 1 (roluri, mentori, obiective) | 2 oameni (regulamentul nu cere un minim); numele, rolurile și bio-urile reale; coordonatorul numit pe TAIKAI |
+
+---
+
+## Golurile, spuse onest
+
+| Gol | Ce înseamnă | Ce facem |
+| --- | --- | --- |
+| Echipa are 2 oameni, playbook-ul cere 3–5 | CMO și CBO sunt acoperiți prin cumul sau deloc | o spunem în pitch; căutăm un CBO |
+| Niciun interviu cu clienți | toate fișele, scorurile și prețurile sunt ipoteze | [`validation-kit.md`](validation-kit.md), azi |
+| Niciun receptor GNSS în port | OSNMA arată mecanismul pe galmon sau pe o înregistrare, nu detecție pe loc | receptorul e primul lucru din pilot |
+| ADS-B nu vede la sol | avioanele zboară pe rute și la altitudine; noaptea sunt puține | îl prezentăm ca context regional, nu ca detecție în port |
+| EGNOS e simulat | accesul EDAS e cerut, neaprobat | spus pe ecran |
+| Imaginea Copernicus din demo nu e de la Constanța | tile-ul T16DDJ ține locul imaginii portului | spus pe ecran |
+| Licența GFW e necomercială | navele fără AIS nu pot intra așa într-un abonament plătit | acord cu GFW sau altă sursă |
+| Fără protecție (scor 2/10) | oricine poate combina aceleași surse | viteză, studii de caz, relații locale |
+| Prognoza nu are nicio cifră validată | e un model, nu un plan financiar | prețul și conversia se validează primele |

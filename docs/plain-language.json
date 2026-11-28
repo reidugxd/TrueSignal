@@ -1,0 +1,411 @@
+{
+  "version": 1,
+  "updated": "2026-11-28",
+  "about": {
+    "ro": "Texte scurte „În cuvinte simple” pentru panoul de detalii, pe sursă și stare, plus tipurile de corelare. Detaliile și sursele sunt în docs/scenarios.md.",
+    "en": "Short \"In plain words\" texts for the detail panel, per source and status, plus the correlation types. Details and sources are in docs/scenarios.en.md."
+  },
+  "fields": ["what_happened", "why_it_matters", "first_action"],
+  "plan_ids_note": "`plan` is the response-plan ID (<!-- plan:... --> in docs/response-plan*.md). `scenario` is the section number in docs/scenarios*.md.",
+  "sources": {
+    "galileo": {
+      "ok": {
+        "plan": null, "scenario": [1, 2, 3],
+        "ro": {
+          "what_happened": "Mesajele Galileo au sigiliul corect: vin chiar de la Galileo și nu au fost schimbate.",
+          "why_it_matters": "Datele de navigație sunt autentice. Asta nu exclude o retransmitere cu întârziere, pe care verificarea nu o prinde singură.",
+          "first_action": "Nimic de făcut. Dacă echipajele raportează poziții ciudate, tratați poziția din satelit ca suspectă."
+        },
+        "en": {
+          "what_happened": "Galileo messages carry the correct seal: they really come from Galileo and were not changed.",
+          "why_it_matters": "The navigation data is authentic. This does not rule out a delayed replay, which the check does not catch on its own.",
+          "first_action": "Nothing to do. If crews report odd positions, treat satellite position as suspect."
+        }
+      },
+      "warning": {
+        "plan": "warning", "scenario": [2],
+        "ro": {
+          "what_happened": "Galileo anunță singur că autentificarea lui nu e garantată acum.",
+          "why_it_matters": "Nu putem confirma că mesajele de navigație sunt autentice.",
+          "first_action": "Folosiți poziția și ora din satelit cu prudență. Peste o oră de avertizare, tratați-o ca alertă."
+        },
+        "en": {
+          "what_happened": "Galileo itself announces that its authentication is not guaranteed right now.",
+          "why_it_matters": "We cannot confirm that the navigation messages are authentic.",
+          "first_action": "Use satellite position and time with care. After an hour of warning, treat it as an alert."
+        }
+      },
+      "alert": {
+        "plan": "galileo", "scenario": [2],
+        "ro": {
+          "what_happened": "Unul sau mai mulți sateliți Galileo au trimis mesaje care nu trec verificarea sigiliului.",
+          "why_it_matters": "Poziția sau ora calculate din ele pot fi falsificate, iar echipamentele pot spune totuși că totul e în regulă.",
+          "first_action": "Nu mai luați decizii pe poziția și ora din satelit. Treceți pe radar, VHF, pilotaj și ceasul local, apoi anunțați navele și dispecerul."
+        },
+        "en": {
+          "what_happened": "One or more Galileo satellites sent messages that fail the seal check.",
+          "why_it_matters": "Position or time computed from them may be falsified, while equipment can still say all is fine.",
+          "first_action": "Stop making decisions on satellite position and time. Switch to radar, VHF, pilotage and the local clock, then inform ships and the dispatcher."
+        }
+      },
+      "unknown": {
+        "plan": "unknown", "scenario": [1, 11],
+        "ro": {
+          "what_happened": "Nu avem mesaje Galileo de verificat acum.",
+          "why_it_matters": "Tăcerea poate fi o problemă tehnică, o oprire anunțată a serviciului sau bruiaj. Nu înseamnă că totul e bine.",
+          "first_action": "Verificați legătura și modulul. Dacă nu e o problemă tehnică, treceți pe mijloace fără satelit și anunțați căpitănia sau dispecerul."
+        },
+        "en": {
+          "what_happened": "We have no Galileo messages to check right now.",
+          "why_it_matters": "Silence can be a technical fault, an announced service outage or jamming. It does not mean all is well.",
+          "first_action": "Check the link and the module. If it is not a technical fault, switch to non-satellite means and inform the harbour master or dispatcher."
+        }
+      }
+    },
+    "copernicus": {
+      "ok": {
+        "plan": null, "scenario": [5],
+        "ro": {
+          "what_happened": "Imaginea din satelit e identică cu originalul publicat de Copernicus.",
+          "why_it_matters": "O puteți folosi în rapoarte și o puteți apăra dacă cineva spune că e falsă.",
+          "first_action": "Nimic de făcut. Păstrați fișa verificării lângă raport."
+        },
+        "en": {
+          "what_happened": "The satellite image is identical to the original published by Copernicus.",
+          "why_it_matters": "You can use it in reports and defend it if someone says it is fake.",
+          "first_action": "Nothing to do. Keep the check sheet with the report."
+        }
+      },
+      "warning": {
+        "plan": "warning", "scenario": [5],
+        "ro": {
+          "what_happened": "Imaginea pare originală, dar verificarea s-a făcut doar pe date păstrate local sau cu un certificat necunoscut.",
+          "why_it_matters": "Nu putem garanta proveniența până la o verificare completă.",
+          "first_action": "Nu folosiți imaginea pentru decizii importante până nu o verificați din nou, cu acces la Copernicus."
+        },
+        "en": {
+          "what_happened": "The image looks original, but the check used only locally stored data or an unknown certificate.",
+          "why_it_matters": "We cannot guarantee its provenance until a full check.",
+          "first_action": "Do not use the image for important decisions until you check it again with access to Copernicus."
+        }
+      },
+      "alert": {
+        "plan": "copernicus", "scenario": [5],
+        "ro": {
+          "what_happened": "Imaginea din satelit a fost schimbată față de originalul Copernicus.",
+          "why_it_matters": "O decizie sau un raport făcut pe ea poate fi greșit, iar imaginea nu poate fi apărată ca dovadă.",
+          "first_action": "Nu folosiți imaginea. Descărcați din nou produsul și verificați-l. Păstrați copia modificată ca probă."
+        },
+        "en": {
+          "what_happened": "The satellite image was changed compared with the Copernicus original.",
+          "why_it_matters": "A decision or report based on it may be wrong, and the image cannot be defended as evidence.",
+          "first_action": "Do not use the image. Download the product again and check it. Keep the altered copy as evidence."
+        }
+      },
+      "unknown": {
+        "plan": "unknown", "scenario": [11],
+        "ro": {
+          "what_happened": "Nu avem o verificare recentă a imaginii din satelit.",
+          "why_it_matters": "Nu știm dacă imaginea folosită acum e originală.",
+          "first_action": "Rulați din nou verificarea înainte să folosiți imaginea."
+        },
+        "en": {
+          "what_happened": "We have no recent check of the satellite image.",
+          "why_it_matters": "We do not know whether the image in use now is the original.",
+          "first_action": "Run the check again before using the image."
+        }
+      }
+    },
+    "kineis": {
+      "ok": {
+        "plan": null, "scenario": [6, 7],
+        "ro": {
+          "what_happened": "Cutia din teren a trimis un mesaj nou, cu semnătura corectă.",
+          "why_it_matters": "Mesajul vine chiar de la cutie și nu e repetat. Ce măsoară senzorul se verifică separat, cu cerul.",
+          "first_action": "Nimic de făcut."
+        },
+        "en": {
+          "what_happened": "The field box sent a new message with the correct signature.",
+          "why_it_matters": "The message really comes from the box and is not a repeat. What the sensor measures is checked separately, against the sky.",
+          "first_action": "Nothing to do."
+        }
+      },
+      "warning": {
+        "plan": "warning", "scenario": [6],
+        "ro": {
+          "what_happened": "Mesajul e autentic, dar un senzor al cutiei nu a răspuns sau cutia raportează o problemă.",
+          "why_it_matters": "O parte din valori lipsesc sau sunt îndoielnice.",
+          "first_action": "Folosiți valorile cu prudență. Dacă durează peste o oră, programați o vizită."
+        },
+        "en": {
+          "what_happened": "The message is genuine, but one of the box's sensors did not respond or the box reports a problem.",
+          "why_it_matters": "Some values are missing or doubtful.",
+          "first_action": "Use the values with care. If it lasts over an hour, schedule a visit."
+        }
+      },
+      "alert": {
+        "plan": "kineis", "scenario": [6, 7],
+        "ro": {
+          "what_happened": "A sosit un mesaj din teren cu semnătura greșită sau un mesaj vechi trimis din nou.",
+          "why_it_matters": "Cineva poate încerca să vă dea date false despre loc sau să ascundă ce se întâmplă acolo.",
+          "first_action": "Ignorați mesajul respins. Dacă se repetă, trimiteți echipa de teren să verifice cutia și sigiliul."
+        },
+        "en": {
+          "what_happened": "A field message arrived with a wrong signature, or an old message was sent again.",
+          "why_it_matters": "Someone may be trying to feed you false data about the site or to hide what is happening there.",
+          "first_action": "Ignore the rejected message. If it repeats, send the field team to check the box and its seal."
+        }
+      },
+      "unknown": {
+        "plan": "unknown", "scenario": [11],
+        "ro": {
+          "what_happened": "Cutia din teren nu a mai trimis mesaje în ultimul interval.",
+          "why_it_matters": "Poate fi doar pauza dintre trecerile satelitului, sau cutia a fost oprită ori legătura bruiată.",
+          "first_action": "Verificați orarul trecerilor satelitului. Dacă au fost treceri și nu a venit nimic, trimiteți echipa de teren."
+        },
+        "en": {
+          "what_happened": "The field box has not sent messages in the last interval.",
+          "why_it_matters": "It may just be the gap between satellite passes, or the box was switched off or the link jammed.",
+          "first_action": "Check the satellite pass schedule. If passes happened and nothing arrived, send the field team."
+        }
+      }
+    },
+    "cams": {
+      "ok": {
+        "plan": null, "scenario": [8],
+        "ro": {
+          "what_happened": "Lumina măsurată în teren urmează soarele, așa cum îl arată Copernicus pentru acel loc.",
+          "why_it_matters": "Senzorul pare la locul lui și neacoperit.",
+          "first_action": "Nimic de făcut."
+        },
+        "en": {
+          "what_happened": "The light measured in the field follows the sun, as Copernicus shows it for that place.",
+          "why_it_matters": "The sensor looks in place and uncovered.",
+          "first_action": "Nothing to do."
+        }
+      },
+      "warning": {
+        "plan": "warning", "scenario": [8],
+        "ro": {
+          "what_happened": "Lumina din teren nu se potrivește bine cu cerul: prea slabă ziua sau prezentă noaptea.",
+          "why_it_matters": "Pot fi nori, dar și un senzor parțial acoperit, mutat sau o lumină artificială.",
+          "first_action": "Verificați cu o cameră a locului, dacă există. Dacă durează peste o oră, programați o vizită."
+        },
+        "en": {
+          "what_happened": "The field light does not match the sky well: too weak by day or present at night.",
+          "why_it_matters": "It may be clouds, but also a partly covered or moved sensor, or an artificial light.",
+          "first_action": "Check with a site camera if there is one. If it lasts over an hour, schedule a visit."
+        }
+      },
+      "alert": {
+        "plan": "cams", "scenario": [8],
+        "ro": {
+          "what_happened": "Senzorul din teren e întunecat în plină zi, deși cerul ar trebui să fie luminos.",
+          "why_it_matters": "Mesajele pot fi autentice și totuși false: senzorul e probabil acoperit, mutat sau umblat.",
+          "first_action": "Marcați senzorul ca suspect, nu folosiți valorile lui și verificați locul cu o cameră sau o vizită."
+        },
+        "en": {
+          "what_happened": "The field sensor is dark in broad daylight, although the sky should be bright.",
+          "why_it_matters": "The messages can be genuine and still false: the sensor is probably covered, moved or tampered with.",
+          "first_action": "Mark the sensor as suspect, do not use its values, and check the site with a camera or a visit."
+        }
+      },
+      "unknown": {
+        "plan": "unknown", "scenario": [11],
+        "ro": {
+          "what_happened": "Nu putem compara acum lumina din teren cu cerul.",
+          "why_it_matters": "Lipsesc mesaje autentice din teren sau datele despre soare. Nu știm dacă senzorul e în regulă.",
+          "first_action": "Verificați întâi telemetria din teren, apoi legătura cu Copernicus."
+        },
+        "en": {
+          "what_happened": "We cannot compare the field light with the sky right now.",
+          "why_it_matters": "Genuine field messages or the sun data are missing. We do not know whether the sensor is fine.",
+          "first_action": "Check the field telemetry first, then the link to Copernicus."
+        }
+      }
+    },
+    "egnos": {
+      "ok": {
+        "plan": null, "scenario": [4],
+        "ro": {
+          "what_happened": "EGNOS spune că sateliții GPS vizibili din port sunt urmăriți și utilizabili.",
+          "why_it_matters": "Sistemul european nu vede nicio problemă la sateliți. Asta nu spune nimic despre un bruiaj local.",
+          "first_action": "Nimic de făcut."
+        },
+        "en": {
+          "what_happened": "EGNOS says the GPS satellites visible from the port are monitored and usable.",
+          "why_it_matters": "The European system sees no satellite problem. This says nothing about local jamming.",
+          "first_action": "Nothing to do."
+        }
+      },
+      "warning": {
+        "plan": "warning", "scenario": [4],
+        "ro": {
+          "what_happened": "EGNOS nu urmărește unii sateliți sau prea puțini sunt utilizabili acum.",
+          "why_it_matters": "Corecțiile pentru manevrele de precizie sunt mai puțin sigure.",
+          "first_action": "Folosiți poziția corectată cu prudență pentru manevrele de precizie."
+        },
+        "en": {
+          "what_happened": "EGNOS is not monitoring some satellites, or too few are usable right now.",
+          "why_it_matters": "Corrections for precision manoeuvres are less reliable.",
+          "first_action": "Use the corrected position with care for precision manoeuvres."
+        }
+      },
+      "alert": {
+        "plan": "egnos", "scenario": [4],
+        "ro": {
+          "what_happened": "EGNOS spune „nu folosiți” pentru un satelit al lui sau pentru sateliți GPS vizibili din port.",
+          "why_it_matters": "O manevră de precizie pe poziția GPS corectată poate fi greșită. Problema e probabil a sistemului, nu a portului.",
+          "first_action": "Nu mai folosiți corecțiile EGNOS. Manevrele de precizie trec pe radar, AIS, repere vizuale sau Galileo autentificat."
+        },
+        "en": {
+          "what_happened": "EGNOS says \"do not use\" for one of its satellites or for GPS satellites visible from the port.",
+          "why_it_matters": "A precision manoeuvre on the corrected GPS position may be wrong. The problem is probably in the system, not the port.",
+          "first_action": "Stop using EGNOS corrections. Precision work moves to radar, AIS, visual marks or authenticated Galileo."
+        }
+      },
+      "unknown": {
+        "plan": "unknown", "scenario": [11],
+        "ro": {
+          "what_happened": "Nu primim mesaje EGNOS proaspete.",
+          "why_it_matters": "Nu știm dacă sateliții GPS sunt de încredere acum.",
+          "first_action": "Verificați legătura cu serviciul de date EGNOS."
+        },
+        "en": {
+          "what_happened": "We are not receiving fresh EGNOS messages.",
+          "why_it_matters": "We do not know whether the GPS satellites can be trusted right now.",
+          "first_action": "Check the link to the EGNOS data service."
+        }
+      }
+    },
+    "maritime": {
+      "not_produced": ["alert"],
+      "ok": {
+        "plan": null, "scenario": [9],
+        "ro": {
+          "what_happened": "La ultima trecere a satelitului radar, toate navele văzute în zonă transmiteau AIS.",
+          "why_it_matters": "Nicio navă ascunsă la acel moment. Datele au câteva zile întârziere.",
+          "first_action": "Nimic de făcut."
+        },
+        "en": {
+          "what_happened": "At the latest radar satellite pass, every ship seen in the area was broadcasting AIS.",
+          "why_it_matters": "No hidden ship at that moment. The data is a few days old.",
+          "first_action": "Nothing to do."
+        }
+      },
+      "warning": {
+        "plan": "maritime-warning", "scenario": [9],
+        "ro": {
+          "what_happened": "Satelitul radar a văzut în zonă nave care nu transmiteau AIS.",
+          "why_it_matters": "Poate fi o navă care nu vrea să fie văzută, dar și o navă militară, una mică sau o greșeală. Datele au câteva zile.",
+          "first_action": "Întrebați VTS-ul sau căpitănia ce nave erau acolo la ora trecerii. Nu escaladați automat."
+        },
+        "en": {
+          "what_happened": "The radar satellite saw ships in the area that were not broadcasting AIS.",
+          "why_it_matters": "It may be a ship that does not want to be seen, but also a military or small ship, or an error. The data is a few days old.",
+          "first_action": "Ask the VTS or harbour master which ships were there at the time of the pass. Do not escalate automatically."
+        }
+      },
+      "unknown": {
+        "plan": "unknown", "scenario": [11],
+        "ro": {
+          "what_happened": "Nu avem o trecere recentă a satelitului radar peste zonă.",
+          "why_it_matters": "Nu știm dacă au fost nave fără AIS în ultimele zile.",
+          "first_action": "Verificați legătura cu Global Fishing Watch și data ultimei treceri."
+        },
+        "en": {
+          "what_happened": "We have no recent radar satellite pass over the area.",
+          "why_it_matters": "We do not know whether there were ships without AIS in recent days.",
+          "first_action": "Check the link to Global Fishing Watch and the date of the latest pass."
+        }
+      }
+    },
+    "adsb": {
+      "integration_note": "Source not yet in dashboard/events.py SOURCES; texts ready for when it is.",
+      "ok": {
+        "plan": null, "scenario": [10],
+        "ro": {
+          "what_happened": "Avioanele din jurul locului își raportează navigația normal.",
+          "why_it_matters": "Nu se vede interferență în aer. Avioanele nu văd la sol, deci un bruiaj mic în port poate scăpa.",
+          "first_action": "Nimic de făcut."
+        },
+        "en": {
+          "what_happened": "Aircraft around the site report normal navigation.",
+          "why_it_matters": "No interference is visible in the air. Aircraft do not see the ground, so small jamming in the port can be missed.",
+          "first_action": "Nothing to do."
+        }
+      },
+      "warning": {
+        "plan": "warning", "scenario": [10],
+        "ro": {
+          "what_happened": "Câteva avioane din jurul locului raportează navigație degradată.",
+          "why_it_matters": "Poate fi începutul unei interferențe în zonă, sau doar avioane cu echipament vechi.",
+          "first_action": "Uitați-vă pe hartă unde sunt avioanele degradate și verificați celelalte surse ale locului."
+        },
+        "en": {
+          "what_happened": "A few aircraft around the site report degraded navigation.",
+          "why_it_matters": "It may be the start of interference in the area, or just aircraft with old equipment.",
+          "first_action": "Look on the map where the degraded aircraft are and check the site's other sources."
+        }
+      },
+      "alert": {
+        "plan": "gnss-interference", "scenario": [10, 12],
+        "ro": {
+          "what_happened": "Multe avioane din jurul locului raportează navigație degradată în același timp.",
+          "why_it_matters": "Interferența în zonă e probabilă și poate atinge și navele sau echipamentele de la sol.",
+          "first_action": "Anunțați căpitănia sau dispecerul energetic că zona e probabil afectată și pregătiți trecerea pe mijloace fără satelit."
+        },
+        "en": {
+          "what_happened": "Many aircraft around the site report degraded navigation at the same time.",
+          "why_it_matters": "Interference in the area is likely and may also reach ships or ground equipment.",
+          "first_action": "Tell the harbour master or grid dispatcher the area is probably affected and prepare to switch to non-satellite means."
+        }
+      },
+      "unknown": {
+        "plan": "unknown", "scenario": [10, 11],
+        "ro": {
+          "what_happened": "Sunt prea puține avioane în zonă sau datele despre avioane nu au sosit.",
+          "why_it_matters": "Noaptea, puține avioane sunt normale. Nu putem spune nimic despre interferență.",
+          "first_action": "Bazați-vă pe celelalte surse ale locului."
+        },
+        "en": {
+          "what_happened": "There are too few aircraft in the area, or the aircraft data did not arrive.",
+          "why_it_matters": "At night, few aircraft are normal. We cannot say anything about interference.",
+          "first_action": "Rely on the site's other sources."
+        }
+      },
+      "natural_cause_note": {
+        "ro": "Furtună solară în desfășurare: poate fi o cauză naturală, dar starea nu e redusă.",
+        "en": "Solar storm in progress: it may be a natural cause, but the status is not lowered."
+      }
+    }
+  },
+  "correlations": {
+    "gnss_interference": {
+      "plan": "gnss-interference", "scenario": [12],
+      "ro": {
+        "what_happened": "Mai multe surse independente de navigație s-au degradat împreună la același loc, în aceeași jumătate de oră.",
+        "why_it_matters": "Luate separat, pot părea întâmplătoare. Împreună, arată probabil o interferență în zonă.",
+        "first_action": "Deschideți un singur incident, treceți toate locurile din zonă pe mijloace fără satelit și anunțați autoritatea. Responsabilul de securitate pregătește avertizarea NIS2 în 24 de ore."
+      },
+      "en": {
+        "what_happened": "Several independent navigation sources degraded together at the same site within the same half hour.",
+        "why_it_matters": "On their own they may look like chance. Together they probably point to interference in the area.",
+        "first_action": "Open one incident, switch every site in the area to non-satellite means and inform the authority. The security officer prepares the NIS2 early warning within 24 hours."
+      }
+    },
+    "field_compromise": {
+      "plan": "kineis", "scenario": [6, 8, 12],
+      "ro": {
+        "what_happened": "La același loc, un mesaj din teren a fost respins și senzorul nu se mai potrivește cu cerul.",
+        "why_it_matters": "Cutia din teren poate fi umblată: cineva trimite mesaje false sau a acoperit senzorul.",
+        "first_action": "Ignorați datele locului și trimiteți echipa de teren să verifice cutia, sigiliul și senzorul."
+      },
+      "en": {
+        "what_happened": "At the same site, a field message was rejected and the sensor no longer matches the sky.",
+        "why_it_matters": "The field box may have been tampered with: someone is sending false messages or covered the sensor.",
+        "first_action": "Ignore the site's data and send the field team to check the box, its seal and the sensor."
+      }
+    }
+  }
+}
