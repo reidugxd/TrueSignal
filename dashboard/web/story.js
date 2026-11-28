@@ -295,7 +295,7 @@ function drawMap(svg, st, show) {
   } else if (show.has('ais')) {
     const bad = ais.filter((a) => a.truth === 'spoofed');
     for (const a of bad.filter((_, i) => i % 3 === 0)) { const x = px(a.lon), y = py(a.lat); g += `<path d="M${x - 3.5},${y - 3.5}L${x + 3.5},${y + 3.5}M${x + 3.5},${y - 3.5}L${x - 3.5},${y + 3.5}" stroke="${C.alert}" stroke-width="1.8"><title>AIS ${hm(a.time)}</title></path>`; }
-    if (bad.length) { const a = bad.at(-1); g += `<text class="lbl" x="${px(a.lon) + 10}" y="${py(a.lat) + 4}" style="fill:${C.alert}">${esc(t('map_ais_bad'))} · ${hm(a.time)}</text>`; }
+    if (bad.length) { const a = bad.at(-1); g += `<text class="lbl" x="${px(a.lon) + 10}" y="${py(a.lat) - 12}" style="fill:${C.alert}">${esc(t('map_ais_bad'))} · ${hm(a.time)}</text>`; } // above its point: the last-fix label sits below the box's fix
   }
   if (show.has('fix')) {
     const fx_ = S.msgs.filter((p) => p.t <= now && p.fix && p.lat != null);

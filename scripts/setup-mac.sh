@@ -55,6 +55,9 @@ fi
 
 # ---------------------------------------------------------------- brew
 step "2. Programe (Homebrew)"
+# Arduino IDE 2 aduce propriul arduino-cli: daca nu e in PATH, il folosim pe acela (si in sub-shell-uri).
+IDE_CLI_DIR="/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources"
+if ! command -v arduino-cli >/dev/null 2>&1 && [ -x "$IDE_CLI_DIR/arduino-cli" ]; then export PATH="$PATH:$IDE_CLI_DIR"; fi
 FORMULAE=(git gh jq uv arduino-cli gitleaks semgrep)
 [ "$EXTRAS" = 1 ] && FORMULAE+=(ffmpeg b3sum)
 for f in "${FORMULAE[@]}"; do
