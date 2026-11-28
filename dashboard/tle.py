@@ -55,7 +55,7 @@ def fetch(url: str) -> str:
 
 
 def main(force: bool) -> int:
-    OUT.mkdir(parents=True, exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)  # OUT e citit la apel (testele il schimba)
     meta_path = OUT / "meta.json"
     meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
     fetched = meta.get("fetched_utc")
@@ -84,7 +84,9 @@ def main(force: bool) -> int:
         tmp.replace(OUT / fname)
     meta = {"fetched_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": "CelesTrak GP (celestrak.org)",
             "files": {f: {"url": FEEDS[f][0], "satellites": [s[0] for s in new[f]]} for f in new}}
-    meta_path.write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
+    tmp = OUT / "meta.json.tmp"
+    tmp.write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
+    tmp.replace(meta_path)
     print(f"TLE: wrote {', '.join(f'{f} ({len(s)})' for f, s in new.items())} to {OUT}")
     return 0
 

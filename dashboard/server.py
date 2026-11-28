@@ -23,6 +23,7 @@ import json
 import math
 import os
 import sys
+import threading
 from datetime import date, datetime, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -36,6 +37,7 @@ from i18n import LANGS, T, event_reason, norm_lang, tr
 from plan import load_plans_for, plan_file_for, plan_key
 import custody
 import story as story_mod
+import tle
 import watch
 from verdict import (CORRELATION_WINDOW_MIN, EVIDENCE_KEYS, LIMITS, LIMITS_RO, SITE_INFO, STALE_DEFAULT_MIN,
                      correlate, natural_cause, sheet_markdown, site_verdict, source_reason, verdict_sheet,
@@ -478,6 +480,35 @@ class Handler(SimpleHTTPRequestHandler):
             super().log_message(fmt, *args)
 
 
+# TLE-urile globului (web/tle/): la pornire si apoi la fiecare cateva ore, intr-un fir separat. tle.main() descarca
+# doar daca copia are peste tle.MAX_AGE_H (20 h) si nu suprascrie copia buna la o eroare (fara retea, raspuns stricat).
+TLE_EVERY_S = 3 * 3600
+
+
+def refresh_tle_once() -> bool:
+    """O incercare de reimprospatare; True daca copia locala e proaspata (adusa acum sau deja sub 20 h)."""
+    try:
+        return tle.main(force=False) == 0
+    except Exception as e:  # nimic din firul TLE nu are voie sa opreasca serverul
+        print(f"TLE: refresh failed ({e}); keeping the local copy", file=sys.stderr, flush=True)
+        return False
+
+
+def _tle_loop(stop: threading.Event) -> None:
+    while not stop.is_set():
+        refresh_tle_once()
+        stop.wait(TLE_EVERY_S)
+
+
+def start_tle_refresh() -> threading.Event | None:
+    """Porneste firul TLE (daemon); TRUESIGNAL_TLE_REFRESH=0 il opreste (de exemplu pe scena, fara retea)."""
+    if os.environ.get("TRUESIGNAL_TLE_REFRESH", "1") == "0":
+        return None
+    stop = threading.Event()
+    threading.Thread(target=_tle_loop, args=(stop,), name="tle-refresh", daemon=True).start()
+    return stop
+
+
 def main() -> int:
     port = int(os.environ.get("TRUESIGNAL_PORT", "8501"))
     try:
@@ -493,6 +524,7 @@ def main() -> int:
               file=sys.stderr, flush=True)
         return 1
     print(f"TrueSignal: http://127.0.0.1:{port}/  (mode {DEFAULT_MODE}; only on 127.0.0.1)", flush=True)
+    start_tle_refresh()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

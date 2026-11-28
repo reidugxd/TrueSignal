@@ -158,7 +158,7 @@ A neutral graphite ground (near-black greys with no hue) carrying a small set of
 - **Alert / Warn Tint, Rule and Edge**: the only tinted surfaces; incident strips, the overall verdict, freshness warnings and notices in a degraded state take the tint with the rule as border. The quieter edges outline a whole site panel or target header in alert or warning.
 
 ### Named Rules
-**The Lights Only Rule.** Hue on screen comes from a navigation light or vessel violet; focus is a near-neutral steel. The ground, the map and everything else stay hueless grey.
+**The Lights Only Rule.** Hue on screen comes from a navigation light or vessel violet; focus is a near-neutral steel. The ground, the map and everything else stay hueless grey. The satellite globe's earth, a dimmed photograph, is the one documented exception (see Satellite globe).
 
 **The Unknown Is Never Green Rule.** Missing or stale data is Unlit grey, dashed and hollow. It never borrows the ok colour, on any mark, bar, or tag.
 
@@ -269,8 +269,8 @@ Gently rounded rectangles: panels and cards at 10px, plan rows at 8px, seg contr
 
 ### Satellite globe (Sites)
 - **Place:** a card in the right column under the timeline (`web/globe.js`); the map grows to the height of that column. Collapses like the other cards; full screen puts the globe left and the pass table, legend and replay strip in a side column.
-- **Ground:** NASA Blue Marble drawn in luminance only and dimmed (a shader change), on Map Ground; a faint muted atmosphere. The earth carries no hue.
-- **Satellites:** Kineis are Focus Steel round dots (the field box's link, like the box piece tag); Sentinel-1C/1D are Vessel Violet diamonds, a deliberate extension of violet from "vessels and vessel search areas" to "the radar that finds those vessels". Shape and colour both differ. Short fading trails behind each.
+- **Ground:** NASA Blue Marble in its natural colours, desaturated to about two thirds and darkened (a shader change, `GROUND` in `globe.js`), on Map Ground; a faint muted atmosphere. A deliberate exception to the Lights Only Rule, like the map's satellite tiles: the earth is a photograph, kept dim enough that the satellite icons and the site lights stay the brightest marks on it.
+- **Satellites:** small inline-SVG icons, turned along the on-screen ground track (wings across the track). Kineis: Focus Steel nanosatellite, a cube with two dark solar panels (the field box's link, like the box piece tag). Sentinel-1C/1D: Vessel Violet radar satellite, body, one long solar wing and the SAR antenna as a plate along the track, a deliberate extension of violet from "vessels and vessel search areas" to "the radar that finds those vessels". Silhouette and colour both differ; a dark halo keeps them legible over land, cloud and sea. The legend, pass table and Sentinel-1 row use the same icons. Short fading trails behind each.
 - **Coverage:** a dashed Focus Steel ring at 10° elevation and a dashed bone uplink line for each Kineis satellite that sees one of our places now. Site marks reuse `.mk-site` (state colour and border).
 - **Text:** the pass table is a light-list table; only names, times and angles are mono (`tn()`). The clock over the globe is the real sky; in Drill and the demo modes it also says the site colours follow the page clock.
 - **Replay strip:** passes as Focus Steel bands, the box's transmit window hatched bone and labelled "reception not confirmed"; a dashed steel cursor, like the timeline's "now".
@@ -289,7 +289,7 @@ Gently rounded rectangles: panels and cards at 10px, plan rows at 8px, seg contr
 
 ### Don't:
 - **Don't** show unknown, missing, or stale data in green.
-- **Don't** use hue that is not a navigation light or vessel violet; focus stays a near-neutral steel and the ground stays hueless.
+- **Don't** use hue that is not a navigation light or vessel violet; focus stays a near-neutral steel and the ground stays hueless (the dimmed earth on the satellite globe is the documented exception).
 - **Don't** carry state by hue alone.
 - **Don't** build KPI-tile walls or per-metric card grids.
 - **Don't** put shadows on panels or cards.

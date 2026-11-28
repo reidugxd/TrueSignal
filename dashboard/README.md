@@ -84,7 +84,7 @@ Scriptul pornește tot ce poate rula pe date reale și repornește singur ce se 
 
 ## Sateliții deasupra: globul 3D
 
-Pe pagina Locuri, în coloana din dreapta, sub cronologie: un glob 3D cu cei 25 de sateliți **Kineis** (puncte oțel: legătura cutiei de teren) și **Sentinel-1C și 1D** (romburi violet: imaginile radar Copernicus din povestea STS; 1A și 1B sunt retrași). Pozițiile se calculează în browser cu SGP4 (`satellite.js`) din TLE-urile CelesTrak, live, o dată pe secundă. Locurile noastre au aceleași marcaje ca pe hartă (culoarea și conturul = verdictul).
+Pe pagina Locuri, în coloana din dreapta, sub cronologie: un glob 3D cu cei 25 de sateliți **Kineis** (iconiță oțel: un nanosatelit, cub cu două panouri solare; legătura cutiei de teren) și **Sentinel-1C și 1D** (iconiță violet: corp, un panou solar lung și antena radar SAR; imaginile radar Copernicus din povestea STS; 1A și 1B sunt retrași). Iconițele sunt SVG inline, întoarse după direcția de deplasare de pe ecran. Pozițiile se calculează în browser cu SGP4 (`satellite.js`) din TLE-urile CelesTrak, live, o dată pe secundă. Locurile noastre au aceleași marcaje ca pe hartă (culoarea și conturul = verdictul).
 
 ![Globul în exercițiu, 1920×1080](docs/screenshots/globe-drill-1920x1080.png)
 
@@ -99,16 +99,21 @@ Pe pagina Locuri, în coloana din dreapta, sub cronologie: un glob 3D cu cei 25 
 
 ![Reluarea din 28 noiembrie pe tot ecranul, 1920×1080](docs/screenshots/globe-replay-full-1920x1080.png)
 
-**TLE-uri.** Copia locală stă în `web/tle/` (`kineis.txt`, `sentinel1.txt`, `meta.json`) și intră în git, ca pe scenă, fără rețea, să meargă. Reîmprospătarea, o dată pe zi:
+**TLE-uri.** Copia locală stă în `web/tle/` (`kineis.txt`, `sentinel1.txt`, `meta.json`) și intră în git, ca pe scenă, fără rețea, să meargă. Se reîmprospătează singure, pe două căi:
+
+- **GitHub Actions** (`.github/workflows/tle-refresh.yml`): zilnic la 03:15 UTC rulează `python dashboard/tle.py --force`, verifică din nou sumele de control și, dacă s-a schimbat ceva în `dashboard/web/tle/`, face commit pe `main` ca `github-actions[bot]` („TLE: daily refresh from CelesTrak …”). Merge independent de orice calculator. Dacă CelesTrak nu răspunde, jobul lasă un avertisment, nu face commit și copia din git rămâne. Pornire manuală: `gh workflow run tle-refresh.yml` (sau „Run workflow” în fila Actions).
+- **Serverul** (`server.py`): la pornire și apoi la fiecare 3 h, într-un fir separat, aduce TLE-urile dacă au peste 20 h și există rețea. Pagina nu așteaptă după el. Fără rețea sau cu un răspuns stricat, copia bună rămâne. Astfel Mac-ul de demo are date proaspete chiar fără `git pull`. `TRUESIGNAL_TLE_REFRESH=0` oprește firul. Testele: `test_tle.py`.
+
+Comanda manuală rămâne ca rezervă:
 
 ```bash
 dashboard/.venv/bin/python dashboard/tle.py          # doar dacă are peste 20 h
 dashboard/.venv/bin/python dashboard/tle.py --force
 ```
 
-Scriptul verifică suma de control a fiecărei linii și numărul de sateliți; un răspuns greșit nu suprascrie copia bună. `./scripts/live.sh` nu îl pornește încă (scriptul rula când s-a construit globul și nu l-am modificat). Sub glob se vede când au fost aduse și cât de vechi sunt elementele; peste 3 zile apare un avertisment.
+Scriptul folosește doar biblioteca standard și verifică suma de control a fiecărei linii și numărul de sateliți; un răspuns greșit nu suprascrie copia bună (fișierele se scriu prin `.tmp` și se înlocuiesc atomic). Sub glob se vede când au fost aduse și cât de vechi sunt elementele; peste 3 zile apare un avertisment.
 
-**Fișiere locale, fără CDN.** `web/vendor/`: globe.gl 2.46.2 (cu three.js r185 inclus), satellite.js 7.2.0 și textura NASA Blue Marble (noiembrie 2004, 4096×2048), cu licențele și sursa, versiunea și hash-ul verificat în `web/vendor/README.md`. Pământul e desenat doar în luminanță (fără nuanță), ca fundalul să rămână neutru. Atribuirea (CelesTrak, NASA, ESA/Copernicus) e sub glob. CSP-ul nu s-a schimbat: nu e nevoie de `blob:` sau `worker-src`.
+**Fișiere locale, fără CDN.** `web/vendor/`: globe.gl 2.46.2 (cu three.js r185 inclus), satellite.js 7.2.0 și textura NASA Blue Marble (noiembrie 2004, 4096×2048), cu licențele și sursa, versiunea și hash-ul verificat în `web/vendor/README.md`. Pământul are culorile lui naturale, puțin desaturate și întunecate (un shader în `globe.js`, `GROUND`), ca să stea în paleta Grafit neutru și ca iconițele și luminile locurilor să rămână cele mai luminoase de pe glob. Atribuirea (CelesTrak, NASA, ESA/Copernicus) e sub glob. CSP-ul nu s-a schimbat: nu e nevoie de `blob:` sau `worker-src`.
 
 ## Watch: o țintă urmărită în timp
 
@@ -205,7 +210,7 @@ Pagina cere `/api/state` la fiecare 5 s. Watch cere `/api/watch/meta` la 5 s, ia
 - `verdict.py`: verdictul pe loc, locurile (`SITE_INFO`), limitele de vechime implicite, corelarea între surse (`correlate`) și fișa verdictului.
 - `events.py`: citirea și validarea liniilor.
 - `plan.py`: pașii din `docs/response-plan.md` (RO) și `docs/response-plan.en.md` (EN), cu fallback pe română.
-- `test_verdict.py`, `test_watch.py`, `test_story.py`: teste (`cd dashboard && .venv/bin/python -m unittest test_verdict test_watch test_story`). `test_story.py` acoperă sursele și locul noi, corelarea `monitoring_blind`, `present_only` și lanțul jurnalului de custodie. `test_watch.py` simulează GFW, adsb.lol și NOAA: fără rețea.
+- `test_verdict.py`, `test_watch.py`, `test_story.py`, `test_tle.py`: teste (`cd dashboard && .venv/bin/python -m unittest test_verdict test_watch test_story test_tle`). `test_tle.py` simulează CelesTrak (fără rețea, răspuns stricat, copie proaspătă) și verifică că firul din server nu strică copia bună. `test_story.py` acoperă sursele și locul noi, corelarea `monitoring_blind`, `present_only` și lanțul jurnalului de custodie. `test_watch.py` simulează GFW, adsb.lol și NOAA: fără rețea.
 - `watch.py`: pagina Watch pe server: validarea parametrilor, clientul GFW (căutare, evenimente), `adsb/adsb.py` importat prin `sys.path`, seriile cutiei de teren, cache-ul.
 - `web/watch.html`, `web/watch.css`, `web/watch.js`: pagina Watch (aceleași variabile și componente din `style.css`).
 - `story.py`, `web/story.html`, `web/story.css`, `web/story.js`: pagina `/story` (textele poveștilor în EN și RO, graficele SVG fără bibliotecă).

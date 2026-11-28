@@ -19,6 +19,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 const C = { kineis: css('focus'), s1: css('vessel'), bone: css('text'), muted: css('muted') };
+const GROUND = { sat: 0.66, gain: 0.6 }; // the earth texture: saturation kept (0 grey .. 1 natural) and brightness
 
 const g = {
   sats: [], mode: 'live', simT: Date.now(), playing: false, timer: null, visible: true, globe: null,
@@ -134,20 +135,58 @@ function updateHtml() {
   const key = ps.map((p) => `${p.id}|${p.status}|${p.lat}|${p.lon}`).join(';') + S?.lang;
   if (key === htmlKey) return;
   htmlKey = key;
-  g.globe.htmlElementsData(ps.map((p) => ({ ...p, el: siteEl(p) })));
+  g.siteData = ps.map((p) => ({ ...p, el: siteEl(p) }));
+  pushHtml();
 }
+// one html layer for the site marks and the satellite icons; the datum objects stay the same, so globe.gl moves
+// the existing elements instead of rebuilding them (hover keeps working across updates)
+function pushHtml() { if (g.globe) g.globe.htmlElementsData([...(g.siteData || []), ...g.sats.filter((s) => s.now).map((s) => s.dat)]); }
 
 // ---------- drawing ----------
-function sprite(shape, color, px) {
-  const c = document.createElement('canvas'); c.width = c.height = px;
-  const x = c.getContext('2d'), m = px / 2;
-  x.fillStyle = color; x.strokeStyle = '#0A0A0B'; x.lineWidth = px * 0.12;
-  x.beginPath();
-  if (shape === 'diamond') { x.moveTo(m, px * 0.08); x.lineTo(px * 0.92, m); x.lineTo(m, px * 0.92); x.lineTo(px * 0.08, m); x.closePath(); }
-  else x.arc(m, m, px * 0.36, 0, Math.PI * 2);
-  x.fill(); x.stroke();
-  return c;
+// satellite icons, inline SVG in the kind's colour (currentColor); wings across the track, so "up" in the icon is the
+// direction of travel. Kineis: a small cube with two solar panels. Sentinel-1: body, one long solar wing and the
+// SAR antenna, a plate along the track.
+const SAT_SVG = {
+  kineis: `<svg viewBox="-12 -7 24 14" width="23" height="13" aria-hidden="true"><g stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+    <path d="M-4.6 0H-3M3 0H4.6" fill="none"/>
+    <rect x="-11.4" y="-3.4" width="6.8" height="6.8" rx=".6" fill="#0A0A0B" fill-opacity=".55"/><rect x="4.6" y="-3.4" width="6.8" height="6.8" rx=".6" fill="#0A0A0B" fill-opacity=".55"/>
+    <path d="M-8 -3.4V3.4M8 -3.4V3.4" fill="none" stroke-width=".9"/>
+    <rect x="-3" y="-3" width="6" height="6" rx=".8" fill="currentColor"/></g></svg>`,
+  sentinel1: `<svg viewBox="-15 -7.5 30 15" width="28" height="14" aria-hidden="true"><g stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+    <rect x="-14.4" y="-2.2" width="10.4" height="4.4" rx=".5" fill="#0A0A0B" fill-opacity=".55"/>
+    <path d="M-10.9 -2.2V2.2M-7.5 -2.2V2.2" fill="none" stroke-width=".9"/><path d="M-4 0H-3" fill="none"/>
+    <rect x="-3" y="-3.2" width="5.6" height="6.4" rx=".7" fill="currentColor"/>
+    <rect x="3.8" y="-6.8" width="3.6" height="13.6" rx=".5" fill="currentColor"/>
+    <path d="M3.8 -2.3H7.4M3.8 2.3H7.4" fill="none" stroke="#0A0A0B" stroke-opacity=".55" stroke-width=".9"/></g></svg>`,
+};
+const satIcon = (kind) => `<i class="gl-ico gl-ico-${kind === 'sentinel1' ? 's1' : 'k'}" aria-hidden="true">${SAT_SVG[kind]}</i>`;
+function satEl(sat) {
+  const w = document.createElement('div');
+  w.className = `gl-sat ${sat.kind === 'sentinel1' ? 's1' : 'k'}`;
+  const i = document.createElement('span');
+  i.className = 'gl-sat-i'; i.innerHTML = SAT_SVG[sat.kind];
+  w.append(i);
+  const move = (e) => { g.hoverXY = [e.clientX, e.clientY]; showSatTip(sat, e.clientX, e.clientY); };
+  i.addEventListener('pointerenter', (e) => { g.hover = { sat }; w.classList.add('hot'); move(e); });
+  i.addEventListener('pointermove', move);
+  i.addEventListener('pointerleave', () => { if (g.hover?.sat === sat) g.hover = null; w.classList.remove('hot'); hideTip(); });
+  // a drag that starts on an icon still turns the globe (the controls listen on the canvas under it)
+  i.addEventListener('pointerdown', (e) => { const cv = canvasEl.querySelector('canvas'); if (cv) cv.dispatchEvent(new PointerEvent('pointerdown', e)); });
+  i.addEventListener('wheel', (e) => { const cv = canvasEl.querySelector('canvas'); if (cv) { e.preventDefault(); cv.dispatchEvent(new WheelEvent('wheel', e)); } }, { passive: false });
+  return w;
 }
+// turn each icon along its ground track as it appears on screen: the projected step to its position 20 s later
+function orient() {
+  if (!g.globe) return;
+  for (const s of g.sats) {
+    if (!s.now || !s.ahead || !s.dat) continue;
+    const a = g.globe.getScreenCoords(s.now.lat, s.now.lng, s.now.h / R_E), b = g.globe.getScreenCoords(s.ahead.lat, s.ahead.lng, s.ahead.h / R_E);
+    if (!a || !b || (Math.abs(b.x - a.x) < 1e-3 && Math.abs(b.y - a.y) < 1e-3)) continue;
+    s.dat.el.firstChild.style.transform = `rotate(${(Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2).toFixed(3)}rad)`;
+  }
+}
+let orientQueued = false;
+const orientSoon = () => { if (!orientQueued) { orientQueued = true; requestAnimationFrame(() => { orientQueued = false; orient(); }); } };
 function footprint(lat, lng, hKm) {
   const e = degreesToRadians(MIN_EL), lam = Math.acos((R_E * Math.cos(e)) / (R_E + hKm)) - e; // Earth central angle at 10° elevation
   const φ1 = degreesToRadians(lat), λ1 = degreesToRadians(lng), pts = [];
@@ -167,15 +206,15 @@ function inView(place, ms) {
 }
 function frame() {
   if (!g.sats.length) return;
-  const ms = g.simT, parts = { kineis: [], sentinel1: [] };
+  const ms = g.simT;
   for (const s of g.sats) {
     const p = geo(s, ms);
+    s.now = p; s.ahead = p && geo(s, ms + 20e3);
     if (!p) continue;
-    s.now = p;
-    parts[s.kind].push({ sat: s, lat: p.lat, lng: p.lng, alt: p.h / R_E });
+    if (!s.dat) s.dat = { sat: s, el: satEl(s) };
+    Object.assign(s.dat, { lat: p.lat, lon: p.lng, alt: p.h / R_E });
   }
-  g.parts = parts;
-  if (g.globe) g.globe.particlesData([parts.kineis, parts.sentinel1]);
+  pushHtml(); orientSoon();
   // paths: short trail behind each satellite, coverage rings and uplink lines for the Kineis satellites over our places
   const places = [...placeList(), ...(g.mode === 'replay' ? [BUCHAREST] : [])];
   const seen = new Map();
@@ -219,7 +258,7 @@ function renderPasses() {
   const rows = placeList().map((p) => {
     const v = inView(p, ms)[0], np = nextPass(p.id, 'kineis', ms);
     const cur = v && (g.passes[p.id] || []).find((q) => q.sat === v.sat && q.aos <= ms && q.los >= ms);
-    const now = v ? `<span class="gl-on"><i class="gl-dot" aria-hidden="true"></i><span>${tn('gl_in_view', { sat: v.sat.name, el: Math.round(v.el) })}</span></span>${cur ? `<small>${tn('gl_until', { t: hm(cur.los) })}</small>` : ''}`
+    const now = v ? `<span class="gl-on">${satIcon('kineis')}<span>${tn('gl_in_view', { sat: v.sat.name, el: Math.round(v.el) })}</span></span>${cur ? `<small>${tn('gl_until', { t: hm(cur.los) })}</small>` : ''}`
       : `<span class="muted">${esc(t('gl_none'))}</span>`;
     const next = np ? `<span>${tn('gl_next', { dt: dtStr((np.aos - ms) / 60e3), sat: np.sat.name, el: Math.round(np.max) })}</span><small>${tn('gl_next_at', { t: hm(np.aos) })}</small>`
       : `<span class="muted">${esc(t('gl_next_none', { h: HORIZON_H }))}</span>`;
@@ -228,7 +267,7 @@ function renderPasses() {
   const s1 = (g.passes['constanta-terminal'] || []).filter((p) => p.sat.kind === 'sentinel1' && p.aos > ms).slice(0, 2);
   const s1txt = s1.length ? s1.map((p) => tn('gl_s1_next', { sat: p.sat.name, dt: dtStr((p.aos - ms) / 60e3), t: hm(p.aos), el: Math.round(p.max) })).join('<span class="gl-sep">·</span>') : esc(t('gl_next_none', { h: HORIZON_H }));
   setHTML(el, `<table class="gl-tbl"><thead><tr><th>${esc(t('gl_th_site'))}</th><th>${esc(t('gl_th_now'))}</th><th>${esc(t('gl_th_next'))}</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="gl-s1"><i class="gl-dia" aria-hidden="true"></i><b>${esc(t('gl_s1_row'))}</b><span>${s1txt}</span><span class="gl-note">${esc(t('gl_s1_note'))}</span></div>`);
+    <div class="gl-s1">${satIcon('sentinel1')}<b>${esc(t('gl_s1_row'))}</b><span>${s1txt}</span><span class="gl-note">${esc(t('gl_s1_note'))}</span></div>`);
 }
 function renderFoot() {
   if (!S) return;
@@ -248,7 +287,7 @@ function renderClock() {
   else el.textContent = `${hms} ${t('tz')}`;
 }
 function renderLegend() {
-  setHTML($('#gl-legend'), `<span><i class="gl-dot" aria-hidden="true"></i>${esc(t('gl_lg_kineis'))}</span><span><i class="gl-dia" aria-hidden="true"></i>${esc(t('gl_lg_s1'))}</span>
+  setHTML($('#gl-legend'), `<span>${satIcon('kineis')}${esc(t('gl_lg_kineis'))}</span><span>${satIcon('sentinel1')}${esc(t('gl_lg_s1'))}</span>
     <span><i class="gl-ring" aria-hidden="true"></i>${esc(t('gl_lg_cov'))}</span><span><i class="lg-site gl-lg-site" aria-hidden="true"></i>${esc(t('gl_lg_site'))}</span>`);
 }
 // replay strip: the four computed passes over Bucharest and the box's transmit window, on one time axis
@@ -314,30 +353,21 @@ function buildGlobe() {
     .globeImageUrl('vendor/nasa/blue-marble-2004-11-4096.jpg')
     .showAtmosphere(true).atmosphereColor(C.muted).atmosphereAltitude(0.12)
     .showGraticules(false)
-    .particleLat('lat').particleLng('lng').particleAltitude('alt').particleLabel(() => '')
-    .particlesSize((set) => (set[0]?.sat.kind === 'sentinel1' ? 15 : 10) * dpr).particlesSizeAttenuation(false)
-    .particlesColor((set) => (set[0]?.sat.kind === 'sentinel1' ? C.s1 : C.kineis))
     .pathPoints('pts').pathPointLat((p) => p[0]).pathPointLng((p) => p[1]).pathPointAlt((p) => p[2])
     .pathColor('color').pathStroke((d) => (d.link ? 1 : d.dash ? 1.2 : 1.3)).pathResolution(2)
     .pathDashLength((d) => (d.dash ? (d.link ? 0.04 : 0.012) : 1)).pathDashGap((d) => (d.dash ? (d.link ? 0.03 : 0.01) : 0)).pathDashAnimateTime(0)
     .pathTransitionDuration(0)
-    .htmlElement('el').htmlLat('lat').htmlLng('lon').htmlAltitude(0.005).htmlTransitionDuration(0)
-    .lineHoverPrecision(1.6)
-    .onParticleHover((p) => { g.hover = p || null; canvasEl.style.cursor = p ? 'pointer' : ''; if (!p) hideTip(); else if (g.hoverXY) showSatTip(p.sat, ...g.hoverXY); })
+    .htmlElement('el').htmlLat('lat').htmlLng('lon').htmlAltitude((d) => d.alt ?? 0.005).htmlTransitionDuration(0)
     .onGlobeReady(() => {
       const msg = $('#gl-msg'); if (msg.dataset.t) { msg.hidden = true; delete msg.dataset.t; }
-      // the ground stays hueless (DESIGN.md, Lights Only Rule): Blue Marble drawn in luminance, dimmed under the marks
+      // Blue Marble in its own colours, a little desaturated and darkened so it sits in Graphite Neutral and the
+      // satellite icons and site lights stay the brightest things on the globe (DESIGN.md, Satellite globe)
       const mat = gl.globeMaterial();
       mat.shininess = 4;
-      mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = vec3(0.03) + vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))) * 0.58;'); };
+      mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  diffuseColor.rgb = vec3(0.02) + mix(vec3(lum), diffuseColor.rgb, ${GROUND.sat.toFixed(2)}) * ${GROUND.gain.toFixed(2)} * (1.0 - 0.3 * lum);`); };
       mat.needsUpdate = true;
-      // round Kineis dots and Sentinel-1 diamonds: a texture made with the bundled three.js Texture class
-      const Tex = mat.map?.constructor;
-      if (Tex) {
-        const mk = (shape, col) => { const tx = new Tex(sprite(shape, col, 64)); tx.needsUpdate = true; return tx; };
-        const tk = mk('dot', C.kineis), ts = mk('diamond', C.s1);
-        gl.particlesTexture((set) => (set[0]?.sat.kind === 'sentinel1' ? ts : tk));
-      }
     });
   gl.renderer().setPixelRatio(dpr);
   const ctl = gl.controls();
@@ -345,6 +375,7 @@ function buildGlobe() {
   ctl.minDistance = 140; ctl.maxDistance = 520; ctl.rotateSpeed = 0.6; ctl.zoomSpeed = 0.7;
   ctl.addEventListener('start', () => { ctl.autoRotate = false; clearTimeout(g.idle); });
   ctl.addEventListener('end', () => { clearTimeout(g.idle); if (!reduced.matches && g.mode === 'live') g.idle = setTimeout(() => { ctl.autoRotate = true; }, 30e3); });
+  ctl.addEventListener('change', orientSoon);
   gl.pointOfView({ lat: 38, lng: 30, altitude: 2.15 }, 0);
   g.globe = gl;
   canvasEl.addEventListener('pointermove', (e) => { g.hoverXY = [e.clientX, e.clientY]; if (g.hover) showSatTip(g.hover.sat, e.clientX, e.clientY); });

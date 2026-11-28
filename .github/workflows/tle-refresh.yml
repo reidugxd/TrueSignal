@@ -1,0 +1,71 @@
+# TrueSignal: reimprospateaza zilnic TLE-urile globului cu sateliti (dashboard/web/tle/) de pe CelesTrak.
+# dashboard/tle.py foloseste doar biblioteca standard. Daca CelesTrak nu raspunde sau trimite date stricate,
+# scriptul nu atinge copia buna; jobul iese cu un avertisment, fara eroare, si nu face commit.
+name: TLE refresh
+
+on:
+  schedule:
+    - cron: "15 3 * * *" # zilnic, 03:15 UTC (05:15 ora Romaniei iarna)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tle-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch TLEs from CelesTrak
+        id: fetch
+        run: |
+          if python dashboard/tle.py --force; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::CelesTrak did not answer or sent bad data; the committed TLE copy is kept."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate TLE checksums
+        if: steps.fetch.outputs.ok == 'true'
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "dashboard")
+          import tle
+          for fname, (_, keep, min_n) in tle.FEEDS.items():
+              sats = tle.parse((tle.OUT / fname).read_text(encoding="ascii"))
+              if len(sats) < min_n or (keep and {s[0] for s in sats} != keep):
+                  sys.exit(f"{fname}: {len(sats)} satellites, expected >= {min_n}")
+              print(f"{fname}: {len(sats)} satellites, checksums OK")
+          PY
+
+      - name: Commit and push if changed
+        if: steps.fetch.outputs.ok == 'true'
+        run: |
+          if [ -z "$(git status --porcelain -- dashboard/web/tle)" ]; then
+            echo "TLEs unchanged, nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dashboard/web/tle
+          git commit -m "TLE: daily refresh from CelesTrak ($(date -u +%Y-%m-%dT%H:%MZ))"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          echo "::error::push to main failed"
+          exit 1

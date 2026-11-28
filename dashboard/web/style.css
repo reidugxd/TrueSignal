@@ -355,9 +355,18 @@ pre.json { margin: 8px 0 0; padding: 10px; background: var(--bg); border: 1px so
 .gl-clock small { display: block; font-family: var(--sans); font-size: .75rem; color: var(--faint); text-align: right; }
 .gl-clock { text-align: right; font-size: .8rem; color: var(--muted); padding: 3px 8px; border-radius: 6px; background: color-mix(in srgb, var(--bg) 80%, transparent); }
 .gl-msg { position: absolute; inset: auto 16px 50% 16px; transform: translateY(50%); text-align: center; color: var(--muted); }
-/* legend glyphs: the same shapes the globe draws */
-.gl-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--focus); box-shadow: 0 0 0 1.5px var(--halo); flex: none; }
-.gl-dia { display: inline-block; width: 9px; height: 9px; background: var(--vessel); transform: rotate(45deg); box-shadow: 0 0 0 1.5px var(--halo); flex: none; margin: 0 1px; }
+/* satellite icons on the globe (inline SVG, currentColor); globe.js turns .gl-sat-i along the track */
+.gl-sat { position: relative; width: 0; height: 0; pointer-events: none; }
+.gl-sat-i { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; display: grid; place-items: center; pointer-events: auto; cursor: pointer;
+  color: var(--focus); filter: drop-shadow(0 0 1px #0A0A0B) drop-shadow(0 0 2.5px rgba(10, 10, 11, .75)); }
+.gl-sat.s1 .gl-sat-i { color: var(--vessel); }
+.gl-sat-i svg { display: block; transition: transform .12s ease-out; }
+.gl-sat.hot .gl-sat-i svg { transform: scale(1.3); }
+@media (prefers-reduced-motion: reduce) { .gl-sat-i svg { transition: none; } }
+/* legend and table glyphs: the same icons, smaller */
+.gl-ico { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 12px; flex: none; color: var(--focus); }
+.gl-ico svg { width: 100%; height: 100%; }
+.gl-ico-s1 { color: var(--vessel); }
 .gl-ring { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1.5px dashed var(--focus); flex: none; }
 .gl-legend .lg-site { width: 13px; height: 13px; }
 .gl-lg-site { border-color: var(--alert); border-style: dotted; background: color-mix(in srgb, var(--alert) 22%, transparent); }
@@ -374,7 +383,7 @@ pre.json { margin: 8px 0 0; padding: 10px; background: var(--bg); border: 1px so
 .gl-on { display: inline-flex; align-items: center; gap: 7px; }
 .gl-s1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 16px 12px; border-top: 1px solid var(--rule); font-size: .87rem; }
 .gl-s1 b { font-weight: 600; }
-.gl-s1 .gl-dia { align-self: center; }
+.gl-s1 .gl-ico { align-self: center; }
 .gl-note { flex: 1 0 100%; color: var(--muted); font-size: .8rem; }
 .gl-wait { padding: 12px 16px; color: var(--muted); font-size: .87rem; }
 .gl-foot { padding: 10px 16px 12px; font-size: .8rem; color: var(--muted); display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--rule); }
