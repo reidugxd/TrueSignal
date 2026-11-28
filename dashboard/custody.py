@@ -28,13 +28,15 @@ TXT = {
         "how": "How to check: for each entry, SHA-256 over the previous hash and the entry's JSON (sorted keys, without "
                "`hash`) must equal its `hash`. The first entry starts from 64 zeros.",
         "unknown": "What we do not know",
-        "limits": ["Message time is set at reception (the box has no clock): it can lag a few minutes.",
-                   "In the 23-byte v1 message the position is not signed; only the OSNMA flag is.",
-                   "Temperature is the air at the box, not the core of the product.",
-                   "The door is inferred from the light sensor inside the container.",
+        "limits": ["Message time is the reception time at the satellite pass (the box has no clock): an event can be up to ~15 minutes older.",
+                   "In the 23-byte v1 message the position is not signed; only the OSNMA flag is. Under jamming there is no position: the last authenticated one stands.",
+                   "The hatch (or door) is inferred from the light sensor under the cover.",
+                   "Jamming is the receiver's own indicator and C/N0, not a measurement of the jammer.",
+                   "AIS is unauthenticated public data. Sentinel-1 detections (Global Fishing Watch) arrive 3–5 days after the pass.",
                    "Rejected messages are listed, but their values are not trusted or used."],
-        "events": "Key events", "th": "| # | Time (UTC) | Message | Counter | Temp. (°C) | Door | Position | Custodian | Check |",
+        "events": "Key events", "th": "| # | Time (UTC) | Message | Counter | Hatch | GNSS | Position | AIS | Custodian | Check |",
         "ok_msg": "accepted", "rej_msg": "REJECTED", "trusted": "authenticated", "untrusted": "NOT trusted", "none": "–",
+        "open": "OPEN", "closed": "closed", "jammed": "JAMMED", "gnss_ok": "ok", "nofix": "no fix",
     },
     "ro": {
         "title": "Jurnalul de custodie TrueSignal", "site": "Container", "period": "Perioada", "generated": "Generat",
@@ -45,13 +47,15 @@ TXT = {
         "how": "Cum se verifică: pentru fiecare intrare, SHA-256 peste hash-ul anterior și JSON-ul intrării (chei sortate, "
                "fără `hash`) trebuie să dea `hash`. Prima intrare pornește de la 64 de zerouri.",
         "unknown": "Ce nu știm",
-        "limits": ["Ora mesajului e cea a recepției (cutia nu are ceas): poate întârzia câteva minute.",
-                   "În mesajul v1 de 23 de octeți, poziția nu e semnată; doar indicatorul OSNMA e.",
-                   "Temperatura e a aerului de la cutie, nu din miezul mărfii.",
-                   "Ușa se deduce din senzorul de lumină din container.",
+        "limits": ["Ora mesajului e cea a recepției la trecerea satelitului (cutia nu are ceas): un eveniment poate fi cu până la ~15 minute mai vechi.",
+                   "În mesajul v1 de 23 de octeți, poziția nu e semnată; doar indicatorul OSNMA e. Sub bruiaj nu există poziție: rămâne ultima autentificată.",
+                   "Trapa (sau ușa) se deduce din senzorul de lumină de sub capac.",
+                   "Bruiajul e indicatorul receptorului și C/N0, nu o măsurare a bruiajului.",
+                   "AIS e o dată publică neautentificată. Detecțiile Sentinel-1 (Global Fishing Watch) vin la 3–5 zile după trecere.",
                    "Mesajele respinse sunt listate, dar valorile lor nu sunt de încredere și nu se folosesc."],
-        "events": "Momente cheie", "th": "| # | Ora (UTC) | Mesaj | Contor | Temp. (°C) | Ușa | Poziția | Custodie | Verificare |",
+        "events": "Momente cheie", "th": "| # | Ora (UTC) | Mesaj | Contor | Trapa | GNSS | Poziția | AIS | Custodie | Verificare |",
         "ok_msg": "acceptat", "rej_msg": "RESPINS", "trusted": "autentificată", "untrusted": "NU e de încredere", "none": "–",
+        "open": "DESCHISĂ", "closed": "închisă", "jammed": "BRUIAT", "gnss_ok": "ok", "nofix": "fără fix",
     },
 }
 
@@ -92,7 +96,9 @@ def build_log(df: pd.DataFrame, site: str, now: datetime, lang: str = "en") -> d
             "kineis_reason": event_reason(ev["reason"], d, lang),
             "temperature_c": d.get("temperature") if d.get("verified") is True else None,
             "claimed_temperature_c": d.get("temperature") if d.get("verified") is not True else None,
-            "door": cd.get("door"), "osnma": d.get("osnma"),
+            "door": cd.get("door"), "open": cd.get("open"), "jamming": cd.get("jamming"), "cn0_dbhz": cd.get("cn0_dbhz"),
+            "ais": cd.get("ais"), "ais_distance_nm": cd.get("ais_distance_nm"), "theft_probable": cd.get("theft_probable"),
+            "osnma": d.get("osnma"),
             "reported_position": cd.get("reported_position"), "position_check": cd.get("position_check"),
             "trusted_position": cd.get("trusted_position"), "custodian": cd.get("custody"),
             "cargo_status": (c or {}).get("status"), "cargo_reason": event_reason((c or {}).get("reason"), cd, lang) if c else None,
@@ -132,17 +138,23 @@ def to_markdown(log: dict) -> str:
             why = (e["kineis_reason"] if e["message"] == "rejected" else e["cargo_reason"] or "").split(";")[0]
             L.append(f"- **{e['time'][11:16]}** (#{e['seq']}): {why}")
         L.append("")
-    L += [t["th"], "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    L += [t["th"], "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for e in log["entries"]:
         pos = t["none"]
         if e["reported_position"]:
             p = e["reported_position"]
             pos = f"{p['lat']:.3f}, {p['lon']:.3f} ({t['trusted'] if e['position_check'] == 'ok' else t['untrusted']})"
-        temp = e["temperature_c"] if e["temperature_c"] is not None else (
-            f"~~{e['claimed_temperature_c']}~~" if e["claimed_temperature_c"] is not None else t["none"])
+        elif e["message"] == "accepted":
+            last = next((x["trusted_position"] for x in reversed(log["entries"][:e["seq"] - 1]) if x.get("trusted_position")), None)
+            pos = f"{t['nofix']}" + (f" (→ {last['lat']:.3f}, {last['lon']:.3f} · {last['time'][11:16]})" if last else "")
         msg = t["ok_msg"] if e["message"] == "accepted" else t["rej_msg"]
+        hatch = t["none"] if e["open"] is None else (t["open"] if e["open"] else t["closed"])
+        gnss = t["none"] if e["jamming"] is None else (f"{t['jammed']} ({e['cn0_dbhz']} dB-Hz)" if e["jamming"] else t["gnss_ok"])
+        ais = e["ais"] or t["none"]
+        if e["ais_distance_nm"] is not None and e["ais"] == "contradicts":
+            ais += f" ({e['ais_distance_nm']} NM)"
         check = (e["cargo_reason"] if e["message"] == "accepted" else e["kineis_reason"]) or t["none"]
-        L.append(f"| {e['seq']} | {e['time'][11:16]} | {msg} | {e['counter']} | {temp} | {e['door'] or t['none']} | {pos} | "
+        L.append(f"| {e['seq']} | {e['time'][11:16]} | {msg} | {e['counter']} | {hatch} | {gnss} | {pos} | {ais} | "
                  f"{e['custodian'] or t['none']} | {str(check).replace('|', '/')} |")
     L += ["", f"## {t['unknown']}", ""] + [f"- {x}" for x in log["unknown"]] + [""]
     return "\n".join(L)

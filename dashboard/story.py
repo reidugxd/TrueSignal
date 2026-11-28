@@ -29,41 +29,64 @@ STEP_META = {
         "respond": {"pieces": ["analysis"], "show": ["scada", "box", "time"], "export": "nis2"},
     },
     "cargo": {
-        "normal": {"pieces": [], "show": ["signed"]},
-        "attack": {"pieces": [], "show": ["screen", "reported", "bands"], "hide_verdict": True},
-        "detect": {"pieces": ["sensor", "box", "analysis"], "show": ["signed", "claimed", "reported", "trusted", "bands", "route"]},
-        "respond": {"pieces": ["analysis"], "show": ["signed", "claimed", "trusted", "without", "bands", "route"], "export": "custody"},
+        "normal": {"pieces": [], "show": ["route", "fix", "ais", "lanes_box"]},
+        "attack": {"pieces": [], "show": ["route", "ais_screen"], "hide_verdict": True},
+        "detect": {"pieces": ["sensor", "box", "analysis"], "show": ["route", "fix", "ais", "last", "lanes_box"]},
+        "respond": {"pieces": ["analysis"], "show": ["route", "fix", "ais", "last", "s1", "lanes_box"], "export": "custody"},
     },
 }
 
 TEXT = {
     "en": {
-        "title_wind": "Mihai's night", "sub_wind": "Wind farm in Dobrogea · remote monitoring blinded, GPS time spoofed",
-        "title_cargo": "Ana's container", "sub_cargo": "Frozen cargo at -18 °C · Constanța → Istanbul",
-        "step_normal": "Normal", "step_attack": "Attack", "step_detect": "Detection", "step_respond": "Response",
-        "simulated": "SIMULATED", "simulated_long": "Simulated scenario. Real: the signed message format, the Kineis decoder, the checks and the verdict.",
-        "without": "Without TrueSignal", "with": "With TrueSignal", "verdict": "Verdict", "screen": "What the screen says",
-        "open_full": "Open the full dashboard", "prev": "Back", "next": "Next", "step_of": "Step {n} of {m}",
-        "nis2": "NIS2 early warning (draft)", "custody_md": "Custody log (Markdown)", "custody_json": "Custody log (JSON)",
-        "piece_sensor": "GNSS integrity sensor", "piece_box": "Signed field box", "piece_analysis": "Analysis layer",
-        "piece_sensor_sub": "Galileo OSNMA, interference", "piece_box_sub": "HMAC, counter, Kineis satellite",
+        "title_wind": "Mihai's night",
+        "sub_wind": "Wind farm in Dobrogea · remote monitoring blinded, GPS time spoofed",
+        "step_normal": "Normal",
+        "step_attack": "Attack",
+        "step_detect": "Detection",
+        "step_respond": "Response",
+        "simulated": "SIMULATED",
+        "simulated_long": "Simulated scenario. Real: the signed message format, the Kineis decoder, the checks and the verdict.",
+        "without": "Without TrueSignal",
+        "with": "With TrueSignal",
+        "verdict": "Verdict",
+        "screen": "What the screen says",
+        "open_full": "Open the full dashboard",
+        "prev": "Back",
+        "next": "Next",
+        "step_of": "Step {n} of {m}",
+        "nis2": "NIS2 early warning (draft)",
+        "custody_md": "Custody log (Markdown)",
+        "custody_json": "Custody log (JSON)",
+        "piece_sensor": "GNSS integrity sensor",
+        "piece_box": "Signed field box",
+        "piece_analysis": "Analysis layer",
+        "piece_sensor_sub": "Galileo OSNMA, interference",
+        "piece_box_sub": "HMAC, counter, Kineis satellite",
         "piece_analysis_sub": "correlation, verdict, response, evidence",
         "no_data": "No story data yet. Run drill/run_stories.sh, then reload.",
-        "no_alarm": "No alarm", "st_ok": "OK", "st_warning": "WARNING", "st_alert": "ALERT", "st_unknown": "UNKNOWN",
-        "ch_frozen": "last value still on screen", "ch_time_none": "Nobody checks the station's GPS clock. The drift raises no error.",
-        "ch_screen": "what the tracker shows", "ch_rejected": "rejected", "ch_arrival": "≈ {v} °C on arrival ({t})",
-        "ch_trusted_at": "last trusted {t}", "ch_on_land": "on land", "brand_sub": "Use-case story",
-        "nav_sites": "Sites", "nav_watch": "Watch", "nav_story": "Story", "case_wind": "Mihai · wind farm", "case_cargo": "Ana · cargo",
+        "no_alarm": "No alarm",
+        "st_ok": "OK",
+        "st_warning": "WARNING",
+        "st_alert": "ALERT",
+        "st_unknown": "UNKNOWN",
+        "ch_frozen": "last value still on screen",
+        "ch_time_none": "Nobody checks the station's GPS clock. The drift raises no error.",
+        "brand_sub": "Use-case story",
+        "nav_sites": "Sites",
+        "nav_watch": "Watch",
+        "nav_story": "Story",
+        "case_wind": "Mihai · wind farm",
         "time_utc": "UTC",
-        # chart labels
-        "ch_power": "Export power (MW)", "ch_scada": "SCADA reports", "ch_box": "Signed field box", "ch_time": "GPS time − Galileo OSNMA time (µs)",
-        "ch_warn": "warning 1 µs", "ch_alert": "alert 10 µs", "ch_silent": "SCADA silent", "ch_holdover": "station clock on holdover",
-        "ch_temp": "Air temperature in the container (°C)", "ch_signed": "Signed (accepted)", "ch_claimed": "Fake “-18 °C” (rejected)",
-        "ch_limit": "-15 °C: limit of brief rises (Dir. 89/108/EEC)", "ch_without": "Without TrueSignal (no one acts)",
-        "ch_door": "door open", "ch_power_off": "reefer power off", "ch_spoof": "GNSS spoofed",
-        "map_route": "True route", "map_reported": "Position the box reports", "map_trusted": "Last trusted position",
-        "map_land": "Land", "map_sea": "Black Sea",
-        # wind story
+        "ch_power": "Export power (MW)",
+        "ch_scada": "SCADA reports",
+        "ch_box": "Signed field box",
+        "ch_time": "GPS time − Galileo OSNMA time (µs)",
+        "ch_warn": "warning 1 µs",
+        "ch_alert": "alert 10 µs",
+        "ch_silent": "SCADA silent",
+        "ch_holdover": "station clock on holdover",
+        "map_land": "Land",
+        "map_sea": "Black Sea",
         "wind_normal_h": "{t} · All normal at the wind farm.",
         "wind_normal_b": ["SCADA reports {n} of {n} turbines, about {mw} MW.",
                           "The signed field box, on its own satellite path, says the same: {box} MW.",
@@ -82,52 +105,102 @@ TEXT = {
                            "The field team is sent; the SCADA link is isolated and checked.",
                            "The signed timeline becomes the NIS2 early warning, due within 24 hours (OUG 155/2024, art. 15)."],
         "wind_respond_n": "GPS stays spoofed ({us} µs by now); the station no longer uses it.",
-        # cargo story
-        "cargo_normal_h": "{t} · Frozen meat at {temp} °C waits in the Constanța reefer yard.",
-        "cargo_normal_b": ["Every 15 minutes the box on the container sends signed values: temperature, door, position.",
-                           "The position is checked with Galileo OSNMA. A short defrost cycle at 00:00 (to ~-16 °C) is normal."],
-        "cargo_attack_h": "{t} · Four things happen overnight and at sea. An ordinary tracker sees none of them.",
-        "cargo_attack_b": ["{door}: the door opens for {door_min} minutes in the terminal, outside any planned stop.",
-                           "{off}: the reefer unit loses power. The air warms about 1 °C an hour.",
-                           "{fake}: fake “-18 °C, all normal” messages start to arrive.",
-                           "{spoof}: GNSS is spoofed. The container “jumps” onto land west of Eforie, then circles (the pattern Spire reported east of Constanța in spring 2025)."],
-        "cargo_attack_w": "The tracker says -18 °C, door closed. The map shows a glitch on land.",
-        "cargo_detect_h": "{t} · TrueSignal separates what is signed from what is claimed.",
-        "cargo_detect_b": ["Door: the opening at {door} is recorded as a custody break, while the terminal had custody.",
-                           "Fake messages: rejected, {hmac} with a wrong signature and {replay} old message sent again.",
-                           "Temperature: the signed values rise for an hour (+{rate} °C/h). Warning at {trend}: is the unit still cooling?",
-                           "Position: OSNMA failed at the box, plus a {kn}-knot jump onto land. Position not trusted; the last trusted one is at sea."],
-        "cargo_respond_h": "{t} · The cargo is saved, and the log proves it.",
-        "cargo_respond_b": ["{call}: Ana calls the vessel. {on}: the crew finds the unit unplugged and reconnects it.",
-                            "The signed temperature peaks at {peak} °C and never goes above -15 °C.",
-                            "Without TrueSignal: about {arr} °C on arrival at {arrival}, and the cargo is rejected.",
-                            "The custody log lists every message, its signature, counter, position status and custodian, in a hash chain. The seal is checked at Istanbul because of the door opening."],
+        "title_cargo": "Ana's wheat",
+        "sub_cargo": "30,000 t on a bulk carrier · Constanța → Bosphorus · theft at sea, ship to ship",
+        "case_cargo": "Ana · wheat at sea",
+        "lane_ais": "AIS (what the vessel says)",
+        "lane_tracker": "Ordinary GNSS tracker",
+        "lane_cn0": "GNSS C/N0 at the box (dB-Hz)",
+        "lane_hatch": "Hatch of hold 3",
+        "lane_kineis": "Signed Kineis messages",
+        "b_ais_on": "on",
+        "b_ais_off": "off",
+        "b_ais_spoof": "on, false position",
+        "b_ais_screen": "on",
+        "b_lost": "signal lost",
+        "b_open": "open",
+        "b_jam": "jammed",
+        "b_ok": "tracking",
+        "b_spoof_caught": "contradicts the box",
+        "map_route": "Planned route",
+        "map_fix": "Authenticated position (box)",
+        "map_ais": "AIS position",
+        "map_ais_bad": "AIS, false",
+        "map_last": "last authenticated {t}",
+        "map_s1": "Sentinel-1 {t}: 2 vessels without AIS (published 3–5 days later)",
+        "map_meet": "meeting point",
+        "map_onscreen": "AIS track on screen",
+        "cargo_normal_h": "{t} · 30,000 t of Ana's wheat sail from Constanța towards the Bosphorus.",
+        "cargo_normal_b": ["The box on the hatch cover of hold 3, sealed by the surveyor, reports at every Kineis satellite pass: hatch closed, position authenticated by Galileo OSNMA.",
+                           "The vessel's AIS agrees with the authenticated position. GNSS signal normal: C/N0 {cn0} dB-Hz."],
+        "cargo_attack_h": "{t} · Night, about 40 NM east of Constanța: the vessel goes dark.",
+        "cargo_attack_b": ["{divert}: it leaves the planned route.",
+                           "{aisoff}: AIS off. {spoof}: AIS back on, but false: it shows the vessel still heading south.",
+                           "{jamt}: a GNSS jammer on board blinds every ordinary tracker.",
+                           "{crane}: a crane vessel without AIS comes alongside. The same pattern moved grain in the Black Sea in 2022–2024: AIS off, cargo transferred at sea."],
+        "cargo_attack_w": "An AIS track on route and a tracker that “lost signal”. Nothing alarming.",
+        "cargo_detect_h": "{t} · TrueSignal: probable theft in progress.",
+        "cargo_detect_b": ["Position: at {chk} the box's authenticated position is {nm} NM from what AIS says. AIS is false.",
+                           "Jamming: C/N0 drops to {cn0j} dB-Hz, the jamming indicator to {jam}/255. No fix, so the last authenticated position stands: {last}.",
+                           "Hatch: open at sea, reported at the {hatch} pass. The alarm is signed and goes over Kineis (~400 MHz), a band a typical GPS/GSM jammer does not cover. It leaves at the next satellite pass, about 13 minutes later.",
+                           "Analysis: hatch open + jamming + false AIS = probable theft, high confidence."],
+        "cargo_respond_h": "{t} · Ana has evidence, not suspicions.",
+        "cargo_respond_b": ["{call}: Ana alerts the charterer and the insurer; {cg}: the Romanian Coast Guard, with the last authenticated position [example].",
+                            "The custody log shows the hatch open at sea from {hatch} to {hatch_end}, GNSS jammed, AIS false, every message signed and numbered.",
+                            "Days later, Sentinel-1 (pass {s1}) shows two vessels without AIS at that spot (Global Fishing Watch, 3–5 days delay).",
+                            "Without TrueSignal: the {tons} t shortage (~€{eur} m at €{p0}–{p1}/t, to verify) shows up at discharge and is blamed on the draft survey."],
+        "cargo_respond_n": "We do not stop the theft. We shorten the time to react and hand over the proof.",
     },
     "ro": {
-        "title_wind": "Noaptea lui Mihai", "sub_wind": "Parc eolian în Dobrogea · monitorizare orbită, timp GPS falsificat",
-        "title_cargo": "Containerul Anei", "sub_cargo": "Marfă congelată la -18 °C · Constanța → Istanbul",
-        "step_normal": "Normal", "step_attack": "Atac", "step_detect": "Detecție", "step_respond": "Răspuns",
-        "simulated": "SIMULAT", "simulated_long": "Scenariu simulat. Real: formatul semnat al mesajului, decodorul Kineis, verificările și verdictul.",
-        "without": "Fără TrueSignal", "with": "Cu TrueSignal", "verdict": "Verdict", "screen": "Ce arată ecranul",
-        "open_full": "Deschide dashboard-ul complet", "prev": "Înapoi", "next": "Înainte", "step_of": "Pasul {n} din {m}",
-        "nis2": "Avertizare timpurie NIS2 (ciornă)", "custody_md": "Jurnal de custodie (Markdown)", "custody_json": "Jurnal de custodie (JSON)",
-        "piece_sensor": "Senzor GNSS de integritate", "piece_box": "Cutie de teren semnată", "piece_analysis": "Stratul de analiză",
-        "piece_sensor_sub": "Galileo OSNMA, interferență", "piece_box_sub": "HMAC, contor, satelit Kineis",
+        "title_wind": "Noaptea lui Mihai",
+        "sub_wind": "Parc eolian în Dobrogea · monitorizare orbită, timp GPS falsificat",
+        "step_normal": "Normal",
+        "step_attack": "Atac",
+        "step_detect": "Detecție",
+        "step_respond": "Răspuns",
+        "simulated": "SIMULAT",
+        "simulated_long": "Scenariu simulat. Real: formatul semnat al mesajului, decodorul Kineis, verificările și verdictul.",
+        "without": "Fără TrueSignal",
+        "with": "Cu TrueSignal",
+        "verdict": "Verdict",
+        "screen": "Ce arată ecranul",
+        "open_full": "Deschide dashboard-ul complet",
+        "prev": "Înapoi",
+        "next": "Înainte",
+        "step_of": "Pasul {n} din {m}",
+        "nis2": "Avertizare timpurie NIS2 (ciornă)",
+        "custody_md": "Jurnal de custodie (Markdown)",
+        "custody_json": "Jurnal de custodie (JSON)",
+        "piece_sensor": "Senzor GNSS de integritate",
+        "piece_box": "Cutie de teren semnată",
+        "piece_analysis": "Stratul de analiză",
+        "piece_sensor_sub": "Galileo OSNMA, interferență",
+        "piece_box_sub": "HMAC, contor, satelit Kineis",
         "piece_analysis_sub": "corelare, verdict, răspuns, dovezi",
         "no_data": "Încă nu sunt date pentru poveste. Rulează drill/run_stories.sh, apoi reîncarcă.",
-        "no_alarm": "Nicio alarmă", "st_ok": "OK", "st_warning": "AVERTIZARE", "st_alert": "ALERTĂ", "st_unknown": "NECUNOSCUT",
-        "ch_frozen": "ultima valoare rămâne pe ecran", "ch_time_none": "Nimeni nu verifică ceasul GPS al stației. Alunecarea nu dă nicio eroare.",
-        "ch_screen": "ce arată trackerul", "ch_rejected": "respins", "ch_arrival": "≈ {v} °C la sosire ({t})",
-        "ch_trusted_at": "ultima de încredere {t}", "ch_on_land": "pe uscat", "brand_sub": "Povestea unui use case",
-        "nav_sites": "Locuri", "nav_watch": "Urmărire", "nav_story": "Poveste", "case_wind": "Mihai · parc eolian", "case_cargo": "Ana · marfă",
+        "no_alarm": "Nicio alarmă",
+        "st_ok": "OK",
+        "st_warning": "AVERTIZARE",
+        "st_alert": "ALERTĂ",
+        "st_unknown": "NECUNOSCUT",
+        "ch_frozen": "ultima valoare rămâne pe ecran",
+        "ch_time_none": "Nimeni nu verifică ceasul GPS al stației. Alunecarea nu dă nicio eroare.",
+        "brand_sub": "Povestea unui use case",
+        "nav_sites": "Locuri",
+        "nav_watch": "Urmărire",
+        "nav_story": "Poveste",
+        "case_wind": "Mihai · parc eolian",
         "time_utc": "UTC",
-        "ch_power": "Puterea exportată (MW)", "ch_scada": "SCADA raportează", "ch_box": "Cutia de teren semnată", "ch_time": "Timpul GPS − timpul Galileo OSNMA (µs)",
-        "ch_warn": "avertizare 1 µs", "ch_alert": "alertă 10 µs", "ch_silent": "SCADA tace", "ch_holdover": "ceasul stației pe rezervă",
-        "ch_temp": "Temperatura aerului din container (°C)", "ch_signed": "Semnat (acceptat)", "ch_claimed": "„-18 °C” fals (respins)",
-        "ch_limit": "-15 °C: limita creșterilor scurte (Dir. 89/108/CEE)", "ch_without": "Fără TrueSignal (nimeni nu intervine)",
-        "ch_door": "ușa deschisă", "ch_power_off": "fără alimentare", "ch_spoof": "GNSS falsificat",
-        "map_route": "Traseul real", "map_reported": "Poziția raportată de cutie", "map_trusted": "Ultima poziție de încredere",
-        "map_land": "Uscat", "map_sea": "Marea Neagră",
+        "ch_power": "Puterea exportată (MW)",
+        "ch_scada": "SCADA raportează",
+        "ch_box": "Cutia de teren semnată",
+        "ch_time": "Timpul GPS − timpul Galileo OSNMA (µs)",
+        "ch_warn": "avertizare 1 µs",
+        "ch_alert": "alertă 10 µs",
+        "ch_silent": "SCADA tace",
+        "ch_holdover": "ceasul stației pe rezervă",
+        "map_land": "Uscat",
+        "map_sea": "Marea Neagră",
         "wind_normal_h": "{t} · Totul e normal la parcul eolian.",
         "wind_normal_b": ["SCADA raportează {n} din {n} turbine, aproximativ {mw} MW.",
                           "Cutia de teren semnată, pe calea ei prin satelit, spune același lucru: {box} MW.",
@@ -146,25 +219,51 @@ TEXT = {
                            "Echipa de teren pleacă; legătura SCADA e izolată și verificată.",
                            "Cronologia semnată devine avertizarea timpurie NIS2, de trimis în 24 de ore (OUG 155/2024, art. 15)."],
         "wind_respond_n": "GPS-ul rămâne falsificat ({us} µs acum); stația nu-l mai folosește.",
-        "cargo_normal_h": "{t} · Carnea congelată, la {temp} °C, așteaptă în curtea frigorifică din Constanța.",
-        "cargo_normal_b": ["La 15 minute, cutia de pe container trimite valori semnate: temperatura, ușa, poziția.",
-                           "Poziția e verificată cu Galileo OSNMA. Un ciclu scurt de dezghețare la 00:00 (până la ~-16 °C) e normal."],
-        "cargo_attack_h": "{t} · Patru lucruri se întâmplă noaptea și pe mare. Un tracker obișnuit nu vede niciunul.",
-        "cargo_attack_b": ["{door}: ușa se deschide {door_min} minute în terminal, în afara oricărei opriri planificate.",
-                           "{off}: unitatea frigorifică rămâne fără alimentare. Aerul se încălzește cu ~1 °C pe oră.",
-                           "{fake}: încep să sosească mesaje false „-18 °C, totul normal”.",
-                           "{spoof}: GNSS-ul e falsificat. Containerul „sare” pe uscat, la vest de Eforie, apoi se învârte în cerc (tiparul raportat de Spire la est de Constanța, în primăvara 2025)."],
-        "cargo_attack_w": "Trackerul spune -18 °C, ușa închisă. Harta arată o eroare pe uscat.",
-        "cargo_detect_h": "{t} · TrueSignal desparte ce e semnat de ce e doar pretins.",
-        "cargo_detect_b": ["Ușa: deschiderea de la {door} e înregistrată ca rupere a custodiei, cât terminalul avea custodia.",
-                           "Mesajele false: respinse, {hmac} cu semnătura greșită și {replay} mesaj vechi trimis din nou.",
-                           "Temperatura: valorile semnate urcă de o oră (+{rate} °C/h). Avertizare la {trend}: mai răcește unitatea?",
-                           "Poziția: OSNMA a eșuat la cutie, plus un salt de {kn} noduri pe uscat. Poziția nu e de încredere; ultima de încredere e pe mare."],
-        "cargo_respond_h": "{t} · Marfa e salvată, iar jurnalul o dovedește.",
-        "cargo_respond_b": ["{call}: Ana sună nava. {on}: echipajul găsește unitatea deconectată și o reconectează.",
-                            "Temperatura semnată atinge maximum {peak} °C și nu trece niciodată de -15 °C.",
-                            "Fără TrueSignal: aproximativ {arr} °C la sosire, la {arrival}, iar marfa e respinsă.",
-                            "Jurnalul de custodie arată fiecare mesaj, semnătura, contorul, starea poziției și custodia, într-un lanț de hash-uri. Sigiliul se verifică la Istanbul, din cauza ușii deschise."],
+        "title_cargo": "Grâul Anei",
+        "sub_cargo": "30.000 t pe un vrachier · Constanța → Bosfor · furt pe mare, de la navă la navă",
+        "case_cargo": "Ana · grâu pe mare",
+        "lane_ais": "AIS (ce spune nava)",
+        "lane_tracker": "Tracker GNSS obișnuit",
+        "lane_cn0": "C/N0 GNSS la cutie (dB-Hz)",
+        "lane_hatch": "Trapa magaziei 3",
+        "lane_kineis": "Mesaje Kineis semnate",
+        "b_ais_on": "pornit",
+        "b_ais_off": "oprit",
+        "b_ais_spoof": "pornit, poziție falsă",
+        "b_ais_screen": "pornit",
+        "b_lost": "semnal pierdut",
+        "b_open": "deschisă",
+        "b_jam": "bruiat",
+        "b_ok": "urmărește",
+        "b_spoof_caught": "contrazice cutia",
+        "map_route": "Ruta planificată",
+        "map_fix": "Poziția autentificată (cutia)",
+        "map_ais": "Poziția AIS",
+        "map_ais_bad": "AIS, fals",
+        "map_last": "ultima autentificată {t}",
+        "map_s1": "Sentinel-1 {t}: 2 nave fără AIS (publicat după 3–5 zile)",
+        "map_meet": "punctul de întâlnire",
+        "map_onscreen": "traseul AIS de pe ecran",
+        "cargo_normal_h": "{t} · 30.000 t din grâul Anei pleacă din Constanța spre Bosfor.",
+        "cargo_normal_b": ["Cutia de pe capacul magaziei 3, sigilată de inspector, raportează la fiecare trecere a satelitului Kineis: trapa închisă, poziția autentificată prin Galileo OSNMA.",
+                           "AIS-ul navei se potrivește cu poziția autentificată. Semnal GNSS normal: C/N0 {cn0} dB-Hz."],
+        "cargo_attack_h": "{t} · Noaptea, la ~40 NM est de Constanța, nava dispare.",
+        "cargo_attack_b": ["{divert}: părăsește ruta planificată.",
+                           "{aisoff}: AIS oprit. {spoof}: AIS-ul revine, dar fals: arată nava mergând în continuare spre sud.",
+                           "{jamt}: un bruiaj GNSS de la bord orbește orice tracker obișnuit.",
+                           "{crane}: o navă cu macara, fără AIS, acostează alături. Tot așa a fost mutat grâu în Marea Neagră în 2022–2024: AIS oprit, marfă transbordată pe mare."],
+        "cargo_attack_w": "Un traseu AIS pe rută și un tracker care „a pierdut semnalul”. Nimic alarmant.",
+        "cargo_detect_h": "{t} · TrueSignal: furt probabil în curs.",
+        "cargo_detect_b": ["Poziția: la {chk}, poziția autentificată a cutiei e la {nm} NM de ce spune AIS-ul. AIS-ul e fals.",
+                           "Bruiajul: C/N0 cade la {cn0j} dB-Hz, indicatorul de bruiaj urcă la {jam}/255. Fără fix, rămâne ultima poziție autentificată: {last}.",
+                           "Trapa: deschisă pe mare, raportată la trecerea de la {hatch}. Alarma e semnată și pleacă prin Kineis (~400 MHz), o bandă pe care un bruiaj GPS/GSM tipic nu o acoperă. Pleacă la următoarea trecere a satelitului, cam 13 minute mai târziu.",
+                           "Analiza: trapă deschisă + bruiaj + AIS fals = furt probabil, încredere mare."],
+        "cargo_respond_h": "{t} · Ana are dovezi, nu bănuieli.",
+        "cargo_respond_b": ["{call}: Ana anunță navlositorul și asigurătorul; {cg}: Garda de Coastă, cu ultima poziție autentificată [exemplu].",
+                            "Jurnalul de custodie arată trapa deschisă pe mare de la {hatch} la {hatch_end}, GNSS bruiat, AIS fals, fiecare mesaj semnat și numerotat.",
+                            "După câteva zile, Sentinel-1 (trecerea de la {s1}) arată două nave fără AIS exact acolo (Global Fishing Watch, întârziere 3–5 zile).",
+                            "Fără TrueSignal: lipsa de {tons} t (~{eur} mil. € la {p0}–{p1} €/t, de verificat) apare la descărcare și e pusă pe seama cântăririi (draft survey)."],
+        "cargo_respond_n": "Nu oprim furtul. Scurtăm timpul până la reacție și dăm dovada.",
     },
 }
 
@@ -195,6 +294,16 @@ def _fmt(v, **kw):
     return v.format(**kw)
 
 
+def _known_at(df: pd.DataFrame, at: datetime) -> pd.DataFrame:
+    """Ce se stia la ora `at`: evenimentele de pana atunci, fara dovezile publicate mai tarziu (`details.available_at`,
+    de exemplu o trecere Sentinel-1 pe care GFW o publica dupa 3-5 zile)."""
+    if df.empty:
+        return df
+    iso = at.strftime("%Y-%m-%dT%H:%M:%SZ")
+    avail = df["details"].map(lambda d: (d or {}).get("available_at") or "")
+    return df[(df["time"] <= at) & ((avail == "") | (avail <= iso))]
+
+
 def _rows(df: pd.DataFrame, src: str) -> list[dict]:
     return df[df["source"] == src].to_dict("records") if not df.empty else []
 
@@ -215,7 +324,7 @@ def build_story(repo: Path, case: str, lang: str = "en") -> dict:
     steps = []
     for s in meta["steps"]:
         at = pd.Timestamp(s["at"]).to_pydatetime()
-        cut = df[df["time"] <= at]
+        cut = _known_at(df, at)
         v = site_verdict(cut, site, at, STALE_DEFAULT_MIN, present_only=True)
         corrs = correlate(cut, site, at)
         steps.append({"id": s["id"], "at": s["at"], "status": v["status"],
@@ -269,46 +378,47 @@ def _texts_wind(T, meta, df, steps, lang) -> dict:
 # ---------------------------------------------------------------- marfa
 
 def _series_cargo(df: pd.DataFrame) -> dict:
-    signed, claimed, positions = [], [], []
     cargo = {_iso(e["time"]): e for e in _rows(df, "cargo")}
+    msgs = []
     for e in _rows(df, "kineis"):
         d, t = e["details"], _iso(e["time"])
-        if d.get("verified") is True:
-            c = cargo.get(t) or {}
-            cd = c.get("details") or {}
-            signed.append({"t": t, "temp": d.get("temperature"), "status": c.get("status", "unknown"),
-                           "door": cd.get("door"), "osnma": d.get("osnma"), "kineis": e["status"]})
-            if cd.get("reported_position"):
-                positions.append({"t": t, **cd["reported_position"], "trusted": cd.get("position_check") == "ok",
-                                  "trusted_pos": cd.get("trusted_position")})
-        else:
-            kind = "replay" if "replay" in (d.get("reason_en") or "").lower() else "hmac"
-            claimed.append({"t": t, "temp": d.get("temperature"), "kind": kind})
-    return {"signed": signed, "claimed": claimed, "positions": positions}
+        c = cargo.get(t) or {}
+        cd = c.get("details") or {}
+        msgs.append({"t": t, "verified": d.get("verified") is True, "cn0": d.get("potentiometer"), "jam": d.get("sound"),
+                     "open": bool(cd.get("open")), "jamming": bool(cd.get("jamming")), "fix": bool(cd.get("fix")),
+                     "lat": e.get("lat") if cd.get("fix") else None, "lon": e.get("lon") if cd.get("fix") else None,
+                     "ais": cd.get("ais"), "ais_nm": cd.get("ais_distance_nm"), "status": c.get("status", "unknown"),
+                     "theft": bool(cd.get("theft_probable"))})
+    s1 = [{"t": _iso(e["time"]), "available_at": (e["details"] or {}).get("available_at"),
+           "positions": (e["details"] or {}).get("without_ais_positions") or []} for e in _rows(df, "maritime")]
+    return {"msgs": msgs, "s1": s1}
 
 
 def _texts_cargo(T, meta, df, steps, lang) -> dict:
     s = _series_cargo(df)
-    trend = next((e for e in _rows(df, "cargo") if (e["details"] or {}).get("trend_c_per_h")), None)
-    jump = max((e["details"].get("speed_kn") or 0 for e in _rows(df, "cargo")
-                if e["details"].get("position_check") == "untrusted"), default=0)
-    peak = max((x["temp"] for x in s["signed"] if x["temp"] is not None and x["t"] >= meta["power_off"]), default=None)
-    door_min = round((pd.Timestamp(meta["door"][1]) - pd.Timestamp(meta["door"][0])).total_seconds() / 60)
+    m = s["msgs"]
+    chk = next((x for x in m if x["ais"] == "contradicts"), None)
+    jam = next((x for x in m if x["jamming"]), None)
+    hatch = next((x for x in m if x["open"]), None)
+    hatch_end = next((x for x in m if hatch and x["t"] > hatch["t"] and not x["open"]), None)
+    last = [x for x in m if x["fix"] and jam and x["t"] < jam["t"]]
+    lo, hi = meta["eur_per_t"]
     out = {}
     for st in steps:
         at, sid = st["at"], st["id"]
-        temps = [x["temp"] for x in s["signed"] if x["t"] <= at]
-        claimed = [x for x in s["claimed"] if x["t"] <= at]
-        kw = {"t": _hm(at), "temp": _num(temps[-1] if temps else -18, lang),
-              "door": _hm(meta["door"][0]), "door_min": door_min, "off": _hm(meta["power_off"]),
-              "fake": _hm(s["claimed"][0]["t"]) if s["claimed"] else "–", "spoof": _hm(meta["spoof"][0]),
-              "hmac": sum(1 for x in claimed if x["kind"] == "hmac"), "replay": sum(1 for x in claimed if x["kind"] == "replay"),
-              "rate": _num(trend["details"]["trend_c_per_h"], lang) if trend else "–", "trend": _hm(_iso(trend["time"])) if trend else "–",
-              "kn": f"{jump:.0f}", "call": _hm(meta["call_at"]), "on": _hm(meta["power_on"]),
-              "peak": _num(peak, lang) if peak is not None else "–", "arr": _num(meta["without"][-1]["temperature"], lang, 0),
-              "arrival": _hm(meta["arrival"])}
+        seen = [x for x in m if x["t"] <= at and x["cn0"] is not None]
+        kw = {"t": _hm(at), "cn0": seen[-1]["cn0"] if seen else "–", "divert": _hm(meta["divert_at"]),
+              "aisoff": _hm(meta["ais_off"][0]), "spoof": _hm(meta["ais_spoof"][0]), "jam": jam["jam"] if jam else "–", "jamt": _hm(meta["jam"][0]),
+              "crane": _hm(meta["crane"][0]), "chk": _hm(chk["t"]) if chk else "–",
+              "nm": _num(chk["ais_nm"], lang, 0) if chk else "–", "cn0j": jam["cn0"] if jam else "–",
+              "last": (f"{last[-1]['lat']:.3f}, {last[-1]['lon']:.3f} · {_hm(last[-1]['t'])}" if last else "–"),
+              "hatch": _hm(hatch["t"]) if hatch else "–", "hatch_end": _hm(hatch_end["t"]) if hatch_end else "–",
+              "call": _hm(meta["call_at"]), "cg": _hm(meta["coast_guard_at"]), "s1": _hm(meta["s1_pass"]),
+              "tons": f"{meta['tons']:,}".replace(",", "." if lang == "ro" else ","),
+              "eur": f"{meta['tons'] * lo / 1e6:.1f}–{meta['tons'] * hi / 1e6:.1f}".replace(".", "," if lang == "ro" else "."),
+              "p0": lo, "p1": hi}
         out[sid] = {"headline": _fmt(T[f"cargo_{sid}_h"], **kw), "beats": _fmt(T[f"cargo_{sid}_b"], **kw),
-                    "without": T.get(f"cargo_{sid}_w"), "note": None}
+                    "without": T.get(f"cargo_{sid}_w"), "note": _fmt(T[f"cargo_{sid}_n"], **kw) if f"cargo_{sid}_n" in T else None}
     return out
 
 

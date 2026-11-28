@@ -660,7 +660,8 @@ def build_site(df, site: str, now: datetime, verdict: dict, event_fn) -> dict:
         e = event_fn(ev)
         if ev["source"] == "cargo":  # containerul (loc mobil): verificarea marfii pe fiecare mesaj semnat
             cargo.append({"time": e["time"], "status": ev["status"], "temperature": _f(d.get("temperature")),
-                          "door": d.get("door"), "light": _f(d.get("light")), "position_check": d.get("position_check"),
+                          "door": "open" if d.get("open") else d.get("door", "closed"), "light": _f(d.get("light")),
+                          "jamming": d.get("jamming"), "ais": d.get("ais"), "position_check": d.get("position_check"),
                           "custody": d.get("custody"), "simulated": e["simulated"], "reason": e["reason"],
                           "file": e["file"], "line": e["line"], "lat": _f(ev["lat"]), "lon": _f(ev["lon"])})
             continue
@@ -668,6 +669,7 @@ def build_site(df, site: str, now: datetime, verdict: dict, event_fn) -> dict:
             k = {"time": e["time"], "status": ev["status"], "verified": d.get("verified"), "light": _f(d.get("light")),
                  "temperature": _f(d.get("temperature")), "humidity": _f(d.get("humidity")),
                  "pressure": _f(d.get("pressure")), "counter": _f(d.get("counter")), "sound": _f(d.get("sound")),
+                 "potentiometer": _f(d.get("potentiometer")),
                  "simulated": e["simulated"], "reason": e["reason"], "file": e["file"], "line": e["line"],
                  "global": not isinstance(ev["site"], str),
                  "lat": _f(ev["lat"]), "lon": _f(ev["lon"])}

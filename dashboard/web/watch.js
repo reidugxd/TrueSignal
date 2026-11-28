@@ -87,7 +87,7 @@ function distNm(a, b, c, d) {
 const MMSI = /^\d{9}$/, IMO = /^(?:imo\s*)?(\d{7})$/i, NAME = /^[A-Za-z0-9][A-Za-z0-9 .'&/-]{2,39}$/, GFWID = /^[0-9a-f]{9}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function validTarget(x) {
   if (!x || typeof x !== 'object') return null;
-  if (x.kind === 'site') return ['dobrogea-wind', 'reefer-1'].includes(x.site) ? { kind: 'site', site: x.site } : null;
+  if (x.kind === 'site') return ['dobrogea-wind', 'cargo-1'].includes(x.site) ? { kind: 'site', site: x.site } : null;
   if (x.kind === 'point') {
     const lat = Number(x.lat), lon = Number(x.lon), r = x.r == null || x.r === '' ? 150 : Number(x.r);
     if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && r >= 1 && r <= (M?.radius_max || 250))) return null;
@@ -359,7 +359,7 @@ function buildModel() {
     }
     for (const c of D.cargo || []) {
       push({ t: ms(c.time), time: c.time, kind: 'cargo', src: 'cargo', st: c.status, title: label('cargo'), sim: c.simulated, where: siteName(D.site),
-        detail: `${c.reason} · ${fmt(c.temperature, 1)} °C · ${c.door || '–'}`, key: `e:${c.file}:${c.line}`, raw: c, file: c.file, line: c.line });
+        detail: `${c.reason} · ${c.door || '–'} · AIS ${c.ais || '–'}`, key: `e:${c.file}:${c.line}`, raw: c, file: c.file, line: c.line });
     }
     for (const c of D.cams) {
       push({ t: ms(c.time), time: c.time, kind: 'cams', src: 'cams', st: c.status, title: label('cams'), sim: c.simulated, where: c.global ? t('global') : siteName(D.site),
@@ -408,16 +408,12 @@ function drawTiles() {
       if (ty < 0 || ty >= n) continue;
       const key = `${map.z}/${tx}/${ty}`;
       want.add(key);
-      let img = map.imgs.get(key);
-      if (!img) {
-        img = new Image(); img.alt = ''; img.draggable = false;
-        img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/${map.z}/${ty}/${((tx % n) + n) % n}`;
-        $('#tiles').append(img); map.imgs.set(key, img);
-      }
-      img.style.left = `${tx * 256 - x0}px`; img.style.top = `${ty * 256 - y0}px`;
+      let pair = map.imgs.get(key);
+      if (!pair) { pair = tsTileImgs(map.z, tx, ty, $('#tiles')); map.imgs.set(key, pair); } // satellite imagery + labels (marks.js)
+      for (const img of pair) { img.style.left = `${tx * 256 - x0}px`; img.style.top = `${ty * 256 - y0}px`; }
     }
   }
-  for (const [key, img] of map.imgs) if (!want.has(key)) { img.remove(); map.imgs.delete(key); }
+  for (const [key, pair] of map.imgs) if (!want.has(key)) { pair.forEach((i) => i.remove()); map.imgs.delete(key); }
 }
 const scr = (lat, lon) => { const [x, y] = proj(lat, lon, map.z); return [x - map.cx + mapEl.clientWidth / 2, y - map.cy + mapEl.clientHeight / 2]; };
 function drawMarks() {
@@ -546,7 +542,7 @@ const tipHtml = ([title, st, sub, reason, extra]) => `<div class="tip-h"><span>$
   ${sub ? `<div class="tip-r">${esc(sub)}</div>` : ''}${reason ? `<div style="margin-top:4px">${esc(reason)}</div>` : ''}${extra ? `<div class="tip-r"><span class="sim" style="margin:0">${esc(extra)}</span></div>` : ''}`;
 mapEl.addEventListener('pointermove', (e) => {
   if (map.drag) { map.cx -= e.clientX - map.drag.x; map.cy -= e.clientY - map.drag.y; map.drag = { x: e.clientX, y: e.clientY }; map.moved = true; redrawMap(); return; }
-  const hit = e.target.closest?.('.mk'); // the icon's inner SVG is the target, not the marker itself
+  const hit = tsHitMark(e, $('#marks')); // point marks win over the zone circle around them (marks.js)
   const m = hit && map.marks.find((k) => k.el === hit);
   m ? showTip(tipHtml(m.tip), e.clientX, e.clientY) : hideTip();
 });
@@ -599,8 +595,9 @@ function lanes() {
     L.push({ id: 'hmac', label: t('w_lane_hmac'), sub: t('w_lane_hmac_sub'), type: 'band', limit: D.stale_min.kineis, pts: k });
     if (D.mobile) { // the container: signature, cargo check, temperature, door light, counter
       L.push({ id: 'cargo', label: t('lane_cargo'), sub: t('w_lane_cargo_sub'), type: 'band', limit: D.stale_min.cargo, pts: cg });
-      L.push(line('temperature', t('w_lane_temp'), '°C · -18 / -15', 'temperature', 1, { thr: -15, thrLabel: '-15 °C', max: -14 }));
       L.push(line('light', t('w_lane_door'), t('w_lane_door_sub'), 'light', 0, { min0: true, max: 255 }));
+      L.push(line('sound', t('w_lane_jam'), t('w_lane_jam_sub'), 'sound', 0, { min0: true, max: 255, thr: 100, thrLabel: '100' }));
+      L.push(line('potentiometer', t('w_lane_cn0'), 'dB-Hz · < 20', 'potentiometer', 0, { min0: true, max: 50, thr: 20, thrLabel: '20' }));
       L.push(line('counter', t('w_lane_counter'), t('w_lane_counter_sub'), 'counter', 0));
       return L;
     }

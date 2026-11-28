@@ -37,17 +37,17 @@ class ContractTest(unittest.TestCase):
         for src in ("scada", "cargo"):
             e, why = parse_line(json.dumps(ev(0, src, "ok")))
             self.assertIsNotNone(e, why)
-        e, why = parse_line(json.dumps(ev(0, "cargo", "ok", site="reefer-1")))
+        e, why = parse_line(json.dumps(ev(0, "cargo", "ok", site="cargo-1")))
         self.assertIsNotNone(e, why)
-        e, why = parse_line(json.dumps(ev(0, "cargo", "ok", site="reefer-2")))
+        e, why = parse_line(json.dumps(ev(0, "cargo", "ok", site="cargo-2")))
         self.assertIsNone(e)
 
     def test_mobile_site_only_when_it_has_events(self):
         df = frame([ev(0, "kineis", "ok")])
         self.assertEqual(visible_sites(df), ["constanta-terminal", "dobrogea-wind"])
-        df = frame([ev(0, "kineis", "ok"), ev(0, "cargo", "ok", site="reefer-1")])
-        self.assertIn("reefer-1", visible_sites(df))
-        self.assertEqual(visible_sites(df, only_with_events=True), ["dobrogea-wind", "reefer-1"])
+        df = frame([ev(0, "kineis", "ok"), ev(0, "cargo", "ok", site="cargo-1")])
+        self.assertIn("cargo-1", visible_sites(df))
+        self.assertEqual(visible_sites(df, only_with_events=True), ["dobrogea-wind", "cargo-1"])
 
     def test_present_only_hides_sources_outside_the_story(self):
         df = frame([ev(0, "kineis", "ok"), ev(0, "scada", "ok")])
@@ -82,14 +82,31 @@ class BlindTest(unittest.TestCase):
         self.assertFalse([x for x in correlate(df, SITE, T0 + timedelta(minutes=75)) if x["type"] == "monitoring_blind"])
 
 
+class TheftTest(unittest.TestCase):
+    def test_probable_theft_correlation(self):
+        lines = [ev(0, "kineis", "ok", site="cargo-1", verified=True, counter=1),
+                 ev(0, "cargo", "ok", site="cargo-1", open=False, jamming=False, ais="ok"),
+                 ev(15, "kineis", "ok", site="cargo-1", verified=True, counter=2),
+                 ev(15, "cargo", "alert", site="cargo-1", open=True, jamming=True, ais="contradicts", theft_probable=True)]
+        c = [x for x in correlate(frame(lines), "cargo-1", T0 + timedelta(minutes=20)) if x["type"] == "probable_theft"]
+        self.assertEqual(len(c), 1)
+        self.assertEqual(c[0]["confidence"], "high")
+        self.assertEqual({x["source"] for x in c[0]["sources"]}, {"cargo", "kineis"})
+
+    def test_no_theft_without_flag(self):
+        lines = [ev(0, "kineis", "ok", site="cargo-1", verified=True, counter=1),
+                 ev(0, "cargo", "warning", site="cargo-1", open=False, jamming=True, ais="ok")]
+        self.assertFalse([x for x in correlate(frame(lines), "cargo-1", T0 + timedelta(minutes=5)) if x["type"] == "probable_theft"])
+
+
 class CustodyTest(unittest.TestCase):
     def log(self):
-        lines = [ev(0, "kineis", "ok", site="reefer-1", verified=True, counter=1, temperature=-18.0),
-                 ev(0, "cargo", "ok", site="reefer-1", door="closed", custody="terminal"),
-                 ev(15, "kineis", "alert", site="reefer-1", verified=False, counter=1, temperature=-18.0),
-                 ev(30, "kineis", "ok", site="reefer-1", verified=True, counter=2, temperature=-17.5),
-                 ev(30, "cargo", "warning", site="reefer-1", door="closed", custody="carrier")]
-        return custody.build_log(frame(lines), "reefer-1", T0 + timedelta(hours=1), "en")
+        lines = [ev(0, "kineis", "ok", site="cargo-1", verified=True, counter=1, temperature=-18.0),
+                 ev(0, "cargo", "ok", site="cargo-1", open=False, jamming=False, ais="ok", custody="carrier"),
+                 ev(15, "kineis", "alert", site="cargo-1", verified=False, counter=1, temperature=-18.0),
+                 ev(30, "kineis", "ok", site="cargo-1", verified=True, counter=2, temperature=-17.5),
+                 ev(30, "cargo", "warning", site="cargo-1", open=False, jamming=True, ais="off", custody="carrier")]
+        return custody.build_log(frame(lines), "cargo-1", T0 + timedelta(hours=1), "en")
 
     def test_chain_valid_and_counts(self):
         log = self.log()

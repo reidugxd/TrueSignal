@@ -274,12 +274,8 @@ function drawTiles() {
       const key = `${map.z}/${tx}/${ty}`;
       want.add(key);
       let pair = map.imgs.get(key);
-      if (!pair) { // base layer + label layer (Esri Dark Gray Canvas; Carto raster tiles now need an API key)
-        pair = ['Base'].map((layer) => {
-          const img = new Image(); img.alt = ''; img.draggable = false;
-          img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_${layer}/MapServer/tile/${map.z}/${ty}/${((tx % n) + n) % n}`;
-          $('#tiles').append(img); return img;
-        });
+      if (!pair) { // satellite imagery + labels (marks.js)
+        pair = tsTileImgs(map.z, tx, ty, $('#tiles'));
         map.imgs.set(key, pair);
       }
       for (const img of pair) { img.style.left = `${tx * 256 - x0}px`; img.style.top = `${ty * 256 - y0}px`; }
@@ -376,7 +372,7 @@ mapEl.addEventListener('pointermove', (e) => {
   if (map.drag) {
     map.cx -= e.clientX - map.drag.x; map.cy -= e.clientY - map.drag.y; map.drag = { x: e.clientX, y: e.clientY }; map.moved = true; redrawMap(); return;
   }
-  const hit = e.target.closest?.('.mk'); // the icon's inner SVG is the target, not the marker itself
+  const hit = tsHitMark(e, $('#marks')); // point marks win over the zone circle around them (marks.js)
   const m = hit && map.marks.find((k) => k.el === hit);
   m ? showTip(tipHtml(m.tip), e.clientX, e.clientY) : hideTip();
 });

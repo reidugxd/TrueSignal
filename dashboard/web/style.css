@@ -167,8 +167,9 @@ tr.pick.sel { background: var(--raised); outline: 1px solid var(--rule-2); outli
 .card.max .map { height: calc(100vh - 47px - 64px); }
 .tiles, .marks { position: absolute; inset: 0; }
 .tiles { isolation: isolate; background: var(--map); } /* the blend needs a backdrop, or an empty map (offline, tiles loading) shows the tint itself */
-.tiles::after { content: ""; position: absolute; inset: 0; background: var(--map-tint); mix-blend-mode: color; opacity: var(--map-tint-a); pointer-events: none; } /* tiles go fully grey: the map carries no hue of its own */
-.tiles img { position: absolute; width: 256px; height: 256px; user-select: none; pointer-events: none; filter: brightness(.85); } /* land stays below the panels in weight */
+.tiles::after { content: ""; position: absolute; inset: 0; background: #000; opacity: .1; pointer-events: none; } /* satellite imagery keeps its colour, slightly dimmed so the marks stay readable */
+.tiles img { position: absolute; width: 256px; height: 256px; user-select: none; pointer-events: none; filter: brightness(.95); }
+.tiles img.lbl { filter: none; z-index: 1; } /* place names above the dimming */ /* land stays below the panels in weight */
 .mk { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 0; padding: 0; }
 .mk-site { width: 30px; height: 30px; border: 2px solid currentColor; background: color-mix(in srgb, currentColor 22%, transparent); }
 .mk-site.st-alert { border: 3px dotted currentColor; }
@@ -208,7 +209,7 @@ tr.pick.sel { background: var(--raised); outline: 1px solid var(--rule-2); outli
 .lg-site { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--muted); background: color-mix(in srgb, var(--muted) 22%, transparent); }
 .lg-zone { width: 15px; height: 15px; border-radius: 50%; border: 2px dotted var(--alert); }
 /* area holding the degraded aircraft (ADS-B characterization): border style carries state, like site marks */
-.mk-zone { border: 2px dotted currentColor; background: color-mix(in srgb, currentColor 6%, transparent); border-radius: 50%; }
+.mk-zone { pointer-events: none; border: 2px dotted currentColor; background: color-mix(in srgb, currentColor 6%, transparent); border-radius: 50%; }
 .mk-zone.st-warning { border-style: dashed; }
 .mk-ac.none { background: var(--halo); outline: 1.5px dashed currentColor; outline-offset: -1.5px; }
 .mk-label { position: absolute; transform: translate(20px, -50%); font-size: .8rem; font-weight: 600; white-space: nowrap; pointer-events: none;

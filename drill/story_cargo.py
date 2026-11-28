@@ -1,28 +1,34 @@
-"""Povestea 2, Ana: un container frigorific cu carne congelata [exemplu], din Constanta spre Istanbul.
+"""Povestea 2, Ana: graul ei e furat pe mare, de la nava la nava, cu AIS oprit si apoi falsificat si cu bruiaj GNSS.
 
 Totul e SIMULAT si marcat `details.simulated: true`. Real: formatul semnat si decodorul Kineis (bridge/), regulile
-din drill/cargo_check.py si verdictul (dashboard/verdict.py). Calibrare (docs/use-cases.md, docs/research/incidents.md):
-  - consemn -18 °C, cresteri scurte de cel mult 3 °C in transport (Directiva 89/108/CEE); un ciclu de dezghetare
-    scurt pana la ~-16 °C e normal;
-  - fara alimentare, aerul din container urca ~1 °C/h (ipoteza noastra; marfa congelata are inertie mare);
-    dupa reconectare, unitatea coboara ~3 °C/h (ipoteza);
-  - pozitia falsificata: tiparul descris de Spire pentru primavara 2025, la est de Constanta: pozitia sare pe uscat,
-    apoi se invarte in cerc (raza ~1,5 km, ipoteza noastra);
-  - nava: ~14 noduri; ~190 NM pana la Bosfor.
+din drill/cargo_check.py si verdictul (dashboard/verdict.py).
 
-Ceasul (UTC; T0 implicit ieri 22:00, ziua 1 -> ziua 2):
-  22:00       containerul in terminal (curtea frigorifica), -18 °C, usa inchisa; un mesaj semnat la 15 min
-  00:00       ciclu de dezghetare (~30 min, pana la ~-16 °C): normal
-  02:40-02:52 usa se deschide 12 min in terminal, neplanificat (mesaje declansate de usa)
-  05:00-05:30 incarcarea pe nava (custodia trece la transportator), plecare la 05:30
-  07:00       alimentarea unitatii cade; aerul urca ~1 °C/h
-  07:20..08:20 cineva injecteaza mesaje „-18 °C”: 3 cu semnatura gresita, 1 mesaj vechi retrimis
-  08:00-09:45 pozitia GNSS a cutiei e falsificata: pe uscat, apoi in cerc; OSNMA esueaza (octetul semnat)
-  08:00       avertizare de tendinta (5 mesaje la rand mai calde, +1 °C/h); Ana suna nava la 08:05
-  08:40       echipajul gaseste unitatea deconectata si o reconecteaza; la ~09:20 e iar la -18 °C
-  12:00       sfarsitul povestii (nava continua spre Istanbul)
+Calibrare (docs/research/use-case-options.md, fisele a si g; docs/jamming-faq.md):
+  - tiparul documentat in Marea Neagra, 2022-2024: cereale mutate cu AIS oprit si transbordate pe mare, de la nava la
+    nava, cu nave dotate cu macara (Windward, iunie 2022; Lloyd's List; WSJ; AP/FRONTLINE, nava Laodicea). Acolo,
+    langa Kerci; aici, mutat in larg de Constanta [exemplu];
+  - AIS falsificat (nava pare pe ruta) e documentat mai ales la petrol, in afara Marii Negre: aici e combinat cu
+    AIS oprit, la cererea utilizatorului;
+  - bruiajul GNSS de la bord: C/N0 cade de la ~42-46 dB-Hz la ~8-12, indicatorul de bruiaj de la ~15 la ~220/255,
+    receptorul pierde fixul [ipoteza, ordine de marime dupa docs/jamming-faq.md];
+  - Kineis: mesajul pleaca la trecerea satelitului; aici o trecere la 15 min (:08, :23, :38, :53), deci alarma
+    bruiajului de la 23:10 ajunge la 23:23 [ipoteza; revizita ~15 min dintr-o sursa secundara, neconfirmata];
+  - nava: vrachier handysize, 30.000 t de grau [exemplu], 12 noduri; se fura 3.000 t in ~5 h cu macaralele [ipoteza];
+  - Sentinel-1: trecerea de dimineata ~04:25 UTC vede doua nave alaturate fara AIS potrivit; datele GFW apar abia
+    dupa 3-5 zile (`details.available_at`), deci sunt dovada intarziata, nu alarma.
 
-  python3 drill/story_cargo.py --out data/events-cargo [--t0 2026-11-27T22:00:00Z]
+Ceasul (UTC; T0 implicit acum doua zile, 18:00):
+  18:00       nava pleaca din Constanta spre Bosfor; trapele sunt sigilate de inspector; cutia pe capacul magaziei 3
+  19:30       nava paraseste ruta planificata spre est
+  21:41       ajunge la punctul de intalnire, ~40 NM est de Constanta, si sta
+  22:40-23:05 AIS oprit; de la 23:05 AIS falsificat: nava „continua” pe ruta spre sud
+  23:10-05:00 bruiaj GNSS la bord; cutia pierde fixul (ultimul fix autentificat: 23:08)
+  23:30-04:45 o nava cu macara, fara AIS, langa ea
+  23:40-04:40 trapa magaziei 3 deschisa; ~3.000 t transbordate
+  05:10       nava pleaca spre ruta; 05:30 AIS-ul revine adevarat
+  06:08       sfarsitul povestii
+
+  python3 drill/story_cargo.py --out data/events-cargo [--t0 2026-11-26T18:00:00Z]
 """
 
 from __future__ import annotations
@@ -30,132 +36,147 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import secrets
+import random
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import cargo_check
 import story_common as sc
 
-SITE = "reefer-1"
-YARD = (44.155, 28.640)  # terminalul (acelasi punct ca locul constanta-terminal)
-ROUTE = [YARD, (44.09, 28.72), (43.90, 29.05), (43.30, 29.15), (42.50, 29.10), (41.25, 29.13)]  # spre Bosfor
-KN = 14.0
-SAIL, LOADED = 7 * 60 + 30, 7 * 60           # minute de la T0 (22:00): 05:30 plecare, 05:00 incarcare
-POWER_OFF, POWER_ON = 9 * 60, 10 * 60 + 40   # 07:00, 08:40
-SPOOF_FROM, SPOOF_TO = 10 * 60, 11 * 60 + 45  # 08:00 .. 09:45
-SPOOF_CENTRE, SPOOF_R_KM = (44.06, 28.30), 1.5  # pe uscat, ~27 km de coasta, la vest de Eforie
-DOOR_FROM, DOOR_TO = 4 * 60 + 40, 4 * 60 + 52  # 02:40 .. 02:52
-DEFROST = 2 * 60                               # 00:00
-FORGED = [(9 * 60 + 20, "hmac"), (9 * 60 + 35, "replay"), (9 * 60 + 50, "hmac"), (10 * 60 + 20, "hmac")]
-REPLAY_OF = 6 * 60                             # mesajul real de la 04:00, capturat
-END = 14 * 60                                  # 12:00
-EVERY = 15
-ARRIVAL = 21 * 60 + 15                         # ~19:15, pentru linia „fara TrueSignal”
-STEPS = [("normal", 4 * 60 + 30), ("attack", 10 * 60 + 10), ("detect", 10 * 60 + 20), ("respond", 12 * 60 + 15)]
-CUSTODY = "22:00=Constanța terminal (reefer yard) [example];05:00=Loading onto the vessel [example];05:30=Carrier, at sea [example]"
-FLAT = [-18.0, -18.2, -17.9, -18.1, -18.0, -17.8, -18.1, -18.2, -17.9, -18.0]  # fluctuatia normala a unitatii
+SITE = "cargo-1"
+BERTH = (44.155, 28.640)  # danele de cereale din Constanta (acelasi punct ca locul constanta-terminal)
+ROUTE = [BERTH, (44.09, 28.72), (43.90, 29.05), (43.30, 29.15), (42.50, 29.10), (41.25, 29.13)]  # spre Bosfor
+MEET = (44.05, 29.55)  # ~40 NM est de Constanta, in ZEE romana [exemplu]
+KN = 12.0
+DIVERT, AIS_OFF, AIS_SPOOF, JAM_ON, HATCH_OPEN = 90, 280, 305, 310, 340  # minute de la T0 (18:00)
+CRANE_ON, S1_PASS, HATCH_CLOSE, CRANE_OFF, JAM_OFF, LEAVE, AIS_TRUE, END = 330, 625, 640, 645, 660, 670, 690, 728
+CALL, COAST_GUARD = 358, 370  # Ana anunta navlositorul si asiguratorul; apoi Garda de Coasta [exemplu]
+PASSES = (8, 23, 38, 53)      # minutele trecerilor Kineis in fiecare ora [ipoteza]
+STEPS = [("normal", 83), ("attack", 330), ("detect", 355), ("respond", END)]
+CUSTODY = "18:00=Carrier: bulk carrier MV [example], hatches sealed by the surveyor"
+TONS, TOTAL_T = 3000, 30000
 
 
-def leg_km(a, b) -> float:
-    return cargo_check.dist_km(a, b)
-
-
-def along(km: float) -> tuple[float, float]:
-    for a, b in zip(ROUTE, ROUTE[1:]):
-        L = leg_km(a, b)
+def along(km: float, route=ROUTE) -> tuple[float, float]:
+    for a, b in zip(route, route[1:]):
+        L = cargo_check.dist_km(a, b)
         if km <= L:
             f = km / L
             return round(a[0] + f * (b[0] - a[0]), 5), round(a[1] + f * (b[1] - a[1]), 5)
         km -= L
-    return ROUTE[-1]
+    return route[-1]
 
 
-def true_pos(m: float) -> tuple[float, float]:
-    if m < SAIL:
-        return YARD
-    return along((m - SAIL) / 60 * KN * 1.852)
+def planned(m: float) -> tuple[float, float]:
+    """Unde ar fi nava pe ruta planificata (si unde o arata AIS-ul falsificat)."""
+    return along(m / 60 * KN * 1.852)
 
 
-def reported_pos(m: float, i: int) -> tuple[float, float]:
-    if SPOOF_FROM <= m <= SPOOF_TO:
-        ang = (m - SPOOF_FROM) / 15 * 1.1  # un pas pe cerc la fiecare mesaj
-        dlat = SPOOF_R_KM / 111.0 * math.cos(ang)
-        dlon = SPOOF_R_KM / (111.0 * math.cos(math.radians(SPOOF_CENTRE[0]))) * math.sin(ang)
-        return round(SPOOF_CENTRE[0] + dlat, 5), round(SPOOF_CENTRE[1] + dlon, 5)
-    return true_pos(m)
+DIVERT_AT = planned(DIVERT)
+ARRIVE = DIVERT + cargo_check.dist_km(DIVERT_AT, MEET) / (KN * 1.852) * 60
 
 
-def temperature(m: float, i: int) -> float:
-    base = FLAT[i % len(FLAT)]
-    if DEFROST <= m <= DEFROST + 30:  # dezghetarea: urca ~2 °C in 15 min, apoi revine
-        base = {0: -16.9, 15: -16.2, 30: -17.3}[int(m - DEFROST)]
-    if DOOR_FROM <= m <= DOOR_TO + 40:  # aerul cald intra pe usa, apoi unitatea il coboara
-        base = {DOOR_FROM: -17.6, DOOR_FROM + 5: -16.4, DOOR_TO: -15.6, DOOR_TO + 8: -16.8, DOOR_TO + 23: -17.6,
-                DOOR_TO + 38: -18.0}.get(int(m), base)
-    if POWER_OFF < m <= POWER_ON:
-        base = -18.0 + (m - POWER_OFF) / 60 * 1.0
-    elif POWER_ON < m <= POWER_ON + 60:
-        peak = -18.0 + (POWER_ON - POWER_OFF) / 60 * 1.0
-        base = max(-18.0, peak - (m - POWER_ON) / 60 * 3.0)
-    return round(base, 2)
+def true_pos(m: float, rng: random.Random) -> tuple[float, float]:
+    if m <= DIVERT:
+        return planned(m)
+    if m < ARRIVE:
+        f = (m - DIVERT) / (ARRIVE - DIVERT)
+        return round(DIVERT_AT[0] + f * (MEET[0] - DIVERT_AT[0]), 5), round(DIVERT_AT[1] + f * (MEET[1] - DIVERT_AT[1]), 5)
+    if m < LEAVE:  # sta, cu o deriva mica
+        return round(MEET[0] + rng.uniform(-0.004, 0.004), 5), round(MEET[1] + rng.uniform(-0.005, 0.005), 5)
+    back = (m - LEAVE) / 60 * KN * 1.852  # inapoi spre ruta, spre sud-vest
+    tgt = (43.30, 29.15)
+    L = cargo_check.dist_km(MEET, tgt)
+    f = min(back / L, 1.0)
+    return round(MEET[0] + f * (tgt[0] - MEET[0]), 5), round(MEET[1] + f * (tgt[1] - MEET[1]), 5)
+
+
+def ais_track(rng: random.Random) -> list[dict]:
+    out = []
+    for m in range(0, END + 1, 5):
+        if AIS_OFF <= m < AIS_SPOOF:
+            continue
+        if AIS_SPOOF <= m < AIS_TRUE:
+            p, st = planned(m), "spoofed"
+        else:
+            p, st = true_pos(m, rng), "true"
+        out.append({"time": None, "m": m, "lat": p[0], "lon": p[1], "truth": st})
+    return out
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--t0", default=None, help="implicit: ieri, 22:00 UTC (povestea trece in ziua urmatoare)")
+    ap.add_argument("--t0", default=None, help="implicit: acum doua zile, 18:00 UTC (povestea trece in ziua urmatoare)")
     a = ap.parse_args()
     t0 = sc.parse_t(a.t0) if a.t0 else (datetime.now(timezone.utc) - timedelta(days=2)).replace(
-        hour=22, minute=0, second=0, microsecond=0)
+        hour=18, minute=0, second=0, microsecond=0)
     out = a.out
+    rng = random.Random(2022)
     key = sc.story_key()
-    attacker_key = secrets.token_bytes(32)  # atacatorul nu stie cheia cutiei
-    dec = sc.new_decoder(key, out, SITE, *YARD)
+    dec = sc.new_decoder(key, out, SITE, *BERTH)
 
-    plan = [(m, "regular") for m in range(0, END + 1, EVERY)] + [(DOOR_FROM, "door"), (DOOR_TO, "door")]
-    plan += [(m, kind) for m, kind in FORGED]
-    plan.sort()
-    counter, captured, i = 1, None, 0
-    for m, kind in plan:
-        t = sc.at(t0, m)
-        if kind in ("regular", "door"):
-            door_open = DOOR_FROM <= m < DOOR_TO
-            osnma = 2 if SPOOF_FROM <= m <= SPOOF_TO else 1
-            raw = sc.build(key, counter, temperature_c=temperature(m, i), humidity=88, pressure_mbar=1016,
-                           light=165 if door_open else 1, sound=52 if m >= SAIL else 38, potentiometer=0, osnma=osnma)
-            if m == REPLAY_OF:
-                captured = raw
-            sc.decode(dec, raw, t, *reported_pos(m, i))
-            counter += 1
-            i += 1
-        elif kind == "hmac":  # „-18 °C, usa inchisa, totul normal”, semnat cu alta cheie
-            raw = sc.build(attacker_key, counter, temperature_c=-18.0, humidity=88, pressure_mbar=1016, light=1,
-                           sound=52, potentiometer=0, osnma=1)
-            sc.decode(dec, raw, t, None, None)
-        else:  # mesajul real de la 04:00, retrimis
-            sc.decode(dec, captured, t, None, None)
-    cargo = cargo_check.check(sc.read_jsonl(out / "kineis.jsonl"), SITE, cargo_check.parse_custody(CUSTODY))
+    ais = ais_track(random.Random(7))
+    for x in ais:
+        x["time"] = sc.iso(sc.at(t0, x["m"]))
+
+    counter = 1
+    for m in [h * 60 + p - 18 * 60 for h in range(18, 31) for p in PASSES]:
+        if m < 0 or m > END:
+            continue
+        jam = JAM_ON <= m < JAM_OFF
+        opened = HATCH_OPEN <= m < HATCH_CLOSE
+        p = true_pos(m, rng)
+        raw = sc.build(key, counter, temperature_c=round(9.0 + rng.uniform(-0.3, 0.3), 1), humidity=78,
+                       pressure_mbar=1016, light=rng.randint(95, 140) if opened else rng.randint(0, 3),
+                       sound=rng.randint(205, 235) if jam else rng.randint(10, 25),
+                       potentiometer=rng.randint(8, 12) if jam else rng.randint(42, 46), osnma=0 if jam else 1)
+        if jam:  # fara fix: cutia nu are pozitie
+            dec.lat = dec.lon = None
+            sc.decode(dec, raw, sc.at(t0, m))
+        else:
+            sc.decode(dec, raw, sc.at(t0, m), *p)
+        counter += 1
+    # campurile v1 care tin locul masuratorilor marfii in demo (ca puterea la parcul eolian)
+    kin = sc.read_jsonl(out / "kineis.jsonl")
+    for e in kin:
+        e["details"]["stands_for"] = {"light": "light under the hatch cover (dark = closed)",
+                                      "sound": "GNSS jamming indicator 0-255 (like u-blox jamInd)",
+                                      "potentiometer": "mean GNSS C/N0, dB-Hz", "temperature": "air in the hold, °C"}
+    sc.write_jsonl(out / "kineis.jsonl", kin, mode="w")
+
+    ais_in = [{"time": x["time"], "lat": x["lat"], "lon": x["lon"]} for x in ais]
+    cargo = cargo_check.check(kin, SITE, cargo_check.parse_custody(CUSTODY), ais=ais_in, route=ROUTE)
     sc.write_jsonl(out / "cargo.jsonl", cargo, mode="w")
 
-    route = [{"time": sc.iso(sc.at(t0, m)), "lat": p[0], "lon": p[1]}
-             for m in range(SAIL, END + 1, EVERY) for p in [true_pos(m)]]
+    # Sentinel-1 (trecerea de dimineata): doua nave alaturate fara AIS potrivit, la punctul de intalnire.
+    # GFW le publica dupa 3-5 zile: `available_at` (pagina /story nu le arata inainte; dashboard-ul complet da tot dosarul).
+    pass_t = sc.at(t0, S1_PASS)
+    s1 = {"time": sc.iso(pass_t), "source": "maritime", "site": SITE, "status": "warning",
+          "reason": "Sentinel-1: 2 nave detectate de radar, niciuna cu AIS potrivit, la ultima poziție autentificată a mărfii",
+          "lat": MEET[0], "lon": MEET[1],
+          "details": {"simulated": True, "method": "gfw", "pass_time": sc.iso(pass_t), "detections": 2, "with_ais": 0,
+                      "without_ais": 2, "available_at": sc.iso(pass_t + timedelta(days=4)),
+                      "without_ais_positions": [{"lat": MEET[0] + 0.002, "lon": MEET[1] - 0.003, "detections": 1},
+                                                {"lat": MEET[0] - 0.001, "lon": MEET[1] + 0.003, "detections": 1}],
+                      "reason_en": "Sentinel-1: 2 vessels detected by radar, none with matching AIS, at the cargo's last authenticated position",
+                      "note": "simulated GFW-style detection; published 3-5 days after the pass"}}
+    sc.write_jsonl(out / "maritime.jsonl", [s1], mode="w")
+
+    at = lambda m: sc.iso(sc.at(t0, m))  # noqa: E731
     sc.write_story(out, "cargo", t0, [(sid, sc.at(t0, m)) for sid, m in STEPS], {
-        "site": SITE, "setpoint": cargo_check.SETPOINT, "limit": cargo_check.LIMIT,
-        "door": [sc.iso(sc.at(t0, DOOR_FROM)), sc.iso(sc.at(t0, DOOR_TO))],
-        "loaded_at": sc.iso(sc.at(t0, LOADED)), "sail_at": sc.iso(sc.at(t0, SAIL)),
-        "power_off": sc.iso(sc.at(t0, POWER_OFF)), "power_on": sc.iso(sc.at(t0, POWER_ON)),
-        "spoof": [sc.iso(sc.at(t0, SPOOF_FROM)), sc.iso(sc.at(t0, SPOOF_TO))],
-        "spoof_centre": {"lat": SPOOF_CENTRE[0], "lon": SPOOF_CENTRE[1], "radius_km": SPOOF_R_KM},
-        "call_at": sc.iso(sc.at(t0, POWER_OFF + 65)),
-        "route_true": route, "coast": [{"lat": la, "lon": lo} for la, lo in cargo_check.COAST],
-        "without": [{"time": sc.iso(sc.at(t0, POWER_OFF)), "temperature": -18.0},
-                    {"time": sc.iso(sc.at(t0, ARRIVAL)), "temperature": round(-18.0 + (ARRIVAL - POWER_OFF) / 60, 1)}],
-        "arrival": sc.iso(sc.at(t0, ARRIVAL)), "custody": CUSTODY})
+        "site": SITE, "route_planned": [{"lat": la, "lon": lo} for la, lo in ROUTE],
+        "meet": {"lat": MEET[0], "lon": MEET[1]}, "divert_at": at(DIVERT), "arrive_at": at(round(ARRIVE)),
+        "ais": ais, "ais_off": [at(AIS_OFF), at(AIS_SPOOF)], "ais_spoof": [at(AIS_SPOOF), at(AIS_TRUE)],
+        "jam": [at(JAM_ON), at(JAM_OFF)], "hatch": [at(HATCH_OPEN), at(HATCH_CLOSE)],
+        "crane": [at(CRANE_ON), at(CRANE_OFF)], "s1_pass": at(S1_PASS), "s1_available": s1["details"]["available_at"],
+        "call_at": at(CALL), "coast_guard_at": at(COAST_GUARD), "leave_at": at(LEAVE),
+        "tons": TONS, "total_t": TOTAL_T, "eur_per_t": [200, 230], "passes_min": list(PASSES),
+        "coast": [{"lat": la, "lon": lo} for la, lo in cargo_check.COAST], "custody": CUSTODY})
     n = {p.stem: len(sc.read_jsonl(p)) for p in sorted(out.glob("*.jsonl"))}
-    print(f"  cargo: {json.dumps(n)} · T0 {sc.iso(t0)} · usa {sc.iso(sc.at(t0, DOOR_FROM))[11:16]}, "
-          f"alimentarea cade {sc.iso(sc.at(t0, POWER_OFF))[11:16]}, pozitia falsificata "
-          f"{sc.iso(sc.at(t0, SPOOF_FROM))[11:16]}-{sc.iso(sc.at(t0, SPOOF_TO))[11:16]}")
+    print(f"  cargo: {json.dumps(n)} · T0 {sc.iso(t0)} · deviere {at(DIVERT)[11:16]}, AIS oprit {at(AIS_OFF)[11:16]}, "
+          f"falsificat {at(AIS_SPOOF)[11:16]}-{at(AIS_TRUE)[11:16]}, bruiaj {at(JAM_ON)[11:16]}-{at(JAM_OFF)[11:16]}, "
+          f"trapa {at(HATCH_OPEN)[11:16]}-{at(HATCH_CLOSE)[11:16]}")
     return 0
 
 

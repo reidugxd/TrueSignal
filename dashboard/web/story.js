@@ -6,7 +6,7 @@
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim(); // colours come from the palette in style.css
-const C = { scada: tok('muted'), box: tok('text'), bone: tok('text'), ok: tok('ok'), warning: tok('warn'), alert: tok('alert'), unknown: tok('unk'), faint: tok('faint'), focus: tok('focus'), panel: tok('panel'), map: tok('map') };
+const C = { scada: tok('muted'), box: tok('text'), bone: tok('text'), ok: tok('ok'), warning: tok('warn'), alert: tok('alert'), unknown: tok('unk'), faint: tok('faint'), focus: tok('focus'), panel: tok('panel'), map: tok('map'), vessel: tok('vessel'), raised: tok('raised'), rule: tok('rule') };
 const DOWN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M3 13.5h10"/></svg>';
 
 const params = new URLSearchParams(location.search);
@@ -163,63 +163,92 @@ function drawWind(fig, st) {
 }
 
 function drawCargo(fig, st) {
-  const show = new Set(st.show), now = st.at, M = D.meta, S = D.series;
+  const show = new Set(st.show);
   fig.className = 'st-fig two';
-  const lg = [];
-  if (show.has('signed')) lg.push(`<span class="lg"><span class="sw dot" style="color:${C.box}"></span>${esc(t('ch_signed'))}</span>`);
-  if (show.has('screen')) lg.push(`<span class="lg"><span class="sw" style="color:${C.scada}"></span>${esc(t('ch_screen'))}</span>`);
-  if (show.has('claimed')) lg.push(`<span class="lg"><span class="sw x" style="color:${C.alert}">×</span>${esc(t('ch_claimed'))}</span>`);
-  if (show.has('without')) lg.push(`<span class="lg"><span class="sw dash" style="color:${C.faint}"></span>${esc(t('ch_without'))}</span>`);
-  const mlg = [`<span class="lg"><span class="sw dot" style="color:${C.box}"></span>${esc(t('map_trusted'))}</span>`, `<span class="lg"><span class="sw x" style="color:${show.has('trusted') ? C.alert : C.scada}">×</span>${esc(t('map_reported'))}</span>`];
-  if (show.has('route')) mlg.push(`<span class="lg"><span class="sw dash" style="color:${C.faint}"></span>${esc(t('map_route'))}</span>`);
-  fig.innerHTML = `<div class="panel"><h3>${mlg.join('')}</h3><svg class="chart map" id="c-map" role="img" aria-label="${esc(t('map_reported'))}"></svg></div>
-    <div class="panel"><h3>${esc(t('ch_temp'))}${lg.join('')}</h3><svg class="chart" id="c-temp" role="img" aria-label="${esc(t('ch_temp'))}"></svg></div>`;
+  const mlg = [`<span class="lg"><span class="sw dash" style="color:${C.faint}"></span>${esc(t('map_route'))}</span>`];
+  if (show.has('fix')) mlg.push(`<span class="lg"><span class="sw dot" style="color:${C.box}"></span>${esc(t('map_fix'))}</span>`);
+  mlg.push(show.has('ais_screen') ? `<span class="lg"><span class="sw" style="color:${C.scada}"></span>${esc(t('map_onscreen'))}</span>`
+    : `<span class="lg"><span class="sw x" style="color:${C.alert}">×</span>${esc(t('map_ais_bad'))}</span>`);
+  if (show.has('s1')) mlg.push(`<span class="lg"><span class="sw dot" style="color:${C.vessel}"></span>Sentinel-1</span>`);
+  fig.innerHTML = `<div class="panel"><h3>${mlg.join('')}</h3><svg class="chart map" id="c-map" role="img" aria-label="${esc(t('map_fix'))}"></svg></div>
+    <div class="panel"><svg class="chart" id="c-lanes" role="img" aria-label="${esc(t('lane_ais'))}"></svg></div>`;
   drawMap($('#c-map'), st, show);
-  timeChart($('#c-temp'), { y0: -20, y1: -10, ticks: [-20, -18, -16, -14, -12, -10], now, layers: (fx, fy, d) => {
-    let g = '';
-    if (show.has('bands')) {
-      const bl = [];
-      if (ms(now) >= ms(M.door[0])) bl.push(band(M.door[0], M.door[1], t('ch_door'), fx, d));
-      if (ms(now) >= ms(M.power_off)) bl.push(band(M.power_off, ms(now) < ms(M.power_on) ? now : M.power_on, t('ch_power_off'), fx, d));
-      if (ms(now) >= ms(M.spoof[0])) bl.push(band(M.spoof[0], ms(now) < ms(M.spoof[1]) ? now : M.spoof[1], t('ch_spoof'), fx, d, true));
-      g += bands(bl);
-    }
-    g += `<line x1="${d.m.l}" x2="${d.w - d.m.r}" y1="${fy(M.limit)}" y2="${fy(M.limit)}" stroke="${C.warning}" stroke-dasharray="12 6"/><text class="thr" x="${d.m.l + 6}" y="${fy(M.limit) - 6}" style="fill:${C.warning}">${esc(t('ch_limit'))}</text>`;
-    if (show.has('without')) {
-      const a = M.without[0], b = M.without[1], end = lastTime();
-      const f = (ms(end) - ms(a.time)) / (ms(b.time) - ms(a.time)), vEnd = a.temperature + f * (b.temperature - a.temperature);
-      g += `<path d="M${fx(a.time)},${fy(a.temperature)}L${fx(end)},${fy(Math.min(vEnd, -10))}" stroke="${C.faint}" stroke-width="2" stroke-dasharray="6 5" fill="none"/>`
-        + `<text class="lbl" x="${fx(end) + 6}" y="${fy(Math.min(vEnd, -10)) + 4}" style="fill:${C.scada}">≈ ${Math.round(b.temperature)} °C</text>`
-        + `<text class="band-t" x="${fx(end) + 6}" y="${fy(Math.min(vEnd, -10)) + 19}">${esc(hm(M.arrival))}</text>`;
-    }
-    if (show.has('screen')) { // what the ordinary tracker shows: the fake -18 °C, flat
-      g += `<path d="M${fx(D.meta.t0)},${fy(-18)}H${fx(now)}" stroke="${C.scada}" stroke-width="2" fill="none"/><text class="lbl" x="${fx(now) - 6}" y="${fy(-18) - 9}" text-anchor="end">-18 °C · ${esc(t('ch_screen'))}</text>`;
-    }
-    if (show.has('signed')) {
-      const sg = S.signed.filter((p) => p.t <= now && p.temp != null);
-      g += `<path d="${path(sg, fx, fy, 'temp')}" fill="none" stroke="${C.box}" stroke-width="2"/>`;
-      for (const p of sg) g += `<circle class="hit" cx="${fx(p.t)}" cy="${fy(p.temp)}" r="7"><title>${hm(p.t)} · ${p.temp} °C · ${p.door} · OSNMA ${p.osnma}</title></circle>`;
-      const l = sg.at(-1);
-      if (l) g += `<circle cx="${fx(l.t)}" cy="${fy(l.temp)}" r="5" fill="${C.box}" stroke="${C.panel}" stroke-width="2"/><text class="lbl" x="${fx(l.t) + 9}" y="${fy(l.temp) + 4}" style="fill:${C.box}">${l.temp.toFixed(1)} °C</text>`;
-    }
-    if (show.has('claimed')) {
-      for (const p of S.claimed.filter((x) => x.t <= now)) {
-        const x = fx(p.t), y = fy(p.temp);
-        g += `<g><title>${hm(p.t)} · ${p.temp} °C · ${esc(t('ch_rejected'))} (${p.kind})</title><path d="M${x - 5},${y - 5}L${x + 5},${y + 5}M${x + 5},${y - 5}L${x - 5},${y + 5}" stroke="${C.alert}" stroke-width="2.2"/></g>`;
+  laneChart($('#c-lanes'), st, show);
+}
+
+/* Lanes on one time axis (small multiples, one measure each): what the vessel says (AIS), what an ordinary tracker
+   sees, and what the signed box reports (C/N0, hatch, Kineis messages). At the attack step only the first two exist. */
+function laneChart(svg, st, show) {
+  const { w, h } = size(svg);
+  const M = D.meta, S = D.series, now = st.at, box = show.has('lanes_box');
+  const m = { l: 150, r: 24, t: 8, b: 24 };
+  const X0 = ms(D.meta.t0), X1 = ms(D.steps.at(-1).at);
+  const fx = (iso) => m.l + ((Math.min(Math.max(ms(iso), X0), X1) - X0) / (X1 - X0)) * (w - m.l - m.r);
+  const lanes = ['ais', 'tracker'].concat(box ? ['cn0', 'hatch', 'kineis'] : []);
+  const gap = 10, H = Math.min(78, (h - m.t - m.b - gap * (lanes.length - 1)) / lanes.length);
+  let g = '', y = m.t;
+  const seg = (a, b, yy, hh, fill, label, cls = '') => `<rect class="${cls}" x="${fx(a)}" y="${yy}" width="${Math.max(fx(b) - fx(a), 6)}" height="${hh}" rx="3" fill="${fill}"/>`
+    + (label && fx(b) - fx(a) > 54 ? `<text class="band-t" x="${fx(a) + 6}" y="${yy + hh / 2 + 4}" style="fill:${C.bone}">${esc(label)}</text>` : '');
+  const hollow = (a, b, yy, hh, col, label) => `<rect x="${fx(a)}" y="${yy}" width="${Math.max(fx(b) - fx(a), 2)}" height="${hh}" rx="3" fill="none" stroke="${col}" stroke-dasharray="4 3"/>`
+    + (label && fx(b) - fx(a) > 54 ? `<text class="band-t" x="${fx(a) + 6}" y="${yy + hh / 2 + 4}">${esc(label)}</text>` : '');
+  const min = (a, b) => (ms(a) < ms(b) ? a : b);
+  for (const lane of lanes) {
+    const bh = Math.min(26, H - 18), by = y + (H - bh) / 2 + 6;
+    g += `<text class="lbl" x="0" y="${y + 14}">${esc(t('lane_' + lane))}</text>`;
+    if (lane === 'ais') {
+      const [off0, off1] = M.ais_off, [sp0, sp1] = M.ais_spoof, t0 = M.t0;
+      g += seg(t0, min(off0, now), by, bh, C.raised, t('b_ais_on'));
+      if (ms(now) > ms(off0)) g += hollow(off0, min(off1, now), by, bh, C.unknown, t('b_ais_off'));
+      if (ms(now) > ms(sp0)) {
+        g += show.has('ais_screen') ? seg(sp0, min(sp1, now), by, bh, C.raised, t('b_ais_screen'))
+          : seg(sp0, min(sp1, now), by, bh, C.alert, t('b_spoof_caught'), 'q');
       }
-      const c = S.claimed.filter((x) => x.t <= now);
-      if (c.length) g += `<text class="lbl" x="${fx(c[0].t) - 6}" y="${fy(-18) + 22}" text-anchor="end" style="fill:${C.alert}">${esc(t('ch_rejected'))} ×${c.length}</text>`;
+      if (ms(now) > ms(sp1)) g += seg(sp1, now, by, bh, C.raised, '');
+    } else if (lane === 'tracker') {
+      const j0 = M.jam[0], j1 = M.jam[1];
+      g += seg(M.t0, min(j0, now), by, bh, C.raised, t('b_ok'));
+      if (ms(now) > ms(j0)) g += hollow(j0, min(j1, now), by, bh, C.unknown, t('b_lost'));
+      if (ms(now) > ms(j1)) g += seg(j1, now, by, bh, C.raised, '');
+    } else if (lane === 'cn0') {
+      const pts = S.msgs.filter((p) => p.t <= now && p.cn0 != null);
+      const fy = (v) => y + 16 + (1 - v / 50) * (H - 20);
+      g += `<line x1="${m.l}" x2="${w - m.r}" y1="${fy(20)}" y2="${fy(20)}" stroke="${C.warning}" stroke-dasharray="12 6"/><text class="thr" x="${w - m.r}" y="${fy(20) - 4}" text-anchor="end" style="fill:${C.warning}">20</text>`;
+      g += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${fx(p.t).toFixed(1)},${fy(p.cn0).toFixed(1)}`).join('')}" fill="none" stroke="${C.bone}" stroke-width="2"/>`;
+      for (const p of pts) g += `<circle class="hit" cx="${fx(p.t)}" cy="${fy(p.cn0)}" r="7"><title>${hm(p.t)} · C/N0 ${p.cn0} dB-Hz · ${esc(t('lane_cn0'))} · jam ${p.jam}/255</title></circle>`;
+      const jl = pts.filter((p) => p.jamming);
+      if (jl.length) g += `<text class="lbl" x="${fx(jl[0].t) + 6}" y="${fy(jl[0].cn0) + 16}" style="fill:${C.alert}">${esc(t('b_jam'))} · ${jl[0].cn0} dB-Hz</text>`;
+    } else if (lane === 'hatch') {
+      const op = S.msgs.filter((p) => p.t <= now && p.open);
+      if (op.length) {
+        const end = S.msgs.find((p) => p.t > op.at(-1).t && !p.open);
+        g += seg(op[0].t, end && end.t <= now ? end.t : now, by, bh, C.alert, t('b_open'), 'q');
+      }
+      g += `<line x1="${m.l}" x2="${w - m.r}" y1="${by + bh / 2}" y2="${by + bh / 2}" stroke="${C.rule}" />`;
+    } else if (lane === 'kineis') {
+      for (const p of S.msgs.filter((x) => x.t <= now)) {
+        const col = p.theft ? C.alert : p.status === 'warning' ? C.warning : C.bone;
+        g += `<g><title>${hm(p.t)} · ${esc(t('lane_kineis'))} · ${p.status}</title><line x1="${fx(p.t)}" x2="${fx(p.t)}" y1="${by}" y2="${by + bh}" stroke="${col}" stroke-width="2"/></g>`;
+      }
     }
-    return g;
-  } });
+    y += H + gap;
+  }
+  const step = 2 * 3.6e6;
+  for (let x = Math.ceil(X0 / step) * step; x <= X1; x += step) {
+    const iso = new Date(x).toISOString();
+    g += `<text x="${fx(iso)}" y="${h - 6}" text-anchor="middle">${hm(iso)}</text>`;
+  }
+  const nx = fx(now);
+  g += `<rect class="future" x="${nx}" y="${m.t}" width="${Math.max(w - m.r - nx, 0)}" height="${h - m.t - m.b}"/><line class="now" x1="${nx}" x2="${nx}" y1="${m.t}" y2="${h - m.b}"/>`;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = g;
 }
 
 function drawMap(svg, st, show) {
   const { w, h } = size(svg);
-  const M = D.meta, now = st.at;
-  const b = { la0: 42.55, la1: 44.45, lo0: 27.7, lo1: 29.75 };
+  const M = D.meta, now = st.at, S = D.series;
+  const b = { la0: 42.55, la1: 44.45, lo0: 27.7, lo1: 29.95 };
   const kx = Math.cos((44 * Math.PI) / 180);
-  const sx = (w - 20) / ((b.lo1 - b.lo0) * kx), sy = (h - 20) / (b.la1 - b.la0), s = Math.min(sx, sy);
+  const s = Math.min((w - 20) / ((b.lo1 - b.lo0) * kx), (h - 20) / (b.la1 - b.la0));
   const ox = (w - (b.lo1 - b.lo0) * kx * s) / 2, oy = (h - (b.la1 - b.la0) * s) / 2;
   const px = (lo) => ox + (lo - b.lo0) * kx * s, py = (la) => oy + (b.la1 - la) * s;
   const coast = M.coast.filter((p) => p.lat >= b.la0 - 0.3 && p.lat <= b.la1 + 0.3);
@@ -227,32 +256,35 @@ function drawMap(svg, st, show) {
   let g = `<clipPath id="mapclip"><rect x="${x0}" y="${py(b.la1)}" width="${px(b.lo1) - x0}" height="${py(b.la0) - py(b.la1)}" rx="6"/></clipPath>`
     + `<rect x="${x0}" y="${py(b.la1)}" width="${px(b.lo1) - x0}" height="${py(b.la0) - py(b.la1)}" rx="6" fill="${C.map}"/>`
     + `<path class="land" clip-path="url(#mapclip)" d="M${x0},${py(b.la1 + 1)} ${coast.map((p) => `L${px(p.lon)},${py(p.lat)}`).join(' ')} L${x0},${py(b.la0 - 1)}Z"/>`;
-  g += `<text class="land-t" x="${px(27.95)}" y="${py(44.3)}">${esc(t('map_land'))}</text><text class="sea-t" x="${px(29.25)}" y="${py(43.5)}">${esc(t('map_sea'))}</text>`;
-  for (const [n, la, lo] of [['Constanța', 44.17, 28.63], ['Eforie', 44.06, 28.63], ['Mangalia', 43.81, 28.58], ['Varna', 43.21, 27.92]]) {
+  g += `<text class="land-t" x="${px(27.95)}" y="${py(44.3)}">${esc(t('map_land'))}</text><text class="sea-t" x="${px(29.3)}" y="${py(43.1)}">${esc(t('map_sea'))}</text>`;
+  for (const [n, la, lo] of [['Constanța', 44.17, 28.63], ['Mangalia', 43.81, 28.58], ['Varna', 43.21, 27.92]]) {
     g += `<circle class="town" cx="${px(lo)}" cy="${py(la)}" r="2.5"/><text class="town-t" x="${px(lo) - 6}" y="${py(la) + 4}" text-anchor="end">${n}</text>`;
   }
-  if (show.has('route')) {
-    const rt = M.route_true.filter((p) => p.time <= now);
-    if (rt.length) g += `<path d="${rt.map((p, i) => `${i ? 'L' : 'M'}${px(p.lon)},${py(p.lat)}`).join('')}" stroke="${C.faint}" stroke-width="2" stroke-dasharray="4 5" fill="none"/>`;
+  const line = (pts, col, dash = '', wdt = 1.6) => (pts.length > 1 ? `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${px(p.lon).toFixed(1)},${py(p.lat).toFixed(1)}`).join('')}" stroke="${col}" stroke-width="${wdt}" fill="none" ${dash ? `stroke-dasharray="${dash}"` : ''}/>` : '');
+  g += line(M.route_planned, C.faint, '4 5');
+  const ais = M.ais.filter((a) => a.time <= now);
+  if (show.has('ais_screen')) { // the screen: one AIS track, with a short gap, still on route
+    g += line(ais.filter((a) => a.time < M.ais_off[0]), C.scada) + line(ais.filter((a) => a.time >= M.ais_spoof[0]), C.scada);
+    const l = ais.at(-1);
+    if (l) g += `<circle cx="${px(l.lon)}" cy="${py(l.lat)}" r="5" fill="${C.scada}"/><text class="lbl" x="${px(l.lon) + 10}" y="${py(l.lat) + 4}">AIS · ${hm(l.time)}</text>`;
+  } else if (show.has('ais')) {
+    const bad = ais.filter((a) => a.truth === 'spoofed');
+    for (const a of bad.filter((_, i) => i % 3 === 0)) { const x = px(a.lon), y = py(a.lat); g += `<path d="M${x - 3.5},${y - 3.5}L${x + 3.5},${y + 3.5}M${x + 3.5},${y - 3.5}L${x - 3.5},${y + 3.5}" stroke="${C.alert}" stroke-width="1.8"><title>AIS ${hm(a.time)}</title></path>`; }
+    if (bad.length) { const a = bad.at(-1); g += `<text class="lbl" x="${px(a.lon) + 10}" y="${py(a.lat) + 4}" style="fill:${C.alert}">${esc(t('map_ais_bad'))} · ${hm(a.time)}</text>`; }
   }
-  const pos = D.series.positions.filter((p) => p.t <= now);
-  if (show.has('reported')) {
-    const sp = pos.filter((p) => !p.trusted);
-    const col = show.has('trusted') ? C.alert : C.scada;
-    if (!show.has('trusted')) { // the ordinary tracker draws its track through the fake points
-      const tr = pos.filter((p) => p.t >= M.sail_at);
-      g += `<path d="${tr.map((p, i) => `${i ? 'L' : 'M'}${px(p.lon)},${py(p.lat)}`).join('')}" stroke="${C.scada}" stroke-width="1.5" fill="none" opacity=".8"/>`;
+  if (show.has('fix')) {
+    const fx_ = S.msgs.filter((p) => p.t <= now && p.fix && p.lat != null);
+    g += line(fx_, C.box, '', 2);
+    for (const p of fx_) g += `<circle class="hit" cx="${px(p.lon)}" cy="${py(p.lat)}" r="6"><title>${hm(p.t)} · ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}</title></circle>`;
+    const l = fx_.at(-1);
+    if (l) {
+      g += `<circle cx="${px(l.lon)}" cy="${py(l.lat)}" r="7" fill="${C.box}" stroke="${C.panel}" stroke-width="2"/>`;
+      if (show.has('last')) g += `<text class="lbl" x="${px(l.lon)}" y="${py(l.lat) + 24}" text-anchor="middle">${esc(t('map_last', { t: hm(l.t) }))}</text>`;
     }
-    for (const p of sp) { const x = px(p.lon), y = py(p.lat); g += `<g><title>${hm(p.t)} · ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}</title><path d="M${x - 4},${y - 4}L${x + 4},${y + 4}M${x + 4},${y - 4}L${x - 4},${y + 4}" stroke="${col}" stroke-width="2"/></g>`; }
-    if (sp.length) { const p = sp[0]; g += `<text class="lbl" x="${px(p.lon) - 10}" y="${py(p.lat) - 12}" text-anchor="end" style="fill:${col}">${esc(t('ch_on_land'))} · ${hm(p.t)}</text>`; }
   }
-  // the container: last trusted position (blue). Before any trust check (attack step) it is the tracker's last point.
-  const trusted = pos.filter((p) => p.trusted);
-  const lt = trusted.at(-1);
-  if (lt) {
-    g += `<circle cx="${px(lt.lon)}" cy="${py(lt.lat)}" r="7" fill="${C.box}" stroke="${C.panel}" stroke-width="2"/>`;
-    const right = px(lt.lon) > w * 0.6; // near the right edge the label goes on the left of the mark
-    if (show.has('trusted')) g += `<text class="lbl" x="${px(lt.lon) + (right ? 0 : 12)}" y="${py(lt.lat) + (right ? 24 : 4)}" text-anchor="${right ? 'middle' : 'start'}" style="fill:${C.box}">${esc(t('ch_trusted_at', { t: hm(lt.t) }))}</text>`;
+  if (show.has('s1')) {
+    for (const d of S.s1) for (const p of d.positions) g += `<circle cx="${px(p.lon)}" cy="${py(p.lat)}" r="5" fill="none" stroke="${C.vessel}" stroke-width="2"/>`;
+    if (S.s1.length) { const p = S.s1[0].positions[0]; g += `<text class="band-t" x="${px(p.lon) - 14}" y="${py(p.lat) - 12}" text-anchor="end" style="fill:${C.vessel}">${esc(t('map_s1', { t: hm(S.s1[0].t) }))}</text>`; }
   }
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   svg.innerHTML = g;

@@ -90,7 +90,7 @@ Mesajele cutiei se construiesc în formatul real v1 (`bridge/ts_payload.py`) și
 | --- | --- |
 | `story_common.py` | ceasul, scrierea, decodorul real cu stare proprie în `.work/` |
 | `story_wind.py` | „noaptea lui Mihai”: `scada`, `kineis`, `galileo` (verificarea timpului) la `dobrogea-wind` |
-| `story_cargo.py` | containerul Anei: `kineis` și `cargo` la `reefer-1` (loc mobil) |
+| `story_cargo.py` | grâul Anei, furat de la navă la navă: `kineis`, `cargo` și o trecere Sentinel-1 (`maritime`, cu `available_at`) la `cargo-1` (loc mobil) |
 | `cargo_check.py` | regulile mărfii (temperatură, ușă, poziție), testate în `test_cargo_check.py` |
 
 ### Povestea 1: noaptea lui Mihai (`data/events-wind/`, T0 implicit ieri, 02:00 UTC)
@@ -104,18 +104,20 @@ Mesajele cutiei se construiesc în formatul real v1 (`bridge/ts_payload.py`) și
 
 **Calibrare.** BSI 2022: ~5.800 de turbine au pierdut mentenanța de la distanță și au mers singure; deci turbinele produc în continuare, iar operatorul e doar orb. Parcul [exemplu]: 12 × 2,5 MW = 30 MW, vânt de noapte ~40 %. Timpul: avertizare peste 1 µs (precizia PTP din IEC 61850-9-3), alertă peste 10 µs; 30 µs ≈ 1 % TVE la 50 Hz (calculul nostru: 0,01 rad / (2π·50 Hz) ≈ 32 µs). Rata de ~1 µs/min e ipoteza noastră. Tragerea lentă a ceasului unui PMU e arătată de Shepard, Humphreys și Fansler (2012), dar cifra lor n-am citit-o. În formatul v1 de 23 de octeți, câmpul „potențiometru” ține locul puterii exportate (`details.stands_for`).
 
-### Povestea 2: containerul Anei (`data/events-cargo/`, T0 implicit acum două zile, 22:00 UTC)
+### Povestea 2: grâul Anei, furat pe mare (`data/events-cargo/`, T0 implicit acum două zile, 18:00 UTC)
+
+Schimbată pe 28.11 seara, la cererea utilizatorului: furt de la navă la navă, nu marfă frigorifică stricată (pentru atacul acela n-am găsit niciun caz documentat). Cutia stă pe capacul magaziei 3 a unui vrachier cu 30.000 t de grâu [exemplu] și trimite la fiecare trecere Kineis (:08, :23, :38, :53).
 
 | Pas | Ora | Ce se întâmplă | Verdict verificat |
 | --- | --- | --- | --- |
-| normal | 02:30 | container în curtea frigorifică din Constanța, -18 °C, ușa închisă, poziția autentificată (dezghețarea de la 00:00, până la ~-16 °C, rămâne `ok`) | `ok` |
-| atac | 08:10 | 02:40–02:52 ușa deschisă neplanificat în terminal; 07:00 alimentarea cade (~1 °C/h); 07:20–08:20 mesaje „-18 °C” false (3 cu HMAC greșit, 1 repetat); 08:00 poziția sare pe uscat, apoi în cerc, iar OSNMA eșuează | `alert` (kineis `warning`: OSNMA raportat de cutie; cargo `alert`) |
-| detecție | 08:20 | mesajele false sunt respinse; tendința +0,9 °C/h dă avertizare de la 07:45; salt de ~150 de noduri pe uscat → poziție neîncrezătoare | `alert` (kineis `alert`, cargo `alert`) |
-| răspuns | 10:15 | Ana sună nava la 08:05; unitatea e reconectată la 08:40; maxim -16,5 °C, niciodată peste -15 °C; fără noi, ~-6 °C la sosire | `warning` (sigiliul de verificat la destinație) |
+| normal | 19:23 | nava pleacă spre Bosfor; trapa închisă, poziția autentificată, AIS concordant, C/N0 ~45 dB-Hz | `ok` |
+| atac | 23:30 | 19:30 iese de pe rută spre est; 22:40 AIS oprit; 23:05 AIS fals (nava „merge” spre sud); 23:10 bruiaj GNSS la bord; 23:30 o navă cu macara, fără AIS, alături, la ~40 NM est de Constanța | `warning` (bruiaj; AIS suspect după contradicția de la 23:08) |
+| detecție | 23:55 | AIS-ul la ~50 NM de poziția autentificată (23:08); C/N0 ~10 dB-Hz, indicator ~230/255, fără fix; trapa deschisă pe mare, raportată la 23:53 | `alert`; corelarea `probable_theft`, încredere `high` |
+| răspuns | 06:08 | trapa închisă la 04:40 (raportat 04:53), bruiajul se oprește la 05:00, AIS-ul adevărat revine la 05:30; Sentinel-1 de la 04:25 e publicat abia după 4 zile (`available_at`), deci nu intră încă în verdict | `warning` (trapa deschisă pe mare: sigiliul și cantitatea de verificat) |
 
-**Calibrare.** -18 °C cu creșteri scurte de cel mult 3 °C în transport (Directiva 89/108/CEE), deci alertă peste -15 °C la două mesaje la rând. Pragul de -12 °C (FSAI) nu l-am folosit: nu l-am găsit în textul Regulamentului 853/2004. Ratele de ~1 °C/h la încălzire și ~3 °C/h la răcire sunt ipoteze. Tiparul poziției („pe uscat, apoi în cerc”) e cel descris de Spire pentru primăvara 2025, la est de Constanța; raza cercului (1,5 km) e ipoteza noastră. Poziția din mesajul v1 nu e semnată, doar indicatorul OSNMA. Un format v2 pentru marfă ar trebui să o semneze.
+**Calibrare.** Tiparul (AIS oprit, transbordare pe mare, nave-macara) e cel documentat în Marea Neagră în 2022–2024 (Windward, Lloyd's List, WSJ, AP; `docs/use-cases.md` §3.1), mutat în larg de Constanța [exemplu]. AIS-ul falsificat e documentat mai ales la petrol și e combinat aici la cererea utilizatorului. **Ipoteze:** C/N0 normal 42–46 dB-Hz, sub bruiaj 8–12; indicatorul de bruiaj 10–25 normal, 205–235 sub bruiaj (scara u-blox `jamInd`, 0–255); pragurile 100 și 20 dB-Hz; AIS „contrazice” peste 5 NM; „în afara rutei” peste 5 NM; trecerile Kineis la 15 min (revizita reală peste România e neconfirmată); 3.000 t în ~5 h cu macaralele; prețul de 200–230 €/t e de verificat. În formatul v1, `light` ține locul trapei, `sound` al indicatorului de bruiaj și `potentiometer` al C/N0 (`details.stands_for`). Poziția nu e semnată, doar indicatorul OSNMA.
 
 ### Ce nu e testat
 
 - Pagina `/story` a fost verificată în browserul intern și în Chrome headless (capturile din `dashboard/docs/screenshots/story-*`), nu pe un proiector.
-- Linia de coastă pentru „pe uscat” e grosieră (~2 km) și acoperă doar 42,5–45,2° N.
+- Linia de coastă (pentru „pe mare”) e grosieră (~2 km) și acoperă doar 42,5–45,2° N.

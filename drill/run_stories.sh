@@ -10,8 +10,8 @@
 #
 # 1. Noaptea lui Mihai (dobrogea-wind): SCADA tace la 03:00, cutia Kineis semnata continua (~12 MW);
 #    timpul GPS al statiei e tras de la 03:03 cu ~1 µs/min fata de timpul Galileo autentificat, pana la ~30 µs.
-# 2. Containerul Anei (reefer-1): usa deschisa 12 min in terminal; pe mare alimentarea cade, mesaje „-18 °C”
-#    false sunt respinse, pozitia GNSS sare pe uscat si se invarte in cerc; tendinta de incalzire -> apel la nava.
+# 2. Graul Anei (cargo-1): vrachierul paraseste ruta, opreste AIS-ul, apoi il falsifica, bruiaza GNSS la bord si
+#    transborda pe mare ~3.000 t; cutia de pe capacul magaziei trimite semnat prin Kineis: furt probabil in curs.
 # Dupa fiecare pas, verdictul e calculat cu dashboard/verdict.py la ora pasului; altfel VERIFICARE ESUATA.
 set -euo pipefail
 
@@ -58,14 +58,14 @@ if [ -z "$ONLY" ] || [ "$ONLY" = wind ]; then
 fi
 
 if [ -z "$ONLY" ] || [ "$ONLY" = cargo ]; then
-  say "Povestea 2 · containerul Anei · Constanta -> Istanbul (simulat)"
+  say "Povestea 2 · graul Anei · furt pe mare, de la nava la nava (simulat)"
   rm -rf "$CARGO_OUT"; mkdir -p "$CARGO_OUT"
   python3 drill/story_cargo.py --out "$CARGO_OUT" ${CARGO_T0:+--t0 "$CARGO_T0"}
-  R=reefer-1
+  R=cargo-1
   check "$CARGO_OUT" normal  "$R=ok,$R.kineis=ok,$R.cargo=ok"
-  check "$CARGO_OUT" attack  "$R=alert,$R.kineis=warning,$R.cargo=alert"
-  check "$CARGO_OUT" detect  "$R=alert,$R.kineis=alert,$R.cargo=alert"
-  check "$CARGO_OUT" respond "$R=warning,$R.kineis=ok,$R.cargo=warning"
+  check "$CARGO_OUT" attack  "$R=warning,$R.kineis=ok,$R.cargo=warning"
+  check "$CARGO_OUT" detect  "$R=alert,$R.kineis=ok,$R.cargo=alert" "$R=probable_theft:high:cargo+kineis"
+  check "$CARGO_OUT" respond "$R=warning,$R.kineis=ok,$R.cargo=warning,$R.maritime=absent"
 fi
 
 say "Gata. Totul e simulat (details.simulated). Real: formatul semnat si decodorul Kineis, regulile si verdictul."

@@ -30,14 +30,14 @@ SITE_INFO = {
         "sources": ["galileo", "copernicus", "kineis", "cams"],
         "note": "Wind farm with the Kineis field kit (light sensor checked against CAMS).",
     },
-    # Loc mobil (propus lui reidu): un container frigorific. lat/lon de aici sunt doar punctul de plecare (terminalul);
-    # pozitia vine pe fiecare eveniment. Apare doar cand are evenimente (visible_sites).
-    "reefer-1": {
-        "name": "Reefer container (Constanța → Istanbul)",
+    # Loc mobil (propus lui reidu): o marfa pe drum (aici graul de pe un vrachier). lat/lon de aici sunt doar punctul de
+    # plecare (danele din Constanta); pozitia vine pe fiecare eveniment. Apare doar cand are evenimente (visible_sites).
+    "cargo-1": {
+        "name": "Wheat cargo (bulk carrier, Constanța → Bosphorus)",
         "lat": 44.155, "lon": 28.640,
         "sources": ["kineis", "cargo"],
         "mobile": True,
-        "note": "Frozen cargo at -18 °C with the signed field box (temperature, door light sensor, OSNMA flag).",
+        "note": "30,000 t of wheat; signed box on the hatch cover (hatch light sensor, GNSS jamming, OSNMA position).",
     },
 }
 
@@ -78,10 +78,11 @@ LIMITS = {
     "scada": "We see only whether the SCADA link reports and what it says, not why it stops: an ordinary outage and "
              "jamming look the same here. Silence alone is `unknown`, never `alert`. In the demo the SCADA feed is "
              "SIMULATED; a real one needs a read-only tap at the operator.",
-    "cargo": "Checks the signed box messages only (rejected messages are not used). Temperature is the air at the "
-             "box, not the product core. The door is inferred from the light sensor. The position in the 23-byte v1 "
-             "message is not signed (only the OSNMA flag is); the coastline used for 'on land' is coarse (~2 km). "
-             "Thresholds: -18 °C with brief rises of at most 3 °C in transport (Directive 89/108/EEC).",
+    "cargo": "Checks the signed box messages only (rejected messages are not used). The hatch is inferred from the "
+             "light under the cover. Jamming is the receiver's own indicator and C/N0, not a measurement of the jammer. "
+             "In the 23-byte v1 message the position is not signed (only the OSNMA flag is); without a fix (jamming) "
+             "the last authenticated position stands. AIS is unauthenticated public data; the comparison needs the "
+             "vessel's AIS feed. Thresholds are our assumptions (drill/README.md). Sentinel-1 via GFW arrives days later.",
 }
 
 LIMITS_RO = {
@@ -113,10 +114,11 @@ LIMITS_RO = {
     "scada": "Vedem doar dacă legătura SCADA raportează și ce spune, nu de ce se oprește: o pană obișnuită și "
              "bruiajul arată la fel aici. Tăcerea singură e `unknown`, niciodată `alert`. În demo, fluxul SCADA e "
              "SIMULAT; unul real cere o copie doar-citire la operator.",
-    "cargo": "Verifică doar mesajele semnate ale cutiei (cele respinse nu se folosesc). Temperatura e a aerului de la "
-             "cutie, nu din miezul mărfii. Ușa se deduce din senzorul de lumină. Poziția din mesajul v1 de 23 de octeți "
-             "nu e semnată (doar indicatorul OSNMA e); linia de coastă pentru „pe uscat” e grosieră (~2 km). "
-             "Pragurile: -18 °C, cu creșteri scurte de cel mult 3 °C în transport (Directiva 89/108/CEE).",
+    "cargo": "Verifică doar mesajele semnate ale cutiei (cele respinse nu se folosesc). Trapa se deduce din lumina de "
+             "sub capac. Bruiajul e indicatorul receptorului și C/N0, nu o măsurare a bruiajului. În mesajul v1 de 23 de "
+             "octeți poziția nu e semnată (doar indicatorul OSNMA); fără fix (bruiaj) rămâne ultima poziție autentificată. "
+             "AIS e o dată publică neautentificată; comparația cere fluxul AIS al navei. Pragurile sunt ipotezele noastre "
+             "(drill/README.md). Sentinel-1 prin GFW vine după câteva zile.",
 }
 
 # Vechimea maxima implicita a ultimului eveniment, pe sursa, in minute (C1). Peste ea, sursa e `unknown`.
@@ -318,7 +320,39 @@ def correlate(events: pd.DataFrame, site: str, now: datetime, window_min: float 
     blind = _monitoring_blind(scope, site, now, start, stale_min)
     if blind:
         out.append(blind)
+    theft = _probable_theft(scope, site, now, start)
+    if theft:
+        out.append(theft)
     return out
+
+
+THEFT_RULE = {"type": "probable_theft", "plan": "unknown"}
+
+
+def _probable_theft(scope: pd.DataFrame, site: str, now: datetime, start: datetime) -> dict | None:
+    """„Probable theft in progress” (propus lui reidu): un eveniment `cargo` din fereastra spune `theft_probable`
+    (marfa deschisa pe mare, cu bruiaj GNSS sau AIS oprit/falsificat), iar cutia trimite in continuare semnat."""
+    cg = scope[(scope["source"] == "cargo") & (scope["site"] == site) & (scope["time"] <= now) & (scope["time"] >= start)]
+    hits = [e for e in cg.to_dict("records") if (e["details"] or {}).get("theft_probable") is True]
+    if not hits:
+        return None
+    first, last = hits[0], hits[-1]
+    d = last["details"] or {}
+    kn = scope[(scope["source"] == "kineis") & (scope["site"] == site) & (scope["time"] <= now)]
+    signs = sum([bool(d.get("open")), bool(d.get("jamming")), d.get("ais") in ("off", "contradicts") or bool(d.get("ais_suspect_since"))])
+    involved = [{"source": "cargo", "status": last["status"], "time": first["time"], "since": first["time"],
+                 "reason": last["reason"] or "", "details": d, "scope": "site", "delayed": False,
+                 "simulated": bool(last["simulated"])}]
+    if not kn.empty:
+        k = kn.iloc[-1]
+        involved.append({"source": "kineis", "status": k["status"], "time": k["time"], "since": k["time"],
+                         "reason": k["reason"] or "", "details": k["details"] or {}, "scope": "site", "delayed": False,
+                         "simulated": bool(k["simulated"])})
+    return {"type": THEFT_RULE["type"], "site": site, "sources": involved, "confidence": "high" if signs >= 3 else "medium",
+            "window_min": (now - start).total_seconds() / 60, "first": first["time"], "last": last["time"],
+            "plan_key": THEFT_RULE["plan"],
+            "title": {lg: tr(lg, "corr_probable_theft", site=tr(lg, f"site_{site}")) for lg in ("en", "ro")},
+            "simulated": any(x["simulated"] for x in involved), "possible_natural_cause": False}
 
 
 def _monitoring_blind(scope: pd.DataFrame, site: str, now: datetime, start: datetime, stale_min: dict) -> dict | None:
@@ -371,8 +405,9 @@ EVIDENCE_KEYS = {
     "adsb": ["n_aircraft", "n_with_integrity", "n_degraded", "share_degraded", "radius_nm", "kp", "kp_time", "storm",
              "possible_natural_cause", "degraded_positions", "data_source", "attribution"],
     "scada": ["link", "turbines_reporting", "turbines_total", "export_mw", "box_export_mw", "difference_pct"],
-    "cargo": ["temperature", "setpoint", "limit", "door", "light", "position_check", "speed_kn", "on_land",
-              "reported_position", "trusted_position", "osnma", "kineis_counter", "custody"],
+    "cargo": ["open", "light", "jamming", "jam_indicator", "cn0_dbhz", "fix", "trusted_position", "reported_position",
+              "ais", "ais_distance_nm", "ais_suspect_since", "off_route_nm", "theft_probable", "osnma",
+              "kineis_counter", "custody", "temperature"],
 }
 
 

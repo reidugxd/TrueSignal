@@ -74,3 +74,33 @@ function tsMapWheel(mapEl, map, redraw, zmin = 3, zmax = 14) {
   mapEl.addEventListener('gestureend', (e) => { e.preventDefault(); gestureBase = null; });
   return zoomAt;
 }
+
+// Hover hit-test for both maps: an area mark (the zone of degraded aircraft) must not hide the marks drawn inside it.
+// Zones take no pointer events (CSS); a point mark under the cursor wins, and only on empty ground inside a zone
+// does the zone itself answer, by geometry.
+function tsHitMark(e, layer) {
+  for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
+    const mk = el.closest?.('.mk');
+    if (mk && layer.contains(mk) && !mk.classList.contains('mk-zone')) return mk;
+  }
+  for (const z of layer.querySelectorAll('.mk-zone')) {
+    const r = z.getBoundingClientRect();
+    if (Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) <= r.width / 2) return z;
+  }
+  return null;
+}
+
+// Basemap for both maps: Esri World Imagery (satellite) with Esri's boundaries-and-places labels on top.
+const TS_TILE_LAYERS = [
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile',
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile',
+];
+function tsTileImgs(z, tx, ty, parent) {
+  const n = 2 ** z, x = ((tx % n) + n) % n;
+  return TS_TILE_LAYERS.map((base, i) => {
+    const img = new Image(); img.alt = ''; img.draggable = false;
+    if (i) img.className = 'lbl';
+    img.src = `${base}/${z}/${ty}/${x}`;
+    parent.append(img); return img;
+  });
+}

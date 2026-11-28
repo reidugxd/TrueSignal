@@ -226,7 +226,9 @@ def _verdicts(directory: Path, at: str | None = None):
     story = (directory / "story.json").exists()
     if at:
         cut = parse_t(at)
-        res.events = res.events[res.events["time"] <= cut].reset_index(drop=True)
+        # dovada intarziata (de exemplu Sentinel-1 prin GFW, publicata dupa zile) nu exista inca la ora pasului
+        avail = res.events["details"].map(lambda d: (d or {}).get("available_at") or "")
+        res.events = res.events[(res.events["time"] <= cut) & ((avail == "") | (avail <= at))].reset_index(drop=True)
         now = cut
     else:
         now = res.events["time"].max().to_pydatetime() if not res.events.empty else datetime.now(timezone.utc)
