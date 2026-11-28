@@ -27,15 +27,26 @@ const ICON = {
 };
 
 // ---------- UI state (mode and language in the URL, so they survive a reload) ----------
+// localStorage can be blocked (Safari with site data blocked, embedded previews) or hold a bad value: never fatal
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* not stored: the choice lasts for this page only */ } },
+};
+const WINS = [0, 1, 6, 24];
+function storedClosed() {
+  try { const a = JSON.parse(store.get('ts.closed') || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []; } catch { return []; }
+}
 const params = new URLSearchParams(location.search);
 const ui = {
   mode: MODES.includes(params.get('mode')) ? params.get('mode') : null, // null: server default
   lang: params.get('lang') === 'ro' ? 'ro' : 'en',
-  win: Number(localStorage.getItem('ts.win') ?? 6),
+  win: WINS.includes(Number(store.get('ts.win') ?? 6)) ? Number(store.get('ts.win') ?? 6) : 6,
   rec: 'alerts', recAll: false,
   sel: null, // {kind:'source', site, source} | {kind:'event', file, line} | {kind:'corr', site, type}
-  closed: new Set(JSON.parse(localStorage.getItem('ts.closed') || '[]')),
+  closed: new Set(storedClosed()),
   openPlans: new Set(),
+  jsonOpen: false, // the drawer's "Raw JSON" <details>: stays open across refreshes
+
 };
 let S = null; // last good state
 let T = {};
@@ -75,6 +86,11 @@ const simTag = () => `<span class="sim">${esc(t('simulated_tag'))}</span>`;
 const PIECE = { kineis: 'box', cargo: 'analysis', scada: 'ops', copernicus: 'public', cams: 'public', egnos: 'public', maritime: 'public', adsb: 'public' };
 const pieceOf = (r) => (r.source === 'galileo' ? (r.decided_by === 'site' ? 'sensor' : 'public') : PIECE[r.source] || 'public');
 const pieceTag = (r) => `<span class="piece-tag p-${pieceOf(r)}">${esc(t('piece_' + pieceOf(r)))}</span>`;
+// a Kineis message that arrived over USB (details.source_path), not through the satellite
+const usbTag = (ev) => (ev?.source === 'kineis' && ev?.details?.source_path === 'usb' ? `<span class="sim">${esc(t('usb_tag'))}</span>` : '');
+// evidence published after "now" (details.available_at): listed, but not part of the verdict yet
+const laterTag = (e) => (e.later ? `<span class="sim" title="${esc(t('later_tip'))}">${esc(t('later_tag', { t: full(e.later) }))}</span>` : '');
+const altTags = (c) => (c.alt_cause || []).map((a) => `<span class="sim nat">${esc(t('corr_alt_' + a))}</span>`).join('');
 const natTag = () => `<span class="sim nat">${esc(t('natural_tag'))}</span>`; // Kp storm on a degraded ADS-B reading
 // "In plain words" (docs/plain-language.json, loaded by server.py): only the texts that exist, never a made-up one
 function plainHtml(p, natural) {
@@ -142,7 +158,26 @@ async function load() {
     else document.getElementById('notices').innerHTML = `<div class="notice warn"><b>Connection lost</b><span>${esc(e.message)}</span></div>`;
   }
 }
-async function tick() { await load(); setTimeout(tick, REFRESH_MS); }
+// no polling while the tab is hidden; a fresh state as soon as it is visible again
+async function tick() { if (!document.hidden) await load(); setTimeout(tick, REFRESH_MS); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S) load(); });
+
+// /api/state carries no details for the event list (it was ~1.7 MB every 5 s live); the drawer asks for one event
+const evCache = new Map();
+function eventDetails(ev) {
+  const key = `${S.mode}|${S.lang}|${ev.file}|${ev.line}`;
+  const hit = evCache.get(key);
+  if (hit) return hit;
+  if (evCache.size > 200) evCache.clear();
+  evCache.set(key, { pending: true });
+  const q = new URLSearchParams({ mode: S.mode, lang: S.lang, file: ev.file, line: ev.line });
+  fetch('/api/event?' + q, { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+    .then((full) => evCache.set(key, { ev: full }))
+    .catch((e) => evCache.set(key, { error: e.message || String(e) }))
+    .finally(() => { if (ui.sel?.kind === 'event') renderDrawer(); });
+  return evCache.get(key);
+}
 
 // ---------- render ----------
 function render() {
@@ -176,7 +211,7 @@ function renderTop() {
   $('#nav-story').href = `/story?case=${S.story || 'wind'}&lang=${S.lang}`; // the two use cases in four steps (story.js)
   const o = $('#overall');
   o.className = 'overall ' + S.overall;
-  o.innerHTML = `${lc(S.overall)}<span class="k">${esc(t('overall'))}</span><span class="c-${S.overall}">${esc(stL(S.overall).toUpperCase())}</span>`;
+  o.innerHTML = `${lc(S.overall)}<span class="k">${esc(t('overall'))}</span><span class="c-${S.overall}">${esc(stL(S.overall).toUpperCase())}</span>${S.overall_simulated ? simTag() : ''}`;
   document.title = `${stL(S.overall).toUpperCase()} · TrueSignal`;
 }
 
@@ -219,7 +254,7 @@ function renderSites() {
     };
     const incidents = S.correlations.filter((c) => c.site === site.id).map((c) => `
       <div class="incident s-${worst(c.sources.map((x) => x.status))}${chLine(c) ? ' has-ch' : ''}" title="${esc(t('corr_explain_' + c.type))}">
-        <div class="incident-t">${esc(t('corr_short_' + c.type))}<div class="incident-k">${esc(t('corr_conf_' + c.confidence))}${c.simulated ? simTag() : ''}${c.natural ? natTag() : ''}</div>${S.plain?.correlations?.[c.type]?.what_happened ? `<div class="incident-p">${esc(S.plain.correlations[c.type].what_happened)}</div>` : ''}</div>
+        <div class="incident-t">${esc(t('corr_short_' + c.type))}<div class="incident-k">${esc(t('corr_conf_' + c.confidence))}${c.simulated ? simTag() : ''}${c.natural ? natTag() : ''}${altTags(c)}</div>${S.plain?.correlations?.[c.type]?.what_happened ? `<div class="incident-p">${esc(S.plain.correlations[c.type].what_happened)}</div>` : ''}</div>
         <div class="chips">${c.sources.map((x) => `<span class="tag c-${now(x.source)}" title="${esc(stL(now(x.source)))}">${lc(now(x.source))}${esc(t('lane_' + x.source))}<span class="num">${x.delayed ? esc(dayOf(x.pass_time || x.time)) : x.since && dayOf(x.since) !== dayOf(S.now) ? esc(full(x.since).slice(0, 16)) : hm(x.since)}</span></span>`).join('')}</div>
         <button type="button" class="btn" data-corr="${esc(c.site)}|${esc(c.type)}">${esc(t('ui_open_plan'))}</button>
         ${chLine(c)}
@@ -227,7 +262,7 @@ function renderSites() {
     const rows = site.sources.map((r) => `
       <tr class="pick" tabindex="0" data-sel="source|${site.id}|${r.source}" data-key="${site.id}:${r.source}">
         <td class="st">${stateCell(r.status)}</td>
-        <td><span class="src-name">${esc(label(r.source))}</span>${pieceTag(r)}${r.simulated ? simTag() : ''}${r.natural ? natTag() : ''}<div class="reason" title="${esc(r.reason)}">${esc(r.reason || '–')}</div></td>
+        <td><span class="src-name">${esc(label(r.source))}</span>${pieceTag(r)}${r.simulated ? simTag() : ''}${usbTag(r.event)}${r.natural ? natTag() : ''}<div class="reason" title="${esc(r.reason)}">${esc(r.reason || '–')}</div></td>
         <td class="age num"><b>${age(r.age_s)}</b>${r.since ? esc(t('since', { t: sinceStr(r.since) })) : ''}<div class="scope">${esc(scopeText(r))}</div></td>
       </tr>`).join('');
     const gfw = site.sources.some((r) => r.source === 'maritime') ? `<span>${esc(t('gfw_card'))} ${GFW}</span>` : '';
@@ -237,7 +272,7 @@ function renderSites() {
           <div class="site-id num">${site.id} · ${site.lat.toFixed(3)}, ${site.lon.toFixed(3)} · ${esc(t('tt_sources_live', { live: site.live, total: site.total }))}</div>
           <div class="site-note">${esc(t('note_' + site.id))}</div></div>
         <div class="verdict"><div class="verdict-w c-${site.status}">${esc(stL(site.status))}</div>
-          <div class="verdict-c">${lc(site.status)}<span class="num">${CHAR[site.status]}</span>${since ? esc(t('since', { t: hm(since) })) : ''}</div></div>
+          <div class="verdict-c">${lc(site.status)}<span class="num">${CHAR[site.status]}</span>${since ? esc(t('since', { t: hm(since) })) : ''}${site.simulated ? simTag() : ''}</div></div>
       </div>
       ${incidents}
       <table class="src-rows"><thead><tr><th>${esc(t('th_status'))}</th><th>${esc(t('th_source_reason'))}</th><th style="text-align:right">${esc(t('th_last_event'))}</th></tr></thead><tbody>${rows}</tbody></table>
@@ -248,7 +283,7 @@ function renderSites() {
   }).join(''));
 }
 
-// ---------- map: Carto raster tiles + our own markers (no library, no CDN script) ----------
+// ---------- map: Esri World Imagery tiles (marks.js) + our own markers (no library, no CDN script) ----------
 const map = { z: 9, cx: 0, cy: 0, fitted: false, imgs: new Map(), marks: [] };
 const mapEl = $('#map');
 function proj(lat, lon, z) {
@@ -335,6 +370,9 @@ function renderMap() {
       tip: [t('map_zone'), z.status, `~${Math.round(z.radius_km)} km · ${siteName(z.site)}`, '', z.simulated ? t('simulated_tag') : ''] });
   }
   const layer = $('#marks');
+  const sig = JSON.stringify(marks.map((m) => [m.cls, m.lat, m.lon, m.key, m.sel, m.tip, m.color, m.dx, m.dy, m.km, m.label]));
+  if (sig === map.sig && layer.childElementCount) { redrawMap(); renderMapFoot(); return; } // same marks: keep the elements (hover, focus)
+  map.sig = sig;
   layer.textContent = '';
   for (const m of marks) {
     m.el = document.createElement(m.sel ? 'button' : 'span');
@@ -347,6 +385,9 @@ function renderMap() {
   }
   map.marks = marks;
   redrawMap();
+  renderMapFoot();
+}
+function renderMapFoot() {
   const states = ['ok', 'warning', 'alert', 'unknown'].map((s) => `<span>${lc(s)}${esc(stL(s))}</span>`).join('');
   const icons = tsLegend([['site', 'lg_site'], ['aircraft', 'map_aircraft', 'bad'], ['aircraft', 'lg_aircraft_excl', 'excl'], ['vessel', 'map_vessel'],
     ['galileo', 'lg_galileo'], ['egnos', 'lg_egnos'], ['copernicus', 'lg_copernicus'], ['kineis', 'lg_kineis'], ['cams', 'lg_cams'], ['zone', 'map_zone'],
@@ -539,6 +580,7 @@ function renderActive() {
     <th>${esc(t('th_since'))}</th><th>${esc(t('th_last_event'))}</th><th>${esc(t('th_reason'))}</th></tr></thead><tbody>${rows}</tbody></table></div>` : '')
     + `<p class="plans-title">${esc(t('det_steps'))} <code>${esc(S.plan_file)}</code></p><div class="plans">${groups}</div>`);
 }
+$('#drawer').addEventListener('toggle', (e) => { if (e.target.classList?.contains('dr-json')) ui.jsonOpen = e.target.open; }, true);
 $('#active').addEventListener('toggle', (e) => {
   const k = e.target.dataset?.plan;
   if (k) e.target.open ? ui.openPlans.add(k) : ui.openPlans.delete(k);
@@ -562,7 +604,7 @@ function renderRecords() {
   setHTML($('#records'), `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${esc(t('th_time'))}</th><th>${esc(t('th_site'))}</th><th>${esc(t('th_source'))}</th>
     <th>${esc(t('th_status'))}</th><th>${esc(t('th_reason'))}</th><th>${esc(t('th_file'))}</th></tr></thead><tbody>
     ${shown.map((e) => `<tr class="pick" tabindex="0" data-sel="event|${esc(e.file)}|${e.line}">
-      <td class="num t">${full(e.time)}</td><td>${esc(siteName(e.site))}</td><td>${esc(label(e.source))}${e.simulated ? simTag() : ''}</td>
+      <td class="num t">${full(e.time)}</td><td>${esc(siteName(e.site))}</td><td>${esc(label(e.source))}${e.simulated ? simTag() : ''}${laterTag(e)}</td>
       <td>${stateCell(e.status)}</td><td class="r"><div class="reason">${esc(e.reason)}</div></td><td class="num t muted">${esc(e.file)}:${e.line}</td></tr>`).join('')}
     </tbody></table></div>`
     + (shown.length < list.length ? `<div class="more"><button type="button" class="btn" id="rec-more">${esc(t('ui_show_all', { n: list.length }))}</button></div>` : '')
@@ -577,6 +619,7 @@ function parseSel(k) {
   return kind === 'source' ? { kind, site: a, source: b } : kind === 'event' ? { kind, file: a, line: Number(b) } : kind === 'corr' ? { kind, site: a, type: b } : null;
 }
 function openSel(sel, from) {
+  for (const [k, v] of evCache) if (v.error) evCache.delete(k); // a failed details load is retried on reopen
   ui.sel = sel; ui.selFrom = from || document.activeElement;
   history.replaceState(null, '', `${location.search}#sel=${encodeURIComponent(selKey(sel))}`);
   renderDrawer(); $('#drawer-close')?.focus(); markSel();
@@ -590,23 +633,23 @@ function markSel() {
 }
 function renderDrawer() {
   const d = $('#drawer');
-  if (!ui.sel || !S) { d.hidden = true; d.innerHTML = ''; return; }
+  if (!ui.sel || !S) { d.hidden = true; setHTML(d, ''); return; }
   const sel = ui.sel;
-  let head, src, status, site, sim, reason, fields = [], ev = null, planKey = null, extra = '';
+  let head, src, status, site, sim, reason, fields = [], ev = null, planKey = null, extra = '', loadNote = '';
   if (sel.kind === 'corr') {
     const c = S.correlations.find((x) => x.site === sel.site && x.type === sel.type);
     if (!c) return drawerGone();
     head = c.title;
     const notes = [t('corr_window', { n: c.window_min, now: hm(S.now) }),
       ...c.sources.filter((x) => x.delayed).map((x) => t('corr_delayed', { label: label(x.source), t: fullTz(x.pass_time || x.time) }))];
-    d.innerHTML = drawerHead(head, `${lc(c.confidence === 'high' ? 'alert' : 'warning')}<span>${esc(t('corr_conf_' + c.confidence))}</span><span>${esc(siteName(c.site))}</span>${c.simulated ? simTag() : ''}`)
+    putDrawer(drawerHead(head, `${lc(c.confidence === 'high' ? 'alert' : 'warning')}<span>${esc(t('corr_conf_' + c.confidence))}</span><span>${esc(siteName(c.site))}</span>${c.simulated ? simTag() : ''}${altTags(c)}`)
       + plainHtml(S.plain?.correlations?.[c.type], c.natural)
-      + `<div class="dr-sec"><p class="dr-reason">${esc(t('corr_explain_' + c.type))}</p><p class="muted" style="margin-top:8px;font-size:.87rem">${notes.map(esc).join('<br>')}</p>${c.natural ? `<p class="plain-nat">${esc(t('corr_natural'))}</p>` : ''}</div>`
+      + `<div class="dr-sec"><p class="dr-reason">${esc(t('corr_explain_' + c.type))}</p><p class="muted" style="margin-top:8px;font-size:.87rem">${notes.map(esc).join('<br>')}</p>${c.natural ? `<p class="plain-nat">${esc(t('corr_natural'))}</p>` : ''}${(c.alt_cause || []).map((x) => `<p class="plain-nat">${esc(t('corr_alt_note_' + x))}</p>`).join('')}</div>`
       + `<div class="dr-sec"><h3>${esc(t('th_source_reason'))}</h3><table class="src-rows"><tbody>${c.sources.map((x) => `<tr class="pick" tabindex="0" data-sel="source|${c.site}|${x.source}">
           <td class="st" style="padding-left:0">${stateCell(x.status)}</td><td><span class="src-name">${esc(label(x.source))}</span>${x.simulated ? simTag() : ''}${x.natural ? natTag() : ''}<div class="reason">${esc(x.reason)}</div></td>
           <td class="age num" style="padding-right:0">${x.delayed ? esc(x.pass_time ? dayOf(x.pass_time) : '') : esc(t('since', { t: hm(x.since) }))}</td></tr>`).join('')}</tbody></table></div>`
-      + `<div class="dr-sec"><h3>${esc(t('det_steps'))}</h3>${planHtml(c.plan_key)}</div>`;
-    d.hidden = false; return;
+      + `<div class="dr-sec"><h3>${esc(t('det_steps'))}</h3>${planHtml(c.plan_key)}</div>`);
+    return;
   }
   if (sel.kind === 'source') {
     const s = S.sites.find((x) => x.id === sel.site), r = s?.sources.find((x) => x.source === sel.source);
@@ -617,6 +660,10 @@ function renderDrawer() {
   } else {
     ev = S.events.find((x) => x.file === sel.file && x.line === sel.line);
     if (!ev) return drawerGone();
+    if (ev.details == null) { // the list has no details: the full event comes from /api/event (cached)
+      const got = eventDetails(ev);
+      if (got.ev) ev = got.ev; else loadNote = got.error ? t('det_load_failed', { e: got.error }) : t('det_loading');
+    }
     ({ source: src, status, site, simulated: sim, reason, plan_key: planKey } = ev);
   }
   fields = [[t('det_source'), label(src)], [t('det_site'), siteName(site)], [t('det_status'), stCap(status)], [t('det_time'), ev ? full(ev.time) : '–'], ...fields,
@@ -625,26 +672,32 @@ function renderDrawer() {
   const keys = (S.evidence_keys[src] || []).filter((k) => k in det);
   const val = (v) => (typeof v === 'object' ? JSON.stringify(v) : String(v)).slice(0, 400);
   const natural = src === 'adsb' && ['warning', 'alert'].includes(status) && (det.possible_natural_cause === true || det.storm === true);
-  d.innerHTML = drawerHead(label(src), `${stateCell(status)}<span>${esc(siteName(site))}</span>${sim ? simTag() : ''}${natural ? natTag() : ''}`)
+  putDrawer(drawerHead(label(src), `${stateCell(status)}<span>${esc(siteName(site))}</span>${sim ? simTag() : ''}${usbTag(ev)}${ev?.later ? laterTag(ev) : ''}${natural ? natTag() : ''}`)
     + plainHtml(S.plain?.sources?.[src === 'galileo' && det.check === 'time' ? 'galileo_time' : src]?.[status], natural)
     + `<div class="dr-sec"><h3>${esc(t('det_reason'))}</h3><p class="dr-reason">${esc(reason || '–')}</p>${natural && !S.plain?.natural_cause ? `<p class="plain-nat">${esc(t('natural_note', { kp: det.kp ?? '–' }))}</p>` : ''}</div>`
     + extra
     + `<div class="dr-sec"><dl class="dl">${fields.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>`
-    + (ev ? (keys.length ? `<div class="dr-sec"><h3>${esc(t('det_key'))}</h3><table class="ev"><tbody>${keys.map((k) => `<tr><td>${esc(k)}</td><td>${esc(val(det[k]))}</td></tr>`).join('')}</tbody></table></div>` : '')
-      + `<div class="dr-sec"><details><summary>${esc(t('det_json'))}</summary><pre class="json">${esc(JSON.stringify(det, null, 2))}</pre></details></div>`
+    + (loadNote ? `<div class="dr-sec muted">${esc(loadNote)}</div>` : ev ? (keys.length ? `<div class="dr-sec"><h3>${esc(t('det_key'))}</h3><table class="ev"><tbody>${keys.map((k) => `<tr><td>${esc(k)}</td><td>${esc(val(det[k]))}</td></tr>`).join('')}</tbody></table></div>` : '')
+      + `<div class="dr-sec"><details class="dr-json"${ui.jsonOpen ? ' open' : ''}><summary>${esc(t('det_json'))}</summary><pre class="json">${esc(JSON.stringify(det, null, 2))}</pre></details></div>`
       : `<div class="dr-sec muted">${esc(t('det_noevent'))}</div>`)
     + (S.limits[src] ? `<div class="dr-sec"><h3>${esc(t('sh_unknown'))}</h3><p class="limits">${esc(S.limits[src])}</p></div>` : '')
-    + `<div class="dr-sec"><h3>${esc(t('det_steps'))}</h3>${status === 'ok' || !planKey ? `<p class="muted">${esc(t('det_steps_ok'))}</p>` : planHtml(planKey)}</div>`;
+    + `<div class="dr-sec"><h3>${esc(t('det_steps'))}</h3>${status === 'ok' || !planKey ? `<p class="muted">${esc(t('det_steps_ok'))}</p>` : planHtml(planKey)}</div>`);
+}
+// Replace the drawer only when its HTML changed, and keep its scroll and keyboard focus (the page refreshes every 5 s
+// behind an open drawer; a plain innerHTML closed the open <details> and dropped focus to <body>).
+function putDrawer(html) {
+  const d = $('#drawer'), top = d.scrollTop, fid = d.contains(document.activeElement) ? document.activeElement.id : null;
+  setHTML(d, html);
   d.hidden = false;
+  d.scrollTop = top;
+  if (fid && !d.contains(document.activeElement)) document.getElementById(fid)?.focus({ preventScroll: true });
 }
 function drawerHead(title, sub) {
   return `<div class="dr-head"><div class="grow"><h2 id="drawer-title">${esc(title)}</h2><div class="dr-sub">${sub}</div></div>
     <button type="button" class="icon-btn" id="drawer-close" aria-label="${esc(t('det_close'))}" title="${esc(t('det_close'))}">${ICON.close}</button></div>`;
 }
 function drawerGone() {
-  const d = $('#drawer');
-  d.innerHTML = drawerHead(t('det_title'), '') + `<div class="dr-sec muted">${esc(t('det_gone'))}</div>`;
-  d.hidden = false;
+  putDrawer(drawerHead(t('det_title'), '') + `<div class="dr-sec muted">${esc(t('det_gone'))}</div>`);
 }
 
 // ---------- interaction ----------
@@ -663,7 +716,7 @@ document.addEventListener('click', (e) => {
     const closed = card.classList.contains('closed');
     col.setAttribute('aria-expanded', !closed);
     closed ? ui.closed.add(id) : ui.closed.delete(id);
-    localStorage.setItem('ts.closed', JSON.stringify([...ui.closed]));
+    store.set('ts.closed', JSON.stringify([...ui.closed]));
     if (!closed && id === 'map') redrawMap();
     if (!closed && id === 'timeline' && S) renderTimeline();
     return;
@@ -673,7 +726,7 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   if (b.dataset.mode && b.dataset.mode !== ui.mode) { ui.mode = b.dataset.mode; ui.sel = null; history.replaceState(null, '', location.search); map.fitted = false; renderDrawer(); load(); }
   if (b.dataset.lang && b.dataset.lang !== ui.lang) { ui.lang = b.dataset.lang; load(); }
-  if (b.dataset.win) { ui.win = Number(b.dataset.win); localStorage.setItem('ts.win', ui.win); renderTop(); renderTimeline(); }
+  if (b.dataset.win && WINS.includes(Number(b.dataset.win))) { ui.win = Number(b.dataset.win); store.set('ts.win', ui.win); renderTop(); renderTimeline(); }
   if (b.dataset.rec) { ui.rec = b.dataset.rec; ui.recAll = false; renderRecords(); markSel(); }
 });
 document.addEventListener('keydown', (e) => {

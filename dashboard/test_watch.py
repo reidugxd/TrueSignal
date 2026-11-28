@@ -489,8 +489,18 @@ class Http(Base):
         z = s["zones"][0]
         self.assertEqual((z["site"], z["status"], z["n"]), ("constanta-terminal", "alert", 6))
         self.assertGreater(z["radius_km"], 0)
-        for e in s["events"]:  # instantaneul pozitiilor nu ajunge in pagina
-            self.assertNotIn("snapshot", (e["details"].get("characterization") or {}))
+        for e in s["events"]:  # lista mare nu mai poarta detaliile (panoul le cere din /api/event)
+            self.assertIsNone(e["details"])
+        self.assertNotIn("snapshot", row["event"]["details"].get("characterization") or {})
+        last = s["events"][0]
+        st, _, body = self.get(f"/api/event?mode=drill&lang=ro&file={last['file']}&line={last['line']}")
+        self.assertEqual(st, 200)
+        one = json.loads(body)
+        self.assertEqual((one["file"], one["line"]), (last["file"], last["line"]))
+        self.assertIsInstance(one["details"], dict)
+        self.assertNotIn("snapshot", one["details"].get("characterization") or {})  # instantaneul nu ajunge in pagina
+        self.assertEqual(self.get("/api/event?mode=drill&file=nope.jsonl&line=1")[0], 404)
+        self.assertEqual(self.get("/api/state?mode=drill&window=nan")[0], 200)  # window=nan nu mai da 500
         self.assertIn("spot/sweep/barrage", s["t"]["ch_type_short"])
         dob = next(r for site in s["sites"] if site["id"] == "dobrogea-wind" for r in site["sources"] if r["source"] == "kineis")
         self.assertIsNone(dob["characterization"])

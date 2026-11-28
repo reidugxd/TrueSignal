@@ -96,3 +96,5 @@
   .stepper { margin-left: 0; flex-wrap: wrap; }
 }
 @media (min-width: 1800px) { .st-headline { font-size: 2.35rem; } .st-beats { font-size: 1.3rem; } }
+/* failed /api/story: a visible notice, outside the grid so the layout does not move */
+.st-error { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 20; max-width: calc(100vw - 32px); border: 1px solid var(--warn); color: var(--text); background: var(--raised); border-radius: 8px; padding: 10px 14px; font-size: .95rem; }

@@ -252,10 +252,11 @@ class Correlation(unittest.TestCase):
 
     def test_gnss_two_sources_medium(self):
         df = frame(*ALL_OK, ev("galileo", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"),
-                   ev("egnos", "alert", "2026-11-28T10:28:00Z", site="constanta-terminal"))
+                   ev("adsb", "alert", "2026-11-28T10:28:00Z", site="constanta-terminal"))
         c = self.kinds(df, "constanta-terminal")["gnss_interference"]
         self.assertEqual(c["confidence"], "medium")
-        self.assertEqual([x["source"] for x in c["sources"]], ["galileo", "egnos"])
+        self.assertEqual([x["source"] for x in c["sources"]], ["galileo", "adsb"])
+        self.assertEqual(c["alt_cause"], [])
         self.assertEqual(pd.Timestamp(c["first"]), pd.Timestamp("2026-11-28T10:21:00Z"))
         self.assertIn("Constanța", c["title"]["en"])
         self.assertTrue(c["title"]["ro"].startswith("Interferență GNSS probabilă"))
@@ -264,11 +265,60 @@ class Correlation(unittest.TestCase):
         # trecerea GFW e de acum 3 zile (intarzierea datelor), dar inca in limita de vechime de 7 zile
         df = frame(*[e for e in ALL_OK if e["source"] != "maritime"],
                    ev("galileo", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"),
-                   ev("egnos", "warning", "2026-11-28T10:28:00Z", site="constanta-terminal"),
+                   ev("adsb", "warning", "2026-11-28T10:28:00Z", site="constanta-terminal"),
                    ev("maritime", "warning", "2026-11-25T10:30:00Z", site="constanta-terminal", without_ais=2))
         c = self.kinds(df, "constanta-terminal")["gnss_interference"]
         self.assertEqual(c["confidence"], "high")
         self.assertEqual(len(c["sources"]), 3)
+
+    def test_egnos_is_an_alternative_cause_not_a_vote(self):
+        # EGNOS degradat explica un GNSS degradat (integritatea GPS anuntata), nu voteaza pentru interferenta locala
+        df = frame(*ALL_OK, ev("galileo", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"),
+                   ev("egnos", "alert", "2026-11-28T10:28:00Z", site="constanta-terminal"))
+        self.assertNotIn("gnss_interference", self.kinds(df, "constanta-terminal"))
+        df = frame(*ALL_OK, ev("galileo", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"),
+                   ev("adsb", "alert", "2026-11-28T10:25:00Z", site="constanta-terminal"),
+                   ev("egnos", "alert", "2026-11-28T10:28:00Z", site="constanta-terminal"))
+        c = self.kinds(df, "constanta-terminal")["gnss_interference"]
+        self.assertEqual([x["source"] for x in c["sources"]], ["galileo", "adsb"])
+        self.assertEqual(c["alt_cause"], ["egnos_integrity"])
+
+    def test_gnss_needs_a_local_timely_source(self):
+        # galileo global (galmon) + maritime (vechi de zile): nicio sursa a locului, fara intarziere
+        df = frame(*[e for e in ALL_OK if e["source"] not in ("maritime", "galileo")],
+                   ev("galileo", "alert", "2026-11-28T10:21:00Z"),
+                   ev("maritime", "warning", "2026-11-25T10:30:00Z", site="constanta-terminal", without_ais=2))
+        self.assertNotIn("gnss_interference", self.kinds(df, "constanta-terminal"))
+
+    def test_adsb_unknown_for_data_reasons_does_not_count(self):
+        for cause, counts in (("few_aircraft", False), ("fetch_error", False), (None, True)):
+            extra = {"unknown_cause": cause} if cause else {}
+            df = frame(ev("galileo", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"),
+                       ev("adsb", "ok", "2026-11-28T10:05:00Z", site="constanta-terminal"),
+                       ev("adsb", "unknown", "2026-11-28T10:12:00Z", site="constanta-terminal", **extra))
+            self.assertEqual("gnss_interference" in self.kinds(df, "constanta-terminal"), counts, cause)
+
+    def test_later_evidence_is_not_in_verdict_or_correlation(self):
+        # o trecere Sentinel-1 publicata peste 4 zile (details.available_at) nu se stia „acum”
+        later = ev("maritime", "warning", "2026-11-28T10:20:00Z", site="constanta-terminal", without_ais=2,
+                   available_at="2026-12-02T10:20:00Z")
+        df = frame(*[e for e in ALL_OK if e["source"] != "maritime"], later,
+                   ev("galileo", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"))
+        v = site_verdict(df, "constanta-terminal", NOW, LIMITS)
+        self.assertEqual(v["sources"]["maritime"]["status"], "unknown")
+        self.assertNotIn("gnss_interference", self.kinds(df, "constanta-terminal"))
+        from datetime import datetime, timezone
+        after = datetime(2026, 12, 2, 11, 0, tzinfo=timezone.utc)
+        self.assertEqual(site_verdict(df, "constanta-terminal", after, {})["sources"]["maritime"]["status"], "warning")
+
+    def test_site_bound_sources_ignore_global_events(self):
+        df = frame(*[e for e in ALL_OK if e["source"] != "kineis"], ev("kineis", "alert", "2026-11-28T10:25:00Z"))
+        v = site_verdict(df, "dobrogea-wind", NOW, LIMITS)
+        self.assertEqual(v["sources"]["kineis"]["status"], "unknown")  # fara `site`: nu spune nimic despre loc
+        # produsul T35TPJ e al terminalului: la parc copernicus nu e cerut, deci lipsa lui nu face locul `unknown`
+        v = site_verdict(frame(*[e for e in ALL_OK if e["source"] != "copernicus"]), "dobrogea-wind", NOW, LIMITS)
+        self.assertNotIn("copernicus", v["sources"])
+        self.assertEqual(v["status"], "ok")
 
     def test_single_source_is_not_a_correlation(self):
         df = frame(*ALL_OK, ev("galileo", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"))
@@ -282,8 +332,8 @@ class Correlation(unittest.TestCase):
     def test_unknown_after_ok_counts(self):
         df = frame(ev("galileo", "ok", "2026-11-28T10:05:00Z", site="constanta-terminal"),
                    ev("galileo", "unknown", "2026-11-28T10:10:00Z", site="constanta-terminal"),
-                   ev("egnos", "ok", "2026-11-28T10:06:00Z", site="constanta-terminal"),
-                   ev("egnos", "unknown", "2026-11-28T10:12:00Z", site="constanta-terminal"))
+                   ev("adsb", "ok", "2026-11-28T10:06:00Z", site="constanta-terminal"),
+                   ev("adsb", "unknown", "2026-11-28T10:12:00Z", site="constanta-terminal"))
         self.assertIn("gnss_interference", self.kinds(df, "constanta-terminal"))
 
     def test_sources_at_different_sites_do_not_correlate(self):
@@ -358,7 +408,7 @@ class Adsb(unittest.TestCase):
     def test_storm_is_noted_not_lowered(self):
         from verdict import correlate, natural_cause
         storm = {**self.JAM, "kp": 5.67, "storm": True, "possible_natural_cause": True}
-        df = frame(*ALL_OK, ev("egnos", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"),
+        df = frame(*ALL_OK, ev("galileo", "alert", "2026-11-28T10:21:00Z", site="constanta-terminal"),
                    ev("adsb", "alert", "2026-11-28T10:25:00Z", site="constanta-terminal", **storm))
         c = correlate(df, "constanta-terminal", NOW)[0]
         self.assertTrue(c["possible_natural_cause"])

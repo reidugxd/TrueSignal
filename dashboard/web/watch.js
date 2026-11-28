@@ -6,7 +6,8 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const SOURCES = ['galileo', 'copernicus', 'kineis', 'cams', 'egnos', 'maritime'];
+// the same list as app.js and events.SOURCES: every source in the radius gets its own lane in the point view
+const SOURCES = ['galileo', 'copernicus', 'kineis', 'cams', 'egnos', 'maritime', 'adsb', 'scada', 'cargo'];
 const SEV = { ok: 0, unknown: 1, warning: 2, alert: 3 };
 const CHAR = { ok: 'F G', warning: 'Fl Y', alert: 'Q R', unknown: 'Unlit' };
 const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim(); // colours come from the palette in style.css
@@ -54,7 +55,7 @@ let lostAt = null, errCode = null, reqId = 0, timer = null;
 
 function t(key, vars) {
   let s = T[key] ?? key;
-  if (vars) s = s.replace(/\{(\w+)(?::(\w+))?\}/g, (m, k) => (k in vars ? vars[k] : m));
+  if (vars) s = s.replace(/\{(\w+)(?::(\w+))?\}/g, (m, k, spec) => (k in vars ? (spec === '02d' ? String(vars[k]).padStart(2, '0') : vars[k]) : m)); // as app.js: {m:02d}
   return s;
 }
 const stL = (st) => t('st_' + st);
@@ -129,12 +130,17 @@ async function getJSON(path, q) {
   return j;
 }
 const common = () => { const q = { lang: ui.lang }; if (ui.mode) q.mode = ui.mode; return q; };
+let metaReq = 0;
 async function loadMeta() {
+  const id = ++metaReq; // a late answer for the old mode must not undo a mode switch
+  if (document.hidden && M) return; // no polling while the tab is hidden
   try {
     const m = await getJSON('/api/watch/meta', common());
+    if (id !== metaReq) return;
     M = m; T = m.t; ui.mode = m.mode; lostAt = null;
     renderTop(); renderRail(); renderNotices();
   } catch (e) {
+    if (id !== metaReq) return;
     lostAt = lostAt || new Date();
     if (M) renderNotices(); else $('#notices').innerHTML = `<div class="notice warn"><b>Connection lost</b><span>${esc(e.message)}</span></div>`;
   }
@@ -142,6 +148,7 @@ async function loadMeta() {
 async function loadTarget() {
   const id = ++reqId, target = cur;
   clearTimeout(timer);
+  if (document.hidden && D) { timer = setTimeout(loadTarget, REFRESH[target.kind]); return; } // hidden tab: no requests
   try {
     const { kind, ...tq } = qOf(target);
     const d = await getJSON(`/api/watch/${kind}`, { ...common(), ...tq, ...(kind === 'vessel' ? { days: winOf('vessel') } : {}) });
@@ -236,7 +243,7 @@ function renderRail() {
     const items = watchlist.filter((x) => x.kind === k);
     return `<div class="rail-group"><h3>${esc(t('w_group_' + k))}</h3>${items.length ? items.map((x) => {
       const i = watchlist.indexOf(x), on = keyOf(x) === keyOf(cur);
-      return `<div class="ti${on ? '' : ''}" role="button" tabindex="0" data-ti="${i}" aria-current="${on}">
+      return `<div class="ti" role="button" tabindex="0" data-ti="${i}" aria-current="${on}">
         ${railLight(x)}<span class="ti-name">${esc(titleOf(x))}</span>
         <button type="button" class="icon-btn ti-x" data-rm="${i}" aria-label="${esc(t('w_remove', { name: titleOf(x) }))}" title="${esc(t('w_remove', { name: titleOf(x) }))}">${ICON.close}</button>
         <span class="ti-sub num">${railSub(x)}</span></div>`;
@@ -372,7 +379,7 @@ function buildModel() {
   R.forEach((r, i) => { r.i = i; });
 }
 
-// ---------- map (Esri dark canvas tiles + our marks + an SVG overlay for path, ring and area) ----------
+// ---------- map (Esri World Imagery tiles, marks.js + our marks + an SVG overlay for path, ring and area) ----------
 const map = { z: 8, cx: 0, cy: 0, fitted: false, imgs: new Map(), marks: [], shapes: [] };
 const mapEl = $('#map');
 function proj(lat, lon, z) {
@@ -589,7 +596,8 @@ function lanes() {
     L.push({ id: 'nbad', label: t('w_lane_nbad'), sub: 'NIC < 7 · NACp < 8', type: 'line', d: 0, min0: true, pts: ser.map((r) => ({ t: r.t, v: r.raw.n_degraded, i: r.i, key: r.key, st: r.raw.n_degraded ? 'warning' : null })) });
     L.push({ id: 'kp', label: t('w_lane_kp'), sub: 'NOAA SWPC', type: 'line', d: 2, min0: true, max: 9, thr: 5, thrLabel: 'G1', pts: ser.filter((r) => r.raw.kp != null).map((r) => ({ t: r.t, v: r.raw.kp, i: r.i, key: r.key })) });
     const evs = recs((r) => r.kind === 'event');
-    for (const src of SOURCES.filter((s) => evs.some((r) => r.src === s))) L.push({ id: 'src:' + src, label: t('lane_' + src), sub: t('w_lane_in_radius'), type: 'ticks', pts: evs.filter((r) => r.src === src) });
+    for (const src of SOURCES.filter((s) => s !== 'adsb' && evs.some((r) => r.src === s))) L.push( // adsb has its own lanes above
+      { id: 'src:' + src, label: t('lane_' + src), sub: t('w_lane_in_radius'), type: 'ticks', pts: evs.filter((r) => r.src === src) });
     L.push({ id: 'pass', label: t('w_lane_pass'), sub: t('w_lane_pass_pt_sub'), type: 'ticks', color: COLOR.vessel, pts: recs((r) => r.kind === 'pass') });
   } else {
     const k = recs((r) => r.kind === 'kineis'), c = recs((r) => r.kind === 'cams'), cg = recs((r) => r.kind === 'cargo');
@@ -918,4 +926,5 @@ for (const card of $$('.card[data-panel]')) if (ui.closed.has(card.dataset.panel
   render();
   loadTarget();
   setInterval(loadMeta, META_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadMeta().then(loadTarget); });
 })();

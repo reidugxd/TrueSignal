@@ -437,12 +437,12 @@
       "ok": {
         "plan": null, "scenario": [],
         "ro": {
-          "what_happened": "Marfa e în regulă: trapa închisă, poziția autentificată, AIS-ul navei se potrivește cu ea.",
+          "what_happened": "Marfa e în regulă: trapa închisă, poziția verificată cu Galileo (indicatorul semnat), AIS-ul navei se potrivește cu ea.",
           "why_it_matters": "Valorile vin din mesaje semnate ale cutiei de pe marfă, nu din ce spune nava.",
           "first_action": "Nimic de făcut."
         },
         "en": {
-          "what_happened": "The cargo is fine: hatch closed, position authenticated, the vessel's AIS matches it.",
+          "what_happened": "The cargo is fine: hatch closed, position verified with Galileo (the signed indicator), the vessel's AIS matches it.",
           "why_it_matters": "The values come from signed messages of the box on the cargo, not from what the vessel says.",
           "first_action": "Nothing to do."
         }
@@ -451,26 +451,26 @@
         "plan": "warning", "scenario": [],
         "ro": {
           "what_happened": "Ceva cere atenție: nava a ieșit de pe rută, AIS-ul e oprit, GNSS e bruiat la bord, sau trapa a fost deschisă mai devreme.",
-          "why_it_matters": "Fiecare semn, singur, poate avea o explicație (vreme, ordine noi, bruiajele dese din Marea Neagră). Împreună cu o trapă deschisă, înseamnă furt.",
+          "why_it_matters": "Fiecare semn, singur, poate avea o explicație (vreme, ordine noi, bruiajele dese din Marea Neagră). Împreună cu o trapă deschisă pe mare, indică un furt probabil.",
           "first_action": "Întrebați nava sau navlositorul ce se întâmplă. La descărcare, verificați sigiliul și cantitatea."
         },
         "en": {
           "what_happened": "Something needs attention: the vessel left its route, its AIS is off, GNSS is jammed on board, or the hatch was opened earlier.",
-          "why_it_matters": "Each sign alone can have a reason (weather, new orders, the frequent jamming in the Black Sea). Together with an open hatch, it means theft.",
+          "why_it_matters": "Each sign alone can have a reason (weather, new orders, the frequent jamming in the Black Sea). Together with an open hatch at sea, it points to probable theft.",
           "first_action": "Ask the vessel or the charterer what is happening. At discharge, check the seal and the quantity."
         }
       },
       "alert": {
         "plan": "unknown", "scenario": [],
         "ro": {
-          "what_happened": "Marfa e în pericol: trapa e deschisă pe mare, iar AIS-ul navei e oprit sau fals, ori GNSS e bruiat (furt probabil). Sau AIS-ul arată nava în alt loc decât poziția autentificată.",
+          "what_happened": "Marfa e în pericol: trapa e deschisă pe mare, iar AIS-ul navei e oprit sau fals, ori GNSS e bruiat (furt probabil). Sau AIS-ul arată nava în alt loc decât poziția verificată cu Galileo.",
           "why_it_matters": "O parte din marfă poate fi transbordată pe altă navă chiar acum, iar poziția raportată de navă nu e de încredere.",
-          "first_action": "Anunțați acum navlositorul, asigurătorul și Garda de Coastă, cu ultima poziție autentificată. Păstrați jurnalul de custodie."
+          "first_action": "Anunțați acum navlositorul, asigurătorul și Garda de Coastă, cu ultima poziție verificată cu Galileo. Păstrați jurnalul de custodie."
         },
         "en": {
-          "what_happened": "The cargo is at risk: the hatch is open at sea while the vessel's AIS is off or false, or GNSS is jammed (probable theft). Or AIS shows the vessel somewhere other than the authenticated position.",
+          "what_happened": "The cargo is at risk: the hatch is open at sea while the vessel's AIS is off or false, or GNSS is jammed (probable theft). Or AIS shows the vessel somewhere other than the position verified with Galileo.",
           "why_it_matters": "Part of the cargo may be moving to another vessel right now, and the position the vessel reports cannot be trusted.",
-          "first_action": "Alert the charterer, the insurer and the Coast Guard now, with the last authenticated position. Keep the custody log."
+          "first_action": "Alert the charterer, the insurer and the Coast Guard now, with the last position verified with Galileo. Keep the custody log."
         }
       },
       "unknown": {
@@ -574,12 +574,12 @@
       "plan": "unknown", "scenario": [],
       "ro": {
         "what_happened": "Legătura SCADA a tăcut, dar cutia de teren semnată trimite în continuare, pe calea ei prin satelit.",
-        "why_it_matters": "Locul e viu, doar operatorul nu-l mai vede. Așa au rămas ~5.800 de turbine fără mentenanță de la distanță în 2022 (BSI).",
+        "why_it_matters": "Turbinele merg, doar operatorul nu le mai vede. Așa au rămas ~5.800 de turbine din Germania fără acces de la distanță în 2022, după un atac cibernetic asupra legăturii lor prin satelit (BSI).",
         "first_action": "Nu trimiteți echipa în panică: urmăriți cutia, reparați legătura și verificați dacă a fost bruiată."
       },
       "en": {
         "what_happened": "The SCADA link went silent, but the signed field box keeps sending on its own satellite path.",
-        "why_it_matters": "The site is alive; only the operator can no longer see it. This is how ~5,800 turbines lost remote maintenance in 2022 (BSI).",
+        "why_it_matters": "The turbines are running; only the operator can no longer see them. This is what happened to ~5,800 turbines in Germany in 2022, after a cyberattack on their satellite link (BSI).",
         "first_action": "Do not panic the field team: follow the box, fix the link and check whether it was jammed."
       }
     },
@@ -588,12 +588,12 @@
       "ro": {
         "what_happened": "Trapa magaziei e deschisă pe mare, în timp ce GNSS e bruiat la bord și AIS-ul navei e oprit sau fals.",
         "why_it_matters": "E tiparul furtului de la navă la navă: nava dispare de pe ecrane și marfa e transbordată. Cutia semnată raportează în continuare prin Kineis.",
-        "first_action": "Anunțați acum navlositorul, asigurătorul și Garda de Coastă, cu ultima poziție autentificată. Exportați jurnalul de custodie."
+        "first_action": "Anunțați acum navlositorul, asigurătorul și Garda de Coastă, cu ultima poziție verificată cu Galileo. Exportați jurnalul de custodie."
       },
       "en": {
         "what_happened": "The hold's hatch is open at sea while GNSS is jammed on board and the vessel's AIS is off or false.",
         "why_it_matters": "This is the pattern of ship-to-ship theft: the vessel disappears from screens and the cargo is transferred. The signed box keeps reporting over Kineis.",
-        "first_action": "Alert the charterer, the insurer and the Coast Guard now, with the last authenticated position. Export the custody log."
+        "first_action": "Alert the charterer, the insurer and the Coast Guard now, with the last position verified with Galileo. Export the custody log."
       }
     }
   }

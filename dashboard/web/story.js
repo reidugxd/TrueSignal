@@ -16,12 +16,37 @@ const t = (k, v) => { let s = D?.t?.[k] ?? k; if (v) for (const [a, b] of Object
 const ms = (iso) => Date.parse(iso);
 const hm = (iso) => tsLocal(iso).slice(11, 16) || '–'; // Romania time (time.js); story data stays UTC
 
+// On stage a failed request must never leave an empty page: keep the last good story, say what failed, retry.
+const FAIL = { en: 'Could not load the story', ro: 'Povestea nu s-a putut încărca' };
+const RETRY = { en: 'retrying in a few seconds', ro: 'reîncerc în câteva secunde' };
+let retry = null;
 async function load() {
-  const r = await fetch(`/api/story?case=${ui.case}&lang=${ui.lang}`, { cache: 'no-store' });
-  D = await r.json();
+  clearTimeout(retry);
+  try {
+    const r = await fetch(`/api/story?case=${ui.case}&lang=${ui.lang}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    if (!data || typeof data !== 'object' || !data.t) throw new Error('bad response');
+    D = data;
+  } catch (e) {
+    showError(e);
+    retry = setTimeout(load, 4000);
+    return;
+  }
+  $('#st-error')?.remove();
   const n = parseInt(location.hash.slice(1), 10);
   ui.step = Number.isFinite(n) ? Math.min(Math.max(n - 1, 0), (D.steps?.length || 1) - 1) : Math.min(ui.step, (D.steps?.length || 1) - 1);
   render();
+}
+function showError(e) {
+  let el = $('#st-error');
+  if (!el) {
+    el = Object.assign(document.createElement('div'), { id: 'st-error', className: 'st-error' });
+    el.setAttribute('role', 'status');
+    document.body.append(el);
+  }
+  el.textContent = `${FAIL[ui.lang]} (${e?.message || e}); ${RETRY[ui.lang]}.`;
+  if (!D) $('#st-headline').textContent = el.textContent;
 }
 
 function go(i) {
@@ -141,9 +166,9 @@ function drawWind(fig, st) {
     if (show.has('box')) {
       const bx = S.box.filter((p) => p.t <= now);
       g += `<path d="${path(bx, fx, fy, 'mw')}" fill="none" stroke="${C.box}" stroke-width="1.5" opacity=".6"/>`;
-      for (const p of bx) g += `<circle class="pt" cx="${fx(p.t)}" cy="${fy(p.mw)}" r="5" fill="${C.box}" stroke="${C.panel}" stroke-width="2"><title>${hm(p.t)} · ${p.mw} MW · ${esc(t('ch_box'))} #${p.counter}</title></circle>`;
+      for (const p of bx) g += `<circle class="pt" cx="${fx(p.t)}" cy="${fy(p.mw)}" r="5" fill="${C.box}" stroke="${C.panel}" stroke-width="2"><title>${hm(p.t)} · ${esc(p.mw)} MW · ${esc(t('ch_box'))} #${esc(p.counter)}</title></circle>`;
       const lb = bx.at(-1);
-      if (lb) g += `<text class="lbl" x="${fx(lb.t) + 8}" y="${fy(lb.mw) + 4}" style="fill:${C.box}">${lb.mw} MW</text>`;
+      if (lb) g += `<text class="lbl" x="${fx(lb.t) + 8}" y="${fy(lb.mw) + 4}" style="fill:${C.box}">${esc(lb.mw)} MW</text>`;
     }
     return g;
   } });
@@ -155,7 +180,7 @@ function drawWind(fig, st) {
     g += `<line x1="${d.m.l}" x2="${d.w - d.m.r}" y1="${fy(M.alert_us)}" y2="${fy(M.alert_us)}" stroke="${C.alert}" stroke-dasharray="3 3"/><text class="thr" x="${d.m.l + 6}" y="${fy(M.alert_us) - 5}" style="fill:${C.alert}">${esc(t('ch_alert'))}</text>`;
     const tp = S.time.filter((p) => p.t <= now);
     g += `<path d="${path(tp, fx, fy, 'us')}" fill="none" stroke="${C.bone}" stroke-width="2"/>`;
-    for (const p of tp.filter((_, i) => i % 3 === 0 || i === tp.length - 1)) g += `<circle class="hit" cx="${fx(p.t)}" cy="${fy(p.us)}" r="8"><title>${hm(p.t)} · ${p.us} µs · ${p.status}</title></circle>`;
+    for (const p of tp.filter((_, i) => i % 3 === 0 || i === tp.length - 1)) g += `<circle class="hit" cx="${fx(p.t)}" cy="${fy(p.us)}" r="8"><title>${hm(p.t)} · ${esc(p.us)} µs · ${esc(p.status)}</title></circle>`;
     const l = tp.at(-1);
     if (l) g += `<circle cx="${fx(l.t)}" cy="${fy(l.us)}" r="5" fill="${C[l.status]}" stroke="${C.panel}" stroke-width="2"/><text class="lbl" x="${fx(l.t) + 9}" y="${fy(l.us) + 4}">${Math.abs(l.us) < 1 ? l.us.toFixed(2) : l.us.toFixed(1)} µs</text>`;
     return g;
@@ -193,7 +218,7 @@ function laneChart(svg, st, show) {
     + (label && fx(b) - fx(a) > 54 ? `<text class="band-t" x="${fx(a) + 6}" y="${yy + hh / 2 + 4}">${esc(label)}</text>` : '');
   const min = (a, b) => (ms(a) < ms(b) ? a : b);
   for (const lane of lanes) {
-    const bh = Math.min(26, H - 18), by = y + (H - bh) / 2 + 6;
+    const bh = Math.max(Math.min(26, H - 18), 4), by = y + (H - bh) / 2 + 6; // never negative on the first, small layout pass
     g += `<text class="lbl" x="0" y="${y + 14}">${esc(t('lane_' + lane))}</text>`;
     if (lane === 'ais') {
       const [off0, off1] = M.ais_off, [sp0, sp1] = M.ais_spoof, t0 = M.t0;
@@ -214,9 +239,9 @@ function laneChart(svg, st, show) {
       const fy = (v) => y + 16 + (1 - v / 50) * (H - 20);
       g += `<line x1="${m.l}" x2="${w - m.r}" y1="${fy(20)}" y2="${fy(20)}" stroke="${C.warning}" stroke-dasharray="12 6"/><text class="thr" x="${w - m.r}" y="${fy(20) - 4}" text-anchor="end" style="fill:${C.warning}">20</text>`;
       g += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${fx(p.t).toFixed(1)},${fy(p.cn0).toFixed(1)}`).join('')}" fill="none" stroke="${C.bone}" stroke-width="2"/>`;
-      for (const p of pts) g += `<circle class="hit" cx="${fx(p.t)}" cy="${fy(p.cn0)}" r="7"><title>${hm(p.t)} · C/N0 ${p.cn0} dB-Hz · ${esc(t('lane_cn0'))} · jam ${p.jam}/255</title></circle>`;
+      for (const p of pts) g += `<circle class="hit" cx="${fx(p.t)}" cy="${fy(p.cn0)}" r="7"><title>${hm(p.t)} · C/N0 ${esc(p.cn0)} dB-Hz · ${esc(t('lane_cn0'))} · jam ${esc(p.jam)}/255</title></circle>`;
       const jl = pts.filter((p) => p.jamming);
-      if (jl.length) g += `<text class="lbl" x="${fx(jl[0].t) + 6}" y="${fy(jl[0].cn0) + 16}" style="fill:${C.alert}">${esc(t('b_jam'))} · ${jl[0].cn0} dB-Hz</text>`;
+      if (jl.length) g += `<text class="lbl" x="${fx(jl[0].t) + 6}" y="${fy(jl[0].cn0) + 16}" style="fill:${C.alert}">${esc(t('b_jam'))} · ${esc(jl[0].cn0)} dB-Hz</text>`;
     } else if (lane === 'hatch') {
       const op = S.msgs.filter((p) => p.t <= now && p.open);
       if (op.length) {
@@ -227,7 +252,7 @@ function laneChart(svg, st, show) {
     } else if (lane === 'kineis') {
       for (const p of S.msgs.filter((x) => x.t <= now)) {
         const col = p.theft ? C.alert : p.status === 'warning' ? C.warning : C.bone;
-        g += `<g><title>${hm(p.t)} · ${esc(t('lane_kineis'))} · ${p.status}</title><line x1="${fx(p.t)}" x2="${fx(p.t)}" y1="${by}" y2="${by + bh}" stroke="${col}" stroke-width="2"/></g>`;
+        g += `<g><title>${hm(p.t)} · ${esc(t('lane_kineis'))} · ${esc(p.status)}</title><line x1="${fx(p.t)}" x2="${fx(p.t)}" y1="${by}" y2="${by + bh}" stroke="${col}" stroke-width="2"/></g>`;
       }
     }
     y += H + gap;
@@ -305,7 +330,7 @@ document.addEventListener('keydown', (e) => {
   if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(ui.step + 1); }
   else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(ui.step - 1); }
   else if (e.key === 'Home') go(0);
-  else if (e.key === 'End') go(D.steps.length - 1);
+  else if (e.key === 'End' && D?.steps) go(D.steps.length - 1);
 });
 let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => D?.ready && drawFig(D.steps[ui.step]), 120); });
 window.addEventListener('hashchange', () => { const n = parseInt(location.hash.slice(1), 10); if (Number.isFinite(n) && n - 1 !== ui.step) go(n - 1); });

@@ -14,6 +14,8 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
+from events import iso_utc
+
 from i18n import TZ_NAME, both_times, event_reason, local_time, norm_lang
 
 GENESIS = "0" * 64
@@ -60,8 +62,7 @@ TXT = {
 }
 
 
-def _iso(t) -> str:
-    return pd.Timestamp(t).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
+_iso = iso_utc  # events.iso_utc: un singur formatator ISO UTC
 
 
 def _hm2(iso: str | None) -> str:

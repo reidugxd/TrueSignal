@@ -9,6 +9,8 @@ Pornire: ./dashboard/run.sh [mock|drill]  (vezi dashboard/README.md)
   GET /api/sheet?mode=drill&lang=en&site=constanta-terminal&fmt=md|json   fisa verdictului
   GET /api/report?mode=drill&lang=en&site=...&stage=early_warning|notification|final&fmt=md|json
                               ciorna raportului NIS2/CER (report/nis2.py), cu antetul DRAFT
+  GET /api/event?mode=&lang=&file=adsb.jsonl&line=12    un eveniment cu detaliile lui (panoul de detalii)
+  GET /api/story?case=wind|cargo&lang=                  pagina /story (story.py)
   GET /watch                  pagina Watch (web/watch.html): o tinta urmarita in timp, vezi watch.py
   GET /api/watch/meta?mode=&lang=                      ceasul, textele, locurile
   GET /api/watch/vessel?mode=&lang=&q=636021356&id=&days=30   GFW (doar live; tokenul ramane pe server)
@@ -24,6 +26,8 @@ import math
 import os
 import sys
 import threading
+import time
+import traceback
 from datetime import date, datetime, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -32,7 +36,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
 
-from events import SEVERITY, SITES, SOURCES, load_events
+from events import SEVERITY, SITES, SOURCES, iso_utc, known_by, load_events
 from i18n import LANGS, T, event_reason, norm_lang, tr
 from plan import load_plans_for, plan_file_for, plan_key
 import custody
@@ -57,6 +61,22 @@ except ImportError:  # fara report/: butoanele nu apar, endpoint-ul da 404
 finally:
     if sys.path and sys.path[0] == str(REPO / "report"):
         sys.path.pop(0)
+
+WEB = HERE / "web"
+MODES = {"live": REPO / "data" / "events", "drill": REPO / "data" / "events-drill", "mock": HERE / "mock",
+         "wind": REPO / "data" / "events-wind", "cargo": REPO / "data" / "events-cargo"}
+# povestile use case-urilor (drill/run_stories.sh): ceas fix, doar locurile si sursele care au evenimente
+STORY_MODES = {"wind", "cargo"}
+DEFAULT_MODE = os.environ.get("TRUESIGNAL_SOURCE") if os.environ.get("TRUESIGNAL_SOURCE") in MODES else "live"
+MAX_EVENTS = 2000  # cele mai noi; pagina nu are nevoie de tot istoricul live
+
+# Suprascrierea limitelor de vechime: TRUESIGNAL_STALE_MIN="kineis=200,cams=200"
+STALE = dict(STALE_DEFAULT_MIN)
+for _item in filter(None, os.environ.get("TRUESIGNAL_STALE_MIN", "").split(",")):
+    _k, _, _v = _item.partition("=")
+    if _k.strip() in STALE and _v.strip().isdigit():
+        STALE[_k.strip()] = int(_v)
+
 
 # docs/plain-language.json: „In plain words” pentru manageri, pe sursa si stare (texte din repo, nu din evenimente)
 PLAIN_FILE = REPO / "docs" / "plain-language.json"
@@ -99,20 +119,6 @@ def load_plain(lang: str) -> dict:
         if (e := _plain_entry(entry, lang)):
             out["correlations"][kind] = e
     return out
-WEB = HERE / "web"
-MODES = {"live": REPO / "data" / "events", "drill": REPO / "data" / "events-drill", "mock": HERE / "mock",
-         "wind": REPO / "data" / "events-wind", "cargo": REPO / "data" / "events-cargo"}
-# povestile use case-urilor (drill/run_stories.sh): ceas fix, doar locurile si sursele care au evenimente
-STORY_MODES = {"wind", "cargo"}
-DEFAULT_MODE = os.environ.get("TRUESIGNAL_SOURCE", "live") if os.environ.get("TRUESIGNAL_SOURCE") in MODES else "live"
-MAX_EVENTS = 2000  # cele mai noi; pagina nu are nevoie de tot istoricul live
-
-# Suprascrierea limitelor de vechime: TRUESIGNAL_STALE_MIN="kineis=200,cams=200"
-STALE = dict(STALE_DEFAULT_MIN)
-for _item in filter(None, os.environ.get("TRUESIGNAL_STALE_MIN", "").split(",")):
-    _k, _, _v = _item.partition("=")
-    if _k.strip() in STALE and _v.strip().isdigit():
-        STALE[_k.strip()] = int(_v)
 
 
 def clean(x):
@@ -122,7 +128,7 @@ def clean(x):
     if isinstance(x, (list, tuple)):
         return [clean(v) for v in x]
     if isinstance(x, (pd.Timestamp, datetime)):
-        return pd.Timestamp(x).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ") if not pd.isna(x) else None
+        return iso_utc(x)
     if isinstance(x, date):
         return x.isoformat()
     if hasattr(x, "item") and not isinstance(x, (str, bytes)):  # numpy scalar
@@ -157,23 +163,58 @@ def adsb_characterization(df: pd.DataFrame, site: str, ev: dict | None, now: dat
     return c
 
 
-def _event(ev: dict, lang: str, plans: dict) -> dict:
-    return {"time": ev["time"], "source": ev["source"], "site": ev["site"] if isinstance(ev["site"], str) else None,
-            "status": ev["status"], "reason": event_reason(ev["reason"], ev["details"], lang),
-            "simulated": bool(ev["simulated"]), "lat": ev["lat"], "lon": ev["lon"], "file": ev["file"],
-            "line": ev["line"], "details": _browser_details(ev["details"]),
-            "plan_key": plan_key(plans, ev["source"], ev["status"]) if ev["status"] != "ok" else None}
+def _event(ev: dict, lang: str, plans: dict, details: bool = True, now: datetime | None = None) -> dict:
+    """Un eveniment pentru pagina. `details=False`: fara detalii (lista mare din /api/state; panoul le cere din
+    /api/event cand se deschide). `later`: dovada publicata dupa `now` (details.available_at), nu intra in verdict."""
+    d = ev["details"] or {}
+    avail = d.get("available_at") if isinstance(d, dict) else None
+    out = {"time": ev["time"], "source": ev["source"], "site": ev["site"] if isinstance(ev["site"], str) else None,
+           "status": ev["status"], "reason": event_reason(ev["reason"], ev["details"], lang),
+           "simulated": bool(ev["simulated"]), "lat": ev["lat"], "lon": ev["lon"], "file": ev["file"],
+           "line": ev["line"], "details": _browser_details(ev["details"]) if details else None,
+           "plan_key": plan_key(plans, ev["source"], ev["status"]) if ev["status"] != "ok" else None}
+    if now is not None and isinstance(avail, str) and avail > iso_utc(now):
+        out["later"] = avail
+    return out
+
+
+# Cache pe load_events: fiecare cerere (/api/state la 5 s, Watch) ar reciti si reparsa toate *.jsonl. Cheia e folderul
+# plus (nume, mtime, dimensiune) pentru fiecare fisier; live se reface oricum dupa LIVE_TTL_S (respingerea orelor din
+# viitor depinde de „acum”). DataFrame-ul din cache e doar citit (nimeni nu-l modifica pe loc).
+LIVE_TTL_S = 30
+_load_cache: dict = {}
+_load_lock = threading.Lock()
+
+
+def _signature(directory: Path) -> tuple:
+    try:
+        return tuple((p.name, st.st_mtime_ns, st.st_size) for p in sorted(directory.glob("*.jsonl")) for st in [p.stat()])
+    except OSError:
+        return ("error", time.monotonic())  # un fisier sters intre glob si stat: fara cache de data asta
+
+
+def _load_events_cached(mode: str, now: datetime | None):
+    directory = MODES[mode]
+    sig = (str(directory), directory.is_dir(), _signature(directory) if directory.is_dir() else ())
+    with _load_lock:
+        hit = _load_cache.get(mode)
+        if hit and hit[0] == sig and (now is None or time.monotonic() - hit[1] < LIVE_TTL_S):
+            return hit[2]
+    res = load_events(directory, now=now)
+    with _load_lock:
+        _load_cache[mode] = (sig, time.monotonic(), res)
+    return res
 
 
 def load(mode: str):
     """(evenimente, linii ignorate, fisiere, acum, limite de vechime)."""
     now = datetime.now(timezone.utc)
     if mode in ("mock", "drill") or mode in STORY_MODES:  # ore fixe: „acum” e ultimul eveniment (ceasul demo / al exercitiului)
-        res = load_events(MODES[mode])
+        res = _load_events_cached(mode, None)
         if not res.events.empty:
             now = res.events["time"].max().to_pydatetime()
     else:
-        res = load_events(MODES[mode], now=now)  # respinge `time` din viitor (C2)
+        res = _load_events_cached(mode, now)  # respinge `time` din viitor (C2)
     # pe mock limitele de vechime sunt oprite (ceasul demo e fix)
     stale = {s: 0 for s in SOURCES} if mode == "mock" else STALE
     return res, now, stale
@@ -205,9 +246,10 @@ def build_state(mode: str, lang: str, window: float) -> dict:
                 "characterization": adsb_characterization(df, s, top["event"], now, lang)
                 if top and src == "adsb" else None,
             })
-        lat, lon = mobile_position(df, s) if info.get("mobile") else (info["lat"], info["lon"])
+        lat, lon = site_position(df, s)
         sites.append({"id": s, "lat": lat, "lon": lon, "status": v["status"], "live": v["live"],
-                      "total": v["total"], "sources": rows, "mobile": bool(info.get("mobile"))})
+                      "total": v["total"], "sources": rows, "mobile": bool(info.get("mobile")),
+                      "simulated": v["simulated"]})
 
     corrs = []
     for s in shown:
@@ -216,6 +258,7 @@ def build_state(mode: str, lang: str, window: float) -> dict:
                 "type": c["type"], "site": s, "confidence": c["confidence"], "window_min": c["window_min"],
                 "title": c["title"][norm_lang(lang)], "plan_key": c["plan_key"], "simulated": c["simulated"],
                 "first": c["first"], "last": c["last"], "natural": c["possible_natural_cause"],
+                "alt_cause": c.get("alt_cause") or [],
                 "sources": [{"source": x["source"], "status": x["status"], "since": x["since"], "time": x["time"],
                              "delayed": x["delayed"], "simulated": x["simulated"],
                              "pass_time": x["details"].get("pass_time"),
@@ -286,14 +329,18 @@ def build_state(mode: str, lang: str, window: float) -> dict:
             except (KeyError, TypeError, ValueError):
                 continue
 
+    # fara detalii: ~1,7 MB la fiecare 5 s in live, aproape toate din detaliile galileo/adsb. Ultimul eveniment al
+    # fiecarei surse (sites[].sources[].event) le are; un alt eveniment le cere din /api/event cand se deschide.
     recent = df.iloc[-MAX_EVENTS:] if not df.empty else df
-    events = [_event(ev, lang, plans) for ev in reversed(recent.to_dict("records"))]
+    events = [_event(ev, lang, plans, details=False, now=now) for ev in reversed(recent.to_dict("records"))]
+    deciding = [v for v in verdicts.values() if v["status"] == worst(x["status"] for x in verdicts.values())]
     return clean({
         "mode": mode, "lang": norm_lang(lang), "now": now, "generated": datetime.now(timezone.utc),
         "clock": _clock(mode), "story": mode if story else None,
         "events_dir": str(MODES[mode].relative_to(REPO)), "dir_exists": MODES[mode].is_dir(),
         "n_events": len(df), "n_files": len(res.files), "events_truncated": max(len(df) - MAX_EVENTS, 0),
         "overall": worst(v["status"] for v in verdicts.values()),
+        "overall_simulated": bool(deciding) and all(v["simulated"] for v in deciding),
         "window_min": window, "stale_min": stale,
         "sites": sites, "correlations": corrs, "active": [{"site": s, **r} for s, r in active],
         "plans": plans, "plan_groups": list(groups.values()),
@@ -305,11 +352,18 @@ def build_state(mode: str, lang: str, window: float) -> dict:
     })
 
 
-def build_sheet(mode: str, lang: str, site: str, fmt: str) -> tuple[str, str, str]:
+def _sheet(mode: str, lang: str, site: str):
+    """Fisa verdictului unui loc (aceleasi date si acelasi „acum” pentru /api/sheet si /api/report)."""
     res, now, stale = load(mode)
+    plans = load_plans_for(lang)
     v = site_verdict(res.events, site, now, stale, present_only=mode in STORY_MODES)
-    clock = tr(lang, f"clock_{_clock(mode)}_sheet")
-    sheet = verdict_sheet(v, now, clock, str(MODES[mode].relative_to(REPO)), load_plans_for(lang), lang=lang)
+    sheet = verdict_sheet(v, now, tr(lang, f"clock_{_clock(mode)}_sheet"), str(MODES[mode].relative_to(REPO)), plans,
+                          lang=lang)
+    return res, now, stale, plans, sheet
+
+
+def build_sheet(mode: str, lang: str, site: str, fmt: str) -> tuple[str, str, str]:
+    _, now, _, _, sheet = _sheet(mode, lang, site)
     name = f"verdict-{site}-{now:%Y%m%dT%H%M%SZ}-{norm_lang(lang)}"
     if fmt == "json":
         return json.dumps(sheet, ensure_ascii=False, indent=1), "application/json", name + ".json"
@@ -321,13 +375,10 @@ def build_report_file(mode: str, lang: str, site: str, stage: str, fmt: str) -> 
 
     Nu folosim nis2.from_dashboard(): ar importa a doua oara server.py (aici ruleaza ca __main__)."""
     lang = norm_lang(lang)
-    res, now, stale = load(mode)
-    v = site_verdict(res.events, site, now, stale, present_only=mode in STORY_MODES)
-    plans = load_plans_for(lang)
-    sheet = verdict_sheet(v, now, tr(lang, f"clock_{_clock(mode)}_sheet"), str(MODES[mode].relative_to(REPO)), plans,
-                          lang=lang)
+    res, now, stale, plans, sheet = _sheet(mode, lang, site)
     corrs = correlate(res.events, site, now, CORRELATION_WINDOW_MIN, stale)
-    events = res.events.to_dict("records") if not res.events.empty else []
+    known = known_by(res.events, now)  # fara dovezile publicate dupa „acum” (details.available_at)
+    events = known.to_dict("records") if not known.empty else []
     rep = nis2.build_report(sheet, events, stage, lang, correlations=corrs, plans=plans)
     name = f"nis2-{stage}-{site}-{now:%Y%m%dT%H%M%SZ}-{lang}"
     if fmt == "json":
@@ -339,6 +390,11 @@ def _clock(mode: str) -> str:
     return {"live": "wall", "drill": "drill", "mock": "demo"}.get(mode, "drill")
 
 
+def site_position(df: pd.DataFrame, site: str) -> tuple[float, float]:
+    """Pozitia de aratat: pentru un loc mobil ultima pozitie de incredere, altfel coordonatele fixe."""
+    return mobile_position(df, site) if SITE_INFO[site].get("mobile") else (SITE_INFO[site]["lat"], SITE_INFO[site]["lon"])
+
+
 def mobile_position(df: pd.DataFrame, site: str) -> tuple[float, float]:
     """Locul mobil (containerul): ultima pozitie de incredere (evenimentul `cargo`), altfel punctul de plecare."""
     if not df.empty:
@@ -346,6 +402,22 @@ def mobile_position(df: pd.DataFrame, site: str) -> tuple[float, float]:
         if not sub.empty:
             return float(sub.iloc[-1]["lat"]), float(sub.iloc[-1]["lon"])
     return SITE_INFO[site]["lat"], SITE_INFO[site]["lon"]
+
+
+def build_event(mode: str, lang: str, file: str | None, line: str | None) -> dict | None:
+    """Un singur eveniment, cu detaliile lui (panoul de detalii; /api/state nu le mai trimite pe toate)."""
+    try:
+        n = int(line or "")
+    except ValueError:
+        return None
+    res, now, _ = load(mode)
+    df = res.events
+    if not file or df.empty:
+        return None
+    hit = df[(df["file"] == file) & (df["line"] == n)]
+    if hit.empty:
+        return None
+    return clean(_event(hit.iloc[0].to_dict(), lang, load_plans_for(lang), now=now))
 
 
 def build_custody(mode: str, lang: str, site: str, fmt: str) -> tuple[str, str, str]:
@@ -389,8 +461,7 @@ def build_watch(kind: str, mode: str, lang: str, q: dict) -> dict:
             if src in out["sources"]:
                 out["sources"][src]["reason"] = source_reason(sv, lang)
         out["stale_min"] = {k: stale[k] for k in ("kineis", "cams", "cargo")}
-        out["lat"], out["lon"] = (mobile_position(df, site) if SITE_INFO[site].get("mobile")
-                                  else (SITE_INFO[site]["lat"], SITE_INFO[site]["lon"]))
+        out["lat"], out["lon"] = site_position(df, site)
         out["mobile"] = bool(SITE_INFO[site].get("mobile"))
     else:
         raise watch.BadParam("kind")
@@ -429,15 +500,20 @@ class Handler(SimpleHTTPRequestHandler):
             self.path = "/story.html" + (f"?{url.query}" if url.query else "")
         if not url.path.startswith("/api/"):
             return super().do_GET()
+        # o pagina straina deschisa in acelasi browser nu poate porni cereri /api (de exemplu <img> spre
+        # /api/watch/point, care in live face apeluri externe limitate pe zi)
+        if self.headers.get("Sec-Fetch-Site") == "cross-site":
+            return self.send_error(403, "same origin only")
         q = {k: v[-1] for k, v in parse_qs(url.query).items()}
         mode = q.get("mode") if q.get("mode") in MODES else DEFAULT_MODE
         lang = norm_lang(q.get("lang"))
         try:
             if url.path == "/api/state":
                 try:
-                    window = min(max(float(q.get("window", CORRELATION_WINDOW_MIN)), 5), 240)
+                    window = float(q.get("window", CORRELATION_WINDOW_MIN))
                 except ValueError:
                     window = CORRELATION_WINDOW_MIN
+                window = min(max(window, 5), 240) if math.isfinite(window) else CORRELATION_WINDOW_MIN
                 body, ctype, name = json.dumps(build_state(mode, lang, window), ensure_ascii=False), "application/json", None
             elif url.path.startswith("/api/watch/"):
                 try:
@@ -447,16 +523,24 @@ class Handler(SimpleHTTPRequestHandler):
                 body, ctype, name = json.dumps(data, ensure_ascii=False), "application/json", None
             elif url.path == "/api/sheet" and q.get("site") in SITES:
                 body, ctype, name = build_sheet(mode, lang, q["site"], q.get("fmt", "md"))
+            elif url.path == "/api/event":
+                ev = build_event(mode, lang, q.get("file"), q.get("line"))
+                if ev is None:
+                    return self._json(404, {"error": "not_found"})
+                body, ctype, name = json.dumps(ev, ensure_ascii=False), "application/json", None
             elif url.path == "/api/story" and q.get("case") in story_mod.CASES:
-                body, ctype, name = json.dumps(clean(story_mod.build_story(REPO, q["case"], lang)), ensure_ascii=False), "application/json", None
+                story = story_mod.build_story(REPO, q["case"], lang, stale=STALE)
+                body, ctype, name = json.dumps(clean(story), ensure_ascii=False), "application/json", None
             elif url.path == "/api/custody" and q.get("site") in SITES and SITE_INFO[q["site"]].get("mobile"):
                 body, ctype, name = build_custody(mode, lang, q["site"], q.get("fmt", "md"))
             elif url.path == "/api/report" and q.get("site") in SITES and q.get("stage") in REPORT_STAGES:
                 body, ctype, name = build_report_file(mode, lang, q["site"], q["stage"], q.get("fmt", "md"))
             else:
                 return self.send_error(404)
-        except Exception as e:  # o eroare de date nu opreste serverul; pagina arata ultima stare buna
-            self.log_error("%s: %r", url.path, e)
+        except Exception:  # o eroare de date nu opreste serverul; pagina arata ultima stare buna
+            # cauza intreaga in jurnal (log_message filtreaza doar liniile de cerere reusite, vezi log_request)
+            sys.stderr.write(f"TrueSignal: 500 on {url.path}?{url.query}\n{traceback.format_exc()}")
+            sys.stderr.flush()
             return self.send_error(500, "state error")
         data = body.encode("utf-8")
         self.send_response(200)
@@ -475,9 +559,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def log_message(self, fmt, *args):  # fara o linie la fiecare reimprospatare; erorile raman
-        if args and str(args[1] if len(args) > 1 else "").startswith(("4", "5")):
-            super().log_message(fmt, *args)
+    def log_request(self, code="-", size="-"):  # fara o linie la fiecare reimprospatare reusita (2xx/3xx)
+        if str(getattr(code, "value", code)).startswith(("4", "5")):
+            super().log_request(code, size)
+    # log_message si log_error raman nefiltrate: erorile si cauza lor apar in jurnal
 
 
 # TLE-urile globului (web/tle/): la pornire si apoi la fiecare cateva ore, intr-un fir separat. tle.main() descarca

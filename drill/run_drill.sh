@@ -201,7 +201,7 @@ verdict "$SITE_PORT=alert,$SITE_PORT.maritime=warning,$SITE_WIND=ok,$SITE_WIND.m
 say "Pasul 4b · T0+21 .. T0+30 min · $SITE_PORT · Galileo, EGNOS, avioanele (ADS-B) si navele fara AIS s-au degradat in aceeasi fereastra: un singur incident"
 echo "  Luate separat, fiecare sursa pare explicabila. Impreuna: interferenta GNSS probabila (ca la Novorossiysk, 2017)."
 echo "  Corelarea nu schimba verdictul (e deja alert); il explica si il ridica la nivel de incident (plan:gnss-interference)."
-correlations "$SITE_PORT=gnss_interference:high:galileo+egnos+maritime+adsb"
+correlations "$SITE_PORT=gnss_interference:high:galileo+maritime+adsb"  # EGNOS: explicatie alternativa (alt_cause), nu vot
 done_step 4; pause
 
 # ---------------------------------------------------------------- pasul 5 (Kineis)

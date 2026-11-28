@@ -187,6 +187,9 @@ def _f(v):
 
 
 # ---------- cache (o cerere externa pe cheie odata; erorile se tin scurt) ----------
+CACHE_MAX = 300  # chei in cache (puncte, nave); peste, se scot cele expirate si cele mai vechi
+
+
 class Cache:
     def __init__(self):
         self._d: dict = {}
@@ -210,7 +213,21 @@ class Cache:
                 self._d[key] = (time.monotonic() + ERR_TTL, e)
                 raise
             self._d[key] = (time.monotonic() + ttl, val)
+            self._trim()
             return val, False
+
+    def _trim(self):
+        """Cel mult CACHE_MAX chei: intai cele expirate, apoi cele mai vechi (o pagina straina nu umple memoria)."""
+        if len(self._d) <= CACHE_MAX:
+            return
+        with self._lock:
+            now = time.monotonic()
+            for k in [k for k, (exp, _) in list(self._d.items()) if exp <= now]:
+                self._d.pop(k, None)
+                self._keys.pop(k, None)
+            for k in list(self._d)[:max(len(self._d) - CACHE_MAX, 0)]:
+                self._d.pop(k, None)
+                self._keys.pop(k, None)
 
     def clear(self):
         self._d.clear()
@@ -515,7 +532,15 @@ def build_vessel(mode: str, df, now: datetime, q: str | None, vid: str | None, d
 # ---------- tinta: punct sau zona ----------
 _HIST: dict = {}
 _SNAP: dict = {}
-SNAP_MAX = 60  # instantanee pe punct tinute in memorie (o citire noua la ADSB_TTL, deci ~20 min de pagina deschisa)  # pe punct: instantaneul citirii adsb.lol anterioare (pentru salturile de pozitie din characterize)
+# pe punct: instantaneul citirii adsb.lol anterioare (pentru salturile de pozitie din characterize)
+SNAP_MAX = 60  # instantanee pe punct tinute in memorie (o citire noua la ADSB_TTL, deci ~20 min de pagina deschisa)
+POINTS_MAX = 200  # puncte distincte tinute in _HIST si _SNAP; peste, se uita cel mai vechi
+
+
+def _cap(d: dict) -> None:
+    """Cel mult POINTS_MAX puncte (dict-ul pastreaza ordinea inserarii: primul e cel mai vechi). Sub _HIST_LOCK."""
+    while len(d) > POINTS_MAX:
+        d.pop(next(iter(d)))
 _HIST_LOCK = threading.Lock()
 
 
@@ -593,6 +618,7 @@ def build_point(mode: str, df, now: datetime, events_dir: Path, lat: float, lon:
                 if not h or (parse_t(sample["time"]) - parse_t(h[-1]["time"])).total_seconds() >= ADSB_TTL - 1:
                     h.append(sample)
                     del h[:-HISTORY_MAX]
+                _cap(_HIST)
             base["_live"] = (ac, kp, sample, hit)
     else:
         base["offline"] = True
@@ -609,6 +635,7 @@ def build_point(mode: str, df, now: datetime, events_dir: Path, lat: float, lon:
         key = _hist_key(lat, lon, r)
         with _HIST_LOCK:
             snaps = _SNAP.setdefault(key, {"cur": None, "prev": None, "all": []})
+            _cap(_SNAP)
             prev = snaps["prev"] if hit else snaps["cur"]
         hist = [x for x in base["series"] if x is not sample]
         c = ADSB.characterize(ac, hist, kp=kp, now=parse_t(sample["time"]), center=(lat, lon), prev=prev)

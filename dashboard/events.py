@@ -33,6 +33,26 @@ class LoadResult:
     files: list[str] = field(default_factory=list)
 
 
+def iso_utc(t) -> str | None:
+    """Ora ca ISO UTC, „2026-11-27T01:15:00Z”; None ramane None. O ora fara fus e considerata UTC."""
+    if t is None or (not isinstance(t, str) and pd.isna(t)):
+        return None
+    ts = pd.Timestamp(t)
+    ts = ts.tz_localize("UTC") if ts.tzinfo is None else ts.tz_convert("UTC")
+    return ts.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def known_by(df: pd.DataFrame, now) -> pd.DataFrame:
+    """Fara dovezile publicate dupa `now` (`details.available_at`, de exemplu o trecere Sentinel-1 pe care GFW o
+    publica dupa 3-5 zile): pana atunci nu intra in verdict si nici in corelare (HANDOFF §3)."""
+    if df.empty:
+        return df
+    iso = iso_utc(now)
+    avail = df["details"].map(lambda d: str((d or {}).get("available_at") or "") if isinstance(d, dict) else "")
+    keep = (avail == "") | (avail <= iso)
+    return df if bool(keep.all()) else df[keep]
+
+
 def _parse_time(value) -> datetime | None:
     if not isinstance(value, str) or not value:
         return None
@@ -124,13 +144,3 @@ def load_events(directory: Path, now: datetime | None = None) -> LoadResult:
         df["time"] = pd.to_datetime(df["time"], utc=True)
         df = df.sort_values("time", kind="stable").reset_index(drop=True)
     return LoadResult(df, rejected, [p.name for p in files])
-
-
-def latest_per_source(df: pd.DataFrame) -> dict[str, dict | None]:
-    """Ultimul eveniment pentru fiecare sursa; None daca sursa nu are evenimente."""
-    out: dict[str, dict | None] = {s: None for s in SOURCES}
-    if df.empty:
-        return out
-    for source, group in df.groupby("source"):
-        out[source] = group.iloc[-1].to_dict()
-    return out

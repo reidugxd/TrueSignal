@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 
-from events import SEVERITY, SOURCES
+from events import SEVERITY, SOURCES, iso_utc, known_by
 from i18n import TZ_NAME, both_times, event_reason, local_time, norm_lang, tr
 from plan import plan_key
 
@@ -27,7 +27,9 @@ SITE_INFO = {
     "dobrogea-wind": {
         "name": "Dobrogea wind farm",
         "lat": 44.580, "lon": 28.550,
-        "sources": ["galileo", "copernicus", "kineis", "cams"],
+        # fara copernicus: produsul Sentinel-2 T35TPJ verificat are `site: constanta-terminal` (o cerinta fara date
+        # ar face locul `unknown` mereu). Un eveniment copernicus cu `site: dobrogea-wind` apare in continuare.
+        "sources": ["galileo", "kineis", "cams"],
         "note": "Wind farm with the Kineis field kit (light sensor checked against CAMS).",
     },
     # Loc mobil (propus lui reidu): o marfa pe drum (aici graul de pe un vrachier). lat/lon de aici sunt doar punctul de
@@ -135,6 +137,21 @@ def worst(statuses) -> str:
     return max(statuses, key=SEVERITY.get) if statuses else "unknown"
 
 
+# Surse legate de un loc (un senzor, o cutie, o citire in jurul lui): un eveniment fara `site` nu spune nimic despre
+# un loc anume, deci nu intra nici in verdict, nici in corelare. Globale raman galileo (galmon), egnos, copernicus.
+SITE_BOUND = {"kineis", "cams", "scada", "cargo", "adsb", "maritime"}
+
+
+def site_scope(df: pd.DataFrame, site: str, now: datetime | None = None) -> pd.DataFrame:
+    """Evenimentele unui loc: ale lui, plus cele globale ale surselor care nu sunt legate de un loc. Cu `now`, fara
+    dovezile publicate dupa el (`details.available_at`, events.known_by)."""
+    if df.empty:
+        return df
+    glob = df["site"].isna()
+    scope = df[(df["site"] == site) | (glob & ~df["source"].isin(SITE_BOUND))]
+    return known_by(scope, now) if now is not None else scope
+
+
 def _stream_state(group: pd.DataFrame, limit_min: float, now: datetime) -> dict:
     """Starea unui sir de evenimente (o sursa, un loc sau global): ultimul eveniment, vechimea, de cand."""
     ev = group.iloc[-1]
@@ -164,7 +181,7 @@ def site_verdict(df: pd.DataFrame, site: str, now: datetime, stale_min: dict[str
     `present_only`: doar sursele cu evenimente (povestile simulate joaca o parte din surse; o sursa care nu face
     parte din poveste nu trebuie sa apara ca „tacuta”)."""
     info = SITE_INFO[site]
-    scope = df[(df["site"] == site) | df["site"].isna()] if not df.empty else df
+    scope = site_scope(df, site, now)
     present = set(scope["source"]) if not scope.empty else set()
     srcs = [s for s in SOURCES if (s in info["sources"] and not present_only) or s in present]
     out = {}
@@ -186,7 +203,10 @@ def site_verdict(df: pd.DataFrame, site: str, now: datetime, stale_min: dict[str
                   "simulated": any(bool(v["event"].get("simulated")) for v in streams.values())}
     status = worst(v["status"] for v in out.values())
     live = sum(1 for v in out.values() if v["status"] != "unknown")
-    return {"site": site, "status": status, "sources": out, "live": live, "total": len(out)}
+    # verdictul e „simulat” cand toate sursele care il decid (cele in starea locului) sunt simulate
+    deciding = [v for v in out.values() if v["status"] == status and v["streams"]]
+    simulated = bool(deciding) and all(v["simulated"] for v in deciding)
+    return {"site": site, "status": status, "sources": out, "live": live, "total": len(out), "simulated": simulated}
 
 
 def stream_reason(st: dict, lang: str = "en") -> str:
@@ -234,6 +254,12 @@ CORRELATION_RULES = {
                           "plan": "gnss-interference"},
     "field_compromise": {"sources": ["kineis", "cams"], "unknown_after_ok": False, "plan": "kineis"},
 }
+# Un `unknown` al adsb din cauza datelor (prea putine avioane in raza, o citire esuata) nu e o degradare: ADS-B pe
+# 80 NM alterneaza des intre ok si unknown, iar altfel ar porni singur „gnss_interference”.
+UNKNOWN_NOT_DEGRADED = {"few_aircraft", "fetch_error"}
+# EGNOS degradat (integritatea GPS anuntata de EGNOS) e o explicatie alternativa pentru un GNSS degradat la loc, nu
+# un vot pentru interferenta locala: apare pe corelare ca `alt_cause`, nu printre sursele ei.
+ALT_CAUSE_SOURCES = {"egnos": "egnos_integrity"}
 # „Operator blind, site alive” (propus lui reidu): SCADA a tacut (sau e degradata) in fereastra, iar cutia de teren
 # trimite in continuare mesaje semnate (`kineis` ok, nevechi). Locul e viu; doar operatorul nu-l mai vede (BSI 2022).
 BLIND_RULE = {"type": "monitoring_blind", "plan": "unknown"}
@@ -249,6 +275,8 @@ def _onset(sub: pd.DataFrame, start: datetime, now: datetime, unknown_after_ok: 
         for i, ev in win.iterrows():
             if ev["status"] == "ok":
                 seen_ok = True
+            elif ev["status"] == "unknown" and (ev["details"] or {}).get("unknown_cause") in UNKNOWN_NOT_DEGRADED:
+                continue
             elif ev["status"] in ("alert", "warning") or (ev["status"] == "unknown" and unknown_after_ok and seen_ok):
                 if best is None or ev["time"] < best["time"]:
                     best = ev.to_dict()
@@ -288,10 +316,12 @@ def correlate(events: pd.DataFrame, site: str, now: datetime, window_min: float 
         return []
     stale_min = STALE_DEFAULT_MIN if stale_min is None else stale_min
     start = now - timedelta(minutes=window_min)
-    scope = events[(events["site"] == site) | events["site"].isna()]
+    scope = site_scope(events, site, now)
+    if scope.empty:
+        return []
     out = []
     for kind, rule in CORRELATION_RULES.items():
-        involved = []
+        involved, alt = [], []
         for src in rule["sources"]:
             sub = scope[scope["source"] == src]
             if sub.empty:
@@ -300,13 +330,19 @@ def correlate(events: pd.DataFrame, site: str, now: datetime, window_min: float 
                 ev = _latest_delayed(sub, now, stale_min.get(src, STALE_DEFAULT_MIN.get(src, 0)))
             else:
                 ev = _onset(sub, start, now, rule["unknown_after_ok"])
-            if ev is not None:
+            if ev is not None and kind == "gnss_interference" and src in ALT_CAUSE_SOURCES:
+                alt.append(ALT_CAUSE_SOURCES[src])
+            elif ev is not None:
                 involved.append({"source": src, "status": ev["status"], "time": ev["time"],
                                  "since": ev.get("since", ev["time"]),
                                  "reason": ev.get("reason") or "", "details": ev.get("details") or {},
                                  "scope": "global" if not isinstance(ev.get("site"), str) else "site",
                                  "delayed": src in DELAYED_SOURCES, "simulated": bool(ev.get("simulated"))})
         if len(involved) < 2:
+            continue
+        # interferenta LOCALA cere cel putin o sursa a locului, fara intarziere: galileo global (galmon) si maritime
+        # (vechi de zile) nu pot fi singurele
+        if kind == "gnss_interference" and not any(x["scope"] == "site" and not x["delayed"] for x in involved):
             continue
         timed = [x["time"] for x in involved if not x["delayed"]] or [x["time"] for x in involved]
         out.append({
@@ -316,6 +352,7 @@ def correlate(events: pd.DataFrame, site: str, now: datetime, window_min: float 
             "title": {lg: tr(lg, f"corr_{kind}", site=tr(lg, f"site_{site}")) for lg in ("en", "ro")},
             "simulated": any(x["simulated"] for x in involved),
             "possible_natural_cause": any(natural_cause(x["details"]) for x in involved),
+            "alt_cause": alt,
         })
     blind = _monitoring_blind(scope, site, now, start, stale_min)
     if blind:
@@ -356,7 +393,8 @@ def _probable_theft(scope: pd.DataFrame, site: str, now: datetime, start: dateti
 
 
 def _monitoring_blind(scope: pd.DataFrame, site: str, now: datetime, start: datetime, stale_min: dict) -> dict | None:
-    """SCADA tace (ultimul ok mai vechi decat limita, dar in fereastra) sau e degradata, cutia raspunde semnat."""
+    """SCADA tace (ultimul ok mai vechi decat limita; tacerea poate incepe cu pana la 6 h inainte de fereastra) sau e
+    degradata, iar cutia raspunde semnat (kineis ok, mai nou decat limita lui de vechime)."""
     sc = scope[(scope["source"] == "scada") & (scope["site"] == site) & (scope["time"] <= now)]
     kn = scope[(scope["source"] == "kineis") & (scope["site"] == site) & (scope["time"] <= now)]
     if sc.empty or kn.empty:
@@ -395,7 +433,7 @@ EVIDENCE_KEYS = {
                 "check", "gps_minus_galileo_us", "warn_us", "alert_us", "station_clock"],
     "copernicus": ["product", "files_changed", "files_missing", "checks", "metadata_source", "files_checked",
                    "product_footprint"],
-    "kineis": ["counter", "verified", "light", "raw", "time_unsigned", "osnma", "temperature", "export_mw"],
+    "kineis": ["counter", "verified", "source_path", "light", "raw", "time_unsigned", "osnma", "temperature", "export_mw"],
     "cams": ["light", "ghi_clear_wm2", "ghi_allsky_wm2", "sun_elevation_deg", "ref_source", "kineis_counter",
              "kineis_time", "note"],
     "maritime": ["detections", "with_ais", "without_ais", "pass_time", "pass_time_resolution",
@@ -411,10 +449,7 @@ EVIDENCE_KEYS = {
 }
 
 
-def _iso(t) -> str | None:
-    if t is None:
-        return None
-    return pd.Timestamp(t).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
+_iso = iso_utc  # events.iso_utc: un singur formatator ISO UTC
 
 
 def verdict_sheet(v: dict, now: datetime, clock: str, events_dir: str, plans: dict[str, str],
