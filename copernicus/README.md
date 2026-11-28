@@ -51,6 +51,7 @@ Starea:
   API pe 27 nov 2026). Un tile L1C de acolo are 610–790 MB, deci descărcarea durează mult mai mult și poate
   depăși tokenul de 10 minute. Verificarea pe T35TPJ e pentru după hackathon sau dacă rămâne timp
   (`docs/research/technical.md`, secțiunea 4).
+- **Sumele recalculate de CDSE.** În septembrie 2025, CDSE a recalculat sumele de control din catalog pentru S1, S2 Baseline 500 și S3 OLCI L2 (<https://dataspace.copernicus.eu/node/2490>). O arhivă descărcată înainte de recalculare poate să nu se mai potrivească cu catalogul, deci `verify` ar da o alarmă falsă. Produsul demo nu e afectat: e achiziționat pe 1 noiembrie 2026 și descărcat pe 27 noiembrie 2026. Pe arhivele vechi, o nepotrivire se reverifică descărcând produsul din nou, înainte să fie tratată ca atac.
 - Testat doar pe produse Sentinel-2 L1C `.SAFE.zip`. Sentinel-5P (`.nc`) și produsele `.SEN3` au alte nume în Trace; netestate.
 - Tokenul Keycloak expiră în 10 minute. Descărcarea unui produs mare poate depăși asta (aici, 3,4 MB, nu e cazul).
 - Redirectul de descărcare păstrează antetul `Authorization` (echivalentul `curl --location-trusted`), doar pe `https` și doar spre `dataspace.copernicus.eu` sau subdomeniile lui.
