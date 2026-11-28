@@ -31,6 +31,7 @@ code { font-family: var(--mono); font-size: .9em; background: var(--raised); pad
 .top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 28px; height: 60px; padding: 0 var(--pad);
   background: var(--top); border-bottom: 1px solid var(--rule); }
 .brand { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.brand-logo { width: 28px; height: 28px; align-self: center; border-radius: 6px; flex: none; }
 .brand-name { font-size: 1.27rem; font-weight: 700; letter-spacing: -.01em; }
 .brand-sub { color: var(--muted); font-size: .87rem; }
 .meta { display: flex; flex-direction: column; min-width: 0; }

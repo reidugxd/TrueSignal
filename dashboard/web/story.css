@@ -67,7 +67,7 @@
 .map .town { fill: var(--muted); }
 .map .town-t { font: 12px var(--sans); fill: var(--muted); }
 
-.st-foot { display: grid; grid-template-columns: 1fr auto auto; gap: 20px; align-items: stretch; }
+.st-foot { display: grid; grid-template-columns: minmax(440px, 1fr) minmax(0, 1.3fr) auto; gap: 20px; align-items: stretch; } /* a long verdict line wraps instead of squeezing the three pieces */
 .pieces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .piece { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; background: var(--panel); color: var(--faint); transition: border-color .2s, color .2s; }
 .piece b { display: block; font-size: 1rem; font-weight: 650; }
@@ -80,7 +80,7 @@
 .st-verdict.warning { border-color: #574A22; background: var(--warn-tint); }
 .st-verdict .k { font-size: .75rem; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .st-verdict .w { display: flex; align-items: center; gap: 10px; font-size: 1.5rem; font-weight: 750; }
-.st-verdict .c { font-size: .85rem; color: var(--muted); }
+.st-verdict .c { font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
 .st-verdict.screen .w { font-size: 1.15rem; font-weight: 600; color: var(--muted); }
 .st-nav { display: flex; align-items: center; gap: 10px; }
 .st-nav .btn { font-size: 1rem; padding: 9px 18px; }
