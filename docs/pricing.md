@@ -117,13 +117,15 @@ Connectivity is about 1.5% of the price, and hosting is 2–3.5%. **Neither is a
 
 ## 4. Proposed prices
 
+**Tiers decided by the team (28 Nov 2026):** Monitor and Protect have business-hours support (automatic detection runs 24/7). The 24/7 phone line by the founders is the **24/7 Advising** tier. The cost rows below that mention a 24/7 on-call engineer for Protect now belong to 24/7 Advising; at the start the founders' rotation replaces the paid on-call allowance.
+
 The tiers match the 500 / 1,000 / 2,000 € calculation values in business-design P3. **They hold up against the cost check.**
 
 | Tier | Includes | Price/site/mo | COGS at 10 sites | Gross margin |
 |---|---|---|---|---|
 | **Monitor** | Low-cost kit leased (or software only, on the customer's OSNMA receiver), Kineis path, verdict, NIS2 report, signed log, business-hours support | **€500** | €100–155 | **69–80%** |
-| **Protect** | Pro kit, own AIS and ADS-B, response plan, SIEM/SCADA feed, 24/7 on-call engineer | **€1,000** | €230–320 | **68–77%** |
-| **Protect 24/7** | Protect + a human desk 24/7 (MSSP first line, our escalation) | **€2,000** | €530–620 at 10 sites on this tier; €830–920 at 5 sites | **69–74%** at 10; **54–59%** at 5; 27–32% at 3 |
+| **Protect** | Pro kit, own AIS and ADS-B, response plan, SIEM/SCADA feed, business-hours support | **€1,000** | €230–320 | **68–77%** |
+| **24/7 Advising** | Protect + a support phone answered 24/7 by the founders in rotation; later an MSSP first line with our escalation | **€2,000** | €530–620 at 10 sites on this tier; €830–920 at 5 sites | **69–74%** at 10; **54–59%** at 5; 27–32% at 3 |
 | Off-grid add-on | Solar and battery | +€50/mo or €750 one-off | €13/mo (€480 / 36) | – |
 
 **Setup fee per site**
@@ -175,7 +177,7 @@ This matches business-design §5.4, which gives ≈ 19–20 sites at €1,000.
 |---|---|---|
 | Monitor, €500 (€6k/yr) | Ship-owner security budgets of $300–1,000/mo, ≈ €270–899 ([Maritime Executive, 8 Jun 2026](https://maritime-executive.com/index.php/article/op-ed-maritime-cybersecurity-is-a-financial-investment)) | **Inside the range** that budget holders already spend |
 | Protect, €1,000 (€12k/yr) | Windward commercial plan: $29k per user per year, ≈ €26.1k ([AWS Marketplace](https://aws.amazon.com/marketplace/pp/prodview-poyecpezfq2ee)). Windward's 2023 average contract was ≈ $67k/yr [estimate from the annual report] | **≈ 0.46× one Windward seat**, and ≈ 11% above the top of the owner budget range. Credible mid-market |
-| Protect 24/7, €2,000 | Generic SOC-as-a-service from €3,000/mo ([Opsio](https://opsiocloud.com/de/soc-security-services/)) | Below a generic SOC entry price, and it includes the GNSS expertise |
+| 24/7 Advising, €2,000 | Generic SOC-as-a-service from €3,000/mo ([Opsio](https://opsiocloud.com/de/soc-security-services/)) | Below a generic SOC entry price, and it includes the GNSS expertise |
 | Pro kit, ≈ €3k (ours to buy, leased to the customer) | GNSS monitors and time servers, one-off: Chronos CTL3520 $2,539 (L1 only, [NavtechGPS](https://www.navtechgps.com/ctl3520_handheld_directional_gps_jammer_detector_and_locator/)); Microchip S650 $4,867; Safran SecureSync $6.0–8.2k (resale, snippets) | In the same range, and ours comes with the service |
 | Voyage, €1,500 | Pole Star single-vessel screen ≈ $250 [unverified]; Tive tracker $29 (2019); Globalstar SmartOne $11–30/mo | **Premium** (≈ 6–7× a screen). Justified only as signed evidence for the cargo owner or insurer, not as tracking |
 | – | GPSPatron, PntGuard, Spirent and Safran BroadShield are all **quote-only** | No direct price comparison is possible. Ask GPSPatron and PntGuard for one quote each |
