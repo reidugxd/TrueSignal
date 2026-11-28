@@ -64,12 +64,45 @@ Trecerea cu mouse-ul peste un rând aprinde marcajul lui pe hartă și banda lui
 
 **Securitate.** Tot ce vine din evenimente trece prin `esc()` înainte de DOM. Pagina nu încarcă scripturi din afară (Content-Security-Policy: `script-src 'self'`); din rețea vin doar dalele hărții. Fără rețea, harta rămâne fără fundal, restul merge.
 
+## Watch: o țintă urmărită în timp
+
+A doua pagină, <http://127.0.0.1:8501/watch> (link „Sites / Watch” în bara de sus a ambelor pagini). Pagina principală răspunde „e sigur fiecare loc?”. Watch răspunde altă întrebare: **ce a făcut ținta asta, semnal cu semnal, și cât de proaspăt e ce văd?** Nu dă verdicte noi. Arată semnalele unei ținte și vechimea lor.
+
+![Watch: nava MSC GRETA III, date reale GFW, 1440×900](docs/screenshots/watch-vessel-live-1440x900.png)
+
+- **Stânga, lista țintelor urmărite**, grupate pe fel, fiecare cu lumina ei. Dedesubt e formularul de adăugare. Lista stă în `localStorage` (`ts.watch`). Ținta curentă stă în URL, deci linkul se poate trimite: `/watch?mode=live&lang=en&kind=vessel&q=636021356`, `…&kind=point&lat=44.155&lon=28.64&r=150` sau `…&kind=site&site=dobrogea-wind`.
+- **Antetul țintei:** identitatea, cifrele principale și o linie despre prospețimea datelor: întârzierea GFW, ADS-B live sau starea semnăturii.
+- **Harta și înregistratorul de semnale.** Toate benzile țintei stau pe o singură axă a timpului. Cursorul urmează mouse-ul pe toate benzile deodată și arată valoarea fiecăreia în acel moment. Un clic deschide înregistrarea. Hover pe o bandă sau pe un rând aprinde marcajul de pe hartă.
+- **Istoricul:** toate înregistrările țintei, cele mai noi primele. Un clic deschide panoul cu înregistrarea brută (JSON).
+
+Ținte:
+
+| Țintă | De unde | Ce arată |
+| --- | --- | --- |
+| **Navă** (MMSI 9 cifre, IMO 7 cifre sau nume) | GFW API v3: `GET /v3/vessels/search` (`public-global-vessel-identity:latest`), apoi un `POST /v3/events` cu intrările în port, golurile AIS, staționările și întâlnirile, pe 7, 30 sau 90 de zile | identitatea (MMSI, IMO, indicativ, pavilion, tip, id GFW), intrările în port ca bare de durată, golurile AIS (galben = posibil intenționat), staționările, întâlnirile, distanța la terminal, navele fără AIS de la ultima trecere Sentinel-1 (`maritime`) și câte sunt la cel mult 10 NM de traseu. La un nume cu mai multe potriviri apare lista lor |
+| **Punct sau zonă** (lat, lon, rază ≤ 250 NM) | `adsb/adsb.py`: `fetch_point`, `fetch_kp`, `summarize` (adsb.lol și NOAA SWPC) | starea zonei ADS-B, avioanele cu NIC/NACp (verzi, roșii dacă sunt degradate, punctate fără integritate), Kp cu pragul G1, citirile `adsb/monitor.py` din `adsb.jsonl` făcute pe același punct, evenimentele oricărei surse din rază și navele fără AIS din rază |
+| **Cutia de teren** (`dobrogea-wind`) | evenimentele `kineis` și `cams` ale locului și cele globale, ca la verdict | semnătura HMAC (bandă), lumina brută, verificarea CAMS, raportul cu clear-sky, GHI clear-sky, contorul (scade la o repetare), temperatura, umiditatea, presiunea. Mesajele respinse sunt cercuri roșii: valorile lor nu sunt de încredere. Cifrele arată mesajele acceptate, repetările respinse și HMAC-urile greșite |
+
+Limite spuse pe pagină:
+
+- **GFW e istoric recent, nu timp real.** Antetul arată ultima poziție AIS pe care o are GFW (pentru MSC GRETA III, pe 28.11: 25.11 23:58 UTC, adică acum 2 zile și 9 ore) și ultimul eveniment. Documentația GFW spune că AIS apare cu circa 96 de ore întârziere, iar SAR cu circa 5 zile. Atribuirea „Powered by Global Fishing Watch” e în antet, sub hartă și în panoul de detalii. Datele sunt CC BY-NC 4.0, deci doar pentru uz necomercial.
+- **Traseul AIS nu e disponibil.** API-ul GFW nu are un endpoint documentat de traseu. Singura cale documentată spre pozițiile AIS ale unei nave e raportul 4Wings `public-global-presence:latest` filtrat pe `vessel_id`, iar acesta răspundea 404, „temporarily unavailable because of infrastructure constraints”, pe 28.11.2026 (la fel ca `group-by=VESSEL_ID` pe SAR, vezi `maritime/README.md`). Linia punctată de pe hartă unește pozițiile evenimentelor GFW: intrări în port, capetele golurilor, staționări, întâlniri. Pagina scrie asta sub hartă.
+- **ADS-B se adună cât pagina e deschisă.** Serverul ține în memorie cel mult un eșantion la 20 s pe punct (pagina cere la 30 s), până la 720 de eșantioane. La repornirea serverului rămân doar citirile din `adsb.jsonl`.
+- **Fără rețea (`drill`, `mock`):** Watch nu face niciun apel extern. Spune ce lipsește și arată doar evenimentele locale.
+- În `live`, evenimentele `kineis` și `cams` fără `site` (de exemplu cele simulate, la poziția din `.env`) intră pe cutia de teren ca evenimente globale, la fel ca în verdict.
+
+Securitate: apelurile externe (GFW, adsb.lol, NOAA) se fac doar pe server, în `watch.py`, cu timeout și cache scurt (GFW 10 min, ADS-B 20 s, Kp 10 min, erorile 30 s). Browserul vede doar `/api/watch/*`, iar CSP-ul rămâne `connect-src 'self'`. Tokenul GFW se citește din mediu sau din `.env`. Nu apare în răspunsuri și nici în erori, unde e înlocuit cu `***`. Parametrii se validează strict înainte de orice apel. Un parametru greșit dă `400 {"error":"bad_param","code":…}`, iar pagina arată mesajul în limba aleasă.
+
 ## API
 
 - `GET /api/state?mode=live|drill|mock&lang=en|ro&window=30`: tot ce desenează pagina (locurile cu sursele, corelările, alertele active, planurile pe cheie, ultimele 2000 de evenimente, navele, liniile ignorate, textele i18n).
 - `GET /api/sheet?mode=…&lang=…&site=constanta-terminal&fmt=md|json`: fișa verdictului, ca fișier.
+- `GET /api/watch/meta?mode=…&lang=…`: ceasul, textele, verdictele locurilor (pentru bara de sus a paginii Watch).
+- `GET /api/watch/vessel?mode=live&lang=…&q=636021356&id=<id GFW>&days=7|30|90`: nava (doar `live` face apeluri GFW).
+- `GET /api/watch/point?mode=…&lang=…&lat=44.155&lon=28.64&r=150`: punctul (`r` între 1 și 250 NM, implicit 150).
+- `GET /api/watch/site?mode=…&lang=…&site=dobrogea-wind`: cutia de teren.
 
-Pagina cere `/api/state` la fiecare 5 s. Dacă serverul nu răspunde, păstrează ultima stare și spune de când.
+Pagina cere `/api/state` la fiecare 5 s. Watch cere `/api/watch/meta` la 5 s, iar ținta la 5 s (cutia de teren), 30 s (punct) sau 2 min (navă). Dacă serverul nu răspunde, păstrează ultima stare și spune de când.
 
 ## Ce citește
 
@@ -104,9 +137,11 @@ Pagina cere `/api/state` la fiecare 5 s. Dacă serverul nu răspunde, păstreaz�
 - `verdict.py`: verdictul pe loc, locurile (`SITE_INFO`), limitele de vechime implicite, corelarea între surse (`correlate`) și fișa verdictului.
 - `events.py`: citirea și validarea liniilor.
 - `plan.py`: pașii din `docs/response-plan.md` (RO) și `docs/response-plan.en.md` (EN), cu fallback pe română.
-- `test_verdict.py`: teste (`cd dashboard && .venv/bin/python -m unittest test_verdict.py`).
+- `test_verdict.py`, `test_watch.py`: teste (`cd dashboard && .venv/bin/python -m unittest test_verdict.py test_watch.py`). `test_watch.py` simulează GFW, adsb.lol și NOAA: fără rețea.
+- `watch.py`: pagina Watch pe server: validarea parametrilor, clientul GFW (căutare, evenimente), `adsb/adsb.py` importat prin `sys.path`, seriile cutiei de teren, cache-ul.
+- `web/watch.html`, `web/watch.css`, `web/watch.js`: pagina Watch (aceleași variabile și componente din `style.css`).
 - `run.sh`: pornirea, cu crearea mediului la nevoie; `streamlit` ca prim argument pornește rezerva.
 - `app.py`, `style.css`, `.streamlit/config.toml`: rezerva Streamlit.
 - `mock/`: date de probă (motivele valide au și `details.reason_en`).
-- `docs/screenshots/`: `html-*` sunt pagina nouă: drill la sfârșitul exercițiului (1920×1080, 1440×900, 390×844, pagina întreagă, EN și RO), panoul de detalii al unei surse și al incidentului, mock (EN și RO) și live. `before-*` și `after-*` sunt interfața Streamlit, înainte și după restilizarea ei.
+- `docs/screenshots/`: `html-*` sunt pagina nouă: drill la sfârșitul exercițiului (1920×1080, 1440×900, 390×844, pagina întreagă, EN și RO), panoul de detalii al unei surse și al incidentului, mock (EN și RO) și live. `watch-*` sunt pagina Watch: nava MSC GRETA III pe date reale GFW (EN, RO, 390×844), portul Constanța cu rază de 150 NM pe ADS-B live și în drill, cutia de teren în drill (1920×1080 EN, 1440×900 RO). `before-*` și `after-*` sunt interfața Streamlit, înainte și după restilizarea ei.
 - `PRODUCT.md`, `.impeccable/`: contextul de design (machetele celor trei direcții, direcția aleasă).

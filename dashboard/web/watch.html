@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrueSignal · Watch</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="watch.css">
+</head>
+<body>
+<header class="top" id="top">
+  <div class="brand"><span class="brand-name">TrueSignal</span><span class="brand-sub" data-t="brand_sub">Integrity monitor</span></div>
+  <nav class="pages" aria-label="Pages"><a id="nav-sites" href="/" data-t="w_nav_sites">Sites</a><a id="nav-watch" href="/watch" aria-current="page" data-t="w_nav_watch">Watch</a></nav>
+  <div class="meta"><span class="meta-k" id="clock-label">UTC</span><span class="meta-v num" id="clock">–</span></div>
+  <div class="meta meta-data"><span class="meta-k" data-t="data">Data</span><span class="meta-v" id="data">–</span></div>
+  <div class="grow"></div>
+  <div class="seg" id="mode" role="group" aria-label="Data source">
+    <button type="button" data-mode="live">Live</button><button type="button" data-mode="drill">Drill</button><button type="button" data-mode="mock">Mock</button>
+  </div>
+  <div class="seg" id="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="en">EN</button><button type="button" data-lang="ro">RO</button>
+  </div>
+  <a class="overall" id="overall" href="/" aria-live="polite"></a>
+</header>
+<div id="notices"></div>
+<div class="watch">
+  <aside class="rail" id="rail" aria-labelledby="rail-title">
+    <h2 class="rail-title" id="rail-title" data-t="w_watching">Watching</h2>
+    <div id="rail-list"></div>
+    <form class="add" id="add" novalidate>
+      <h3 data-t="w_add">Add a target</h3>
+      <div class="seg seg-sm" id="add-kind" role="group"><button type="button" data-kind="vessel" data-t="w_seg_vessel">Vessel</button><button type="button" data-kind="point" data-t="w_seg_point">Point</button><button type="button" data-kind="site" data-t="w_seg_site">Field box</button></div>
+      <div class="add-f" data-for="vessel">
+        <label for="f-q" data-t="w_f_vessel">MMSI, IMO or name</label>
+        <input id="f-q" name="q" autocomplete="off" spellcheck="false" maxlength="40" placeholder="636021356">
+      </div>
+      <div class="add-f add-grid" data-for="point" hidden>
+        <div><label for="f-lat" data-t="w_f_lat">Latitude</label><input id="f-lat" name="lat" inputmode="decimal" autocomplete="off" placeholder="44.155"></div>
+        <div><label for="f-lon" data-t="w_f_lon">Longitude</label><input id="f-lon" name="lon" inputmode="decimal" autocomplete="off" placeholder="28.640"></div>
+        <div><label for="f-r" data-t="w_f_radius">Radius, NM</label><input id="f-r" name="r" inputmode="decimal" autocomplete="off" placeholder="150"></div>
+        <div><label for="f-label" data-t="w_f_label">Name</label><input id="f-label" name="label" autocomplete="off" maxlength="40"></div>
+      </div>
+      <div class="add-f" data-for="site" hidden>
+        <label for="f-site" data-t="w_f_site">Site</label>
+        <select id="f-site" name="site"><option value="dobrogea-wind">dobrogea-wind</option></select>
+      </div>
+      <p class="add-err" id="add-err" role="alert" hidden></p>
+      <button type="submit" class="btn btn-go" data-t="w_add_go">Watch</button>
+    </form>
+  </aside>
+  <main class="wmain" id="main">
+    <section class="thead" id="thead" aria-live="polite"></section>
+    <div id="cands"></div>
+    <div class="row2">
+      <section class="card" id="card-map" data-panel="wmap">
+        <div class="card-head"><h2 data-t="sec_map">Map</h2><span class="hint" id="map-hint"></span>
+          <span class="grow"></span><button type="button" class="icon-btn collapse" aria-expanded="true"></button></div>
+        <div class="card-body">
+          <div class="map" id="map" tabindex="0">
+            <div class="tiles" id="tiles"></div><svg class="ov" id="ov" aria-hidden="true"></svg><div class="marks" id="marks"></div>
+            <div class="map-zoom"><button type="button" class="icon-btn" id="zoom-in"></button><button type="button" class="icon-btn" id="zoom-out"></button><button type="button" class="icon-btn" id="zoom-fit"></button></div>
+          </div>
+          <div class="map-foot" id="map-foot"></div>
+        </div>
+      </section>
+      <section class="card" id="card-strip" data-panel="strip">
+        <div class="card-head"><h2 data-t="w_sec_signals">Signals</h2><span class="hint" id="strip-hint"></span>
+          <span class="grow"></span>
+          <div class="seg seg-sm" id="win" role="group"></div>
+          <button type="button" class="icon-btn collapse" aria-expanded="true"></button></div>
+        <div class="card-body"><div class="strip" id="strip"></div><div class="legend tl-legend" id="strip-legend"></div></div>
+      </section>
+    </div>
+    <section class="card" id="card-hist" data-panel="hist">
+      <div class="card-head"><h2 data-t="w_sec_history">History</h2><span class="hint" id="hist-hint"></span>
+        <span class="grow"></span><button type="button" class="icon-btn collapse" aria-expanded="true"></button></div>
+      <div class="card-body" id="hist"></div>
+    </section>
+  </main>
+</div>
+<aside class="drawer" id="drawer" hidden aria-labelledby="drawer-title"></aside>
+<div class="tip" id="tip" hidden></div>
+<script src="watch.js"></script>
+</body>
+</html>

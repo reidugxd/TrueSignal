@@ -7,6 +7,11 @@ Pornire: ./dashboard/run.sh [mock|drill]  (vezi dashboard/README.md)
   GET /                       pagina (dashboard/web/)
   GET /api/state?mode=drill&lang=en&window=30
   GET /api/sheet?mode=drill&lang=en&site=constanta-terminal&fmt=md|json   fisa verdictului
+  GET /watch                  pagina Watch (web/watch.html): o tinta urmarita in timp, vezi watch.py
+  GET /api/watch/meta?mode=&lang=                      ceasul, textele, locurile
+  GET /api/watch/vessel?mode=&lang=&q=636021356&id=&days=30   GFW (doar live; tokenul ramane pe server)
+  GET /api/watch/point?mode=&lang=&lat=44.155&lon=28.64&r=150 ADS-B + Kp (adsb/adsb.py) + evenimentele din raza
+  GET /api/watch/site?mode=&lang=&site=dobrogea-wind          seriile kineis si cams, HMAC, repetarile
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ import pandas as pd
 from events import SEVERITY, SITES, SOURCES, load_events
 from i18n import LANGS, T, event_reason, norm_lang, tr
 from plan import load_plans_for, plan_file_for, plan_key
+import watch
 from verdict import (CORRELATION_WINDOW_MIN, EVIDENCE_KEYS, LIMITS, LIMITS_RO, SITE_INFO, STALE_DEFAULT_MIN,
                      correlate, sheet_markdown, site_verdict, source_reason, verdict_sheet, worst)
 
@@ -172,6 +178,47 @@ def build_sheet(mode: str, lang: str, site: str, fmt: str) -> tuple[str, str, st
     return sheet_markdown(sheet), "text/markdown", name + ".md"
 
 
+def _clock(mode: str) -> str:
+    return {"live": "wall", "drill": "drill", "mock": "demo"}[mode]
+
+
+def build_watch(kind: str, mode: str, lang: str, q: dict) -> dict:
+    """Raspunsul paginii Watch. Parametrii se valideaza in watch.py (BadParam -> 400)."""
+    res, now, stale = load(mode)
+    df = res.events
+    plans = load_plans_for(lang)
+    ev_fn = partial(_event, lang=lang, plans=plans)
+    if kind == "meta":
+        verdicts = {s: site_verdict(df, s, now, stale)["status"] for s in SITES}
+        out = {"sites": [{"id": s, "lat": SITE_INFO[s]["lat"], "lon": SITE_INFO[s]["lon"], "status": verdicts[s]}
+                         for s in SITES],
+               "overall": worst(verdicts.values()), "t": T[norm_lang(lang)], "radius_max": watch.MAX_RADIUS_NM,
+               "radius_default": watch.DEFAULT_RADIUS_NM, "days": watch.DAYS, "near_nm": watch.NEAR_NM,
+               "adsb_stub": watch.ADSB_STUB}
+    elif kind == "vessel":
+        out = watch.build_vessel(mode, df, now, q.get("q"), q.get("id"), watch.parse_days(q.get("days")))
+    elif kind == "point":
+        lat, lon, r = watch.parse_point(q.get("lat"), q.get("lon"), q.get("r"))
+        out = watch.build_point(mode, df, now, MODES[mode], lat, lon, r, ev_fn)
+    elif kind == "site":
+        site = q.get("site")
+        if site not in SITES:
+            raise watch.BadParam("site")
+        v = site_verdict(df, site, now, stale)
+        out = watch.build_site(df, site, now, v, ev_fn)
+        for src, sv in v["sources"].items():
+            if src in out["sources"]:
+                out["sources"][src]["reason"] = source_reason(sv, lang)
+        out["stale_min"] = {k: stale[k] for k in ("kineis", "cams")}
+        out["lat"], out["lon"] = SITE_INFO[site]["lat"], SITE_INFO[site]["lon"]
+    else:
+        raise watch.BadParam("kind")
+    out.update({"mode": mode, "lang": norm_lang(lang), "now": now, "generated": datetime.now(timezone.utc),
+                "clock": _clock(mode), "events_dir": str(MODES[mode].relative_to(REPO)),
+                "dir_exists": MODES[mode].is_dir(), "n_events_total": len(df)})
+    return clean(out)
+
+
 # Fara scripturi de pe alte domenii; doar dalele hartii (Esri) vin din retea.
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; "
        "img-src 'self' data: https://server.arcgisonline.com; frame-ancestors 'none'; base-uri 'none'")
@@ -195,6 +242,8 @@ class Handler(SimpleHTTPRequestHandler):
         url = urlparse(self.path)
         if url.path == "/favicon.ico":
             self.path = "/favicon.svg"
+        if url.path == "/watch":
+            self.path = "/watch.html" + (f"?{url.query}" if url.query else "")
         if not url.path.startswith("/api/"):
             return super().do_GET()
         q = {k: v[-1] for k, v in parse_qs(url.query).items()}
@@ -207,6 +256,12 @@ class Handler(SimpleHTTPRequestHandler):
                 except ValueError:
                     window = CORRELATION_WINDOW_MIN
                 body, ctype, name = json.dumps(build_state(mode, lang, window), ensure_ascii=False), "application/json", None
+            elif url.path.startswith("/api/watch/"):
+                try:
+                    data = build_watch(url.path.rsplit("/", 1)[1], mode, lang, q)
+                except watch.BadParam as e:  # parametru invalid: 400 cu cheia mesajului, fara apel extern
+                    return self._json(400, {"error": "bad_param", "code": e.code})
+                body, ctype, name = json.dumps(data, ensure_ascii=False), "application/json", None
             elif url.path == "/api/sheet" and q.get("site") in SITES:
                 body, ctype, name = build_sheet(mode, lang, q["site"], q.get("fmt", "md"))
             else:
@@ -220,6 +275,14 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         if name:
             self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _json(self, code: int, obj: dict):
+        data = json.dumps(obj).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
 

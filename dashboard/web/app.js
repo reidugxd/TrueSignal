@@ -137,6 +137,7 @@ function renderTop() {
   for (const b of $$('#mode button')) { b.textContent = t('mode_' + b.dataset.mode); b.setAttribute('aria-pressed', b.dataset.mode === S.mode); }
   for (const b of $$('#lang button')) b.setAttribute('aria-pressed', b.dataset.lang === S.lang);
   for (const b of $$('#win button')) b.setAttribute('aria-pressed', Number(b.dataset.win) === ui.win);
+  $('#nav-watch').href = `/watch?mode=${S.mode}&lang=${S.lang}`; // Watch: one target followed in time (watch.js)
   const o = $('#overall');
   o.className = 'overall ' + S.overall;
   o.innerHTML = `${lc(S.overall)}<span class="k">${esc(t('overall'))}</span><span class="c-${S.overall}">${esc(stL(S.overall).toUpperCase())}</span>`;
