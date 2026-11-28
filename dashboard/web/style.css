@@ -145,7 +145,7 @@ tr.pick.sel { background: var(--raised); outline: 1px solid var(--rule-2); outli
 .site-foot { margin-top: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 20px 14px; border-top: 1px solid var(--rule); font-size: .8rem; color: var(--muted); }
 
 /* ---------- cards (map, timeline, alerts, records) ---------- */
-.row2 { display: grid; grid-template-columns: minmax(420px, 5fr) 7fr; gap: var(--gap); align-items: stretch; }
+.row2 { display: grid; grid-template-columns: minmax(480px, 7fr) 5fr; gap: var(--gap); align-items: stretch; } /* map and timeline open the page: the map takes the wider column */
 @media (max-width: 1100px) { .row2 { grid-template-columns: 1fr; } }
 .card { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); min-width: 0; }
 .card-head { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--rule); min-height: 46px; }
@@ -159,7 +159,7 @@ tr.pick.sel { background: var(--raised); outline: 1px solid var(--rule-2); outli
 .card.closed .collapse svg { transform: rotate(-90deg); }
 
 /* map */
-.map { position: relative; height: 380px; overflow: hidden; background: var(--map); cursor: grab; touch-action: none; }
+.map { position: relative; height: clamp(440px, 56vh, 680px); overflow: hidden; background: var(--map); cursor: grab; touch-action: none; }
 .map.drag { cursor: grabbing; }
 :fullscreen .map { height: calc(100vh - 47px - 64px); }
 :fullscreen.card { border-radius: 0; overflow: auto; }
@@ -320,3 +320,5 @@ pre.json { margin: 8px 0 0; padding: 10px; background: var(--bg); border: 1px so
 /* mobile site (a container): rounded square instead of a circle, same state borders */
 .mk-site.mk-mobile { border-radius: 6px; }
 .lg-site.lg-mobile { border-radius: 3px; }
+/* the map and the timeline open the page and carry the eye: raised above the other panels */
+#card-map, #card-timeline { border-color: var(--rule-2); box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 14px 36px rgba(0, 0, 0, .45); }
