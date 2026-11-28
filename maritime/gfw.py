@@ -57,6 +57,14 @@ GEOJSON = {
 # Pe 27.11.2026, `group-by=VESSEL_ID` (și `MMSI`) pe SAR dădea 404 „temporarily unavailable because of
 # infrastructure constraints”. `FLAG` merge: pe fiecare celulă și oră avem pavilionul și `vesselIDs`, nu identitatea.
 GROUP_BY = "FLAG"
+# Pragul de avertizare (README, „Pragul”): într-o radă sunt mereu câteva detecții SAR fără AIS potrivit (nave de stat,
+# remorchere, potriviri ratate). Pe 7 treceri reale (nov. 2026), 5 aveau 1–3 nave fără AIS din 5–31. `warning` cere
+# cel puțin MIN_DARK_WARN nave fără AIS ȘI cel puțin MIN_DARK_SHARE din detecții; sub prag: `ok`, cu nota în motiv.
+MIN_DARK_WARN = 2
+MIN_DARK_SHARE = 0.10
+# Un `unknown` din eroare (rețea, API, fără token, nicio trecere) nu se scrie dacă fișierul are deja o trecere mai
+# nouă de atât: altfel `unknown` cu time=now ar ascunde trecerile bune (limita de vechime din dashboard e 7 zile).
+KEEP_PASS_DAYS = 7
 
 DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2})(?::(\d{2}))?)?")
 
@@ -127,9 +135,15 @@ def fetch(token: str, start: dt.date, end: dt.date, matched: bool, session=None,
                 time.sleep(15 * (attempt + 1))
                 continue
             if r.status_code == 524:  # raportul a durat > 100 s; rezultatul se ia cu last-report
-                r2 = s.get(LAST_REPORT, headers=headers, timeout=timeout)
-                if r2.status_code == 200:
-                    return _decode_body(r2)
+                try:
+                    r2 = s.get(LAST_REPORT, headers=headers, timeout=timeout)
+                    if r2.status_code == 200:
+                        return _decode_body(r2)
+                except requests.RequestException as e:
+                    raise ApiError(f"HTTP 524, apoi last-report: rețea: {type(e).__name__}") from None
+                except (ValueError, zipfile.BadZipFile) as e:
+                    raise ApiError(f"HTTP 524, apoi last-report ilizibil: {e}") from None
+                raise ApiError(f"HTTP 524, apoi last-report HTTP {r2.status_code}: {_short(r2)}")
             last = f"HTTP {r.status_code}: {_short(r)}"
             break
         if not last.startswith("HTTP 422"):
@@ -262,7 +276,17 @@ def build_events(matched_rows: list[dict], unmatched_rows: list[dict], start: dt
                    "with_ais_cells": [_cell(r) for r in p["matched"]][:50]}
         when = p["start"].strftime("%Y-%m-%d, ora %H UTC") if p["resolution"] == "hour" else p["start"].strftime("%Y-%m-%d")
         when_en = p["start"].strftime("%Y-%m-%d %H UTC") if p["resolution"] == "hour" else p["start"].strftime("%Y-%m-%d")
-        if without:
+        total = with_ais + without
+        if without and (without < MIN_DARK_WARN or without / total < MIN_DARK_SHARE):
+            details["below_warning_threshold"] = True
+            reason = (f"trecere Sentinel-1 {when}: {without} din {total} nave detectate fără AIS, sub pragul de "
+                      f"avertizare (minim {MIN_DARK_WARN} nave și {MIN_DARK_SHARE:.0%}): normal într-o radă "
+                      "(nave de stat, remorchere, potriviri ratate)")
+            reason_en = (f"Sentinel-1 pass {when_en}: {without} of {total} vessels detected without AIS, below the "
+                         f"warning threshold (at least {MIN_DARK_WARN} vessels and {MIN_DARK_SHARE:.0%}): normal in an "
+                         "anchorage (state vessels, tugs, missed matches)")
+            status = "ok"
+        elif without:
             reason = (f"trecere Sentinel-1 {when}: {without} din {with_ais + without} nave detectate fără AIS "
                       "în port/radă (de verificat: AIS oprit, navă mică sau militară, ori potrivire ratată; "
                       "nu e automat un atac)")
@@ -329,23 +353,49 @@ def run(args, now: dt.datetime | None = None, session=None) -> list[dict]:
 
 
 def _key(e: dict) -> tuple:
+    # numărătorile și statusul intră în cheie: o trecere republicată de GFW (sau reclasificată de prag) se rescrie
     d = e.get("details", {})
-    return (e.get("time"), e.get("site"), d.get("method"), d.get("pass_time"), bool(d.get("simulated")))
+    return (e.get("time"), e.get("site"), d.get("method"), d.get("pass_time"), bool(d.get("simulated")),
+            d.get("with_ais"), d.get("without_ais"), e.get("status"))
 
 
-def write(events: list[dict], out: Path, replace: bool) -> int:
-    """Adaugă evenimentele; o trecere deja scrisă (aceeași oră, metodă, loc) nu se scrie a doua oară."""
+def _ptime(t) -> dt.datetime | None:
+    try:
+        return dt.datetime.fromisoformat(str(t).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def write(events: list[dict], out: Path, replace: bool, now: dt.datetime | None = None) -> int:
+    """Adaugă evenimentele; o trecere deja scrisă (aceeași oră, metodă, loc, aceleași numere) nu se scrie a doua
+    oară. Un `unknown` fără trecere (eroare, nicio detecție) nu se scrie dacă fișierul are o trecere mai nouă de
+    KEEP_PASS_DAYS zile: se raportează doar pe stderr, ca să nu ascundă trecerile bune."""
     out.parent.mkdir(parents=True, exist_ok=True)
+    now = now or dt.datetime.now(dt.timezone.utc)
     seen = set()
+    last_pass = None
     if out.exists() and not replace:
         for line in out.read_text().splitlines():
             try:
                 e = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if e.get("details", {}).get("pass_time"):
+            if isinstance(e, dict) and (e.get("details") or {}).get("pass_time"):
                 seen.add(_key(e))
-    new = [e for e in events if not (e["details"].get("pass_time") and _key(e) in seen)]
+                t = _ptime(e.get("time"))
+                if t and (last_pass is None or t > last_pass):
+                    last_pass = t
+    fresh = last_pass is not None and now - last_pass <= dt.timedelta(days=KEEP_PASS_DAYS)
+    new = []
+    for e in events:
+        if e["details"].get("pass_time"):
+            if _key(e) not in seen:
+                new.append(e)
+        elif fresh:
+            print(f"nescris ({e['status']}): {e['reason']} — fișierul are o trecere din {iso(last_pass)}, "
+                  f"mai nouă de {KEEP_PASS_DAYS} zile", file=sys.stderr)
+        else:
+            new.append(e)
     with out.open("w" if replace else "a") as f:
         for e in new:
             f.write(json.dumps(e, ensure_ascii=False) + "\n")

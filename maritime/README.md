@@ -52,12 +52,24 @@ uv pip install --python .venv/bin/python --require-hashes -r requirements.txt
 
 | Status | Când | Ce înseamnă |
 | --- | --- | --- |
-| `ok` | la trecere au fost detectate nave și toate au AIS | ce vede radarul se potrivește cu ce declară AIS-ul |
-| `warning` | cel puțin o navă detectată nu are AIS | de verificat. **Nu e automat un atac:** AIS oprit legal sau din greșeală, navă militară sau de stat, navă mică, potrivire ratată de GFW, ori o geamandură sau o platformă detectată greșit |
+| `ok` | la trecere au fost detectate nave și toate au AIS, sau navele fără AIS sunt sub prag (`details.below_warning_threshold`, motivul o spune) | ce vede radarul se potrivește cu ce declară AIS-ul, în limita zgomotului obișnuit al unei rade |
+| `warning` | cel puțin **2** nave detectate fără AIS (`MIN_DARK_WARN`) **și** cel puțin **10 %** din detecții (`MIN_DARK_SHARE`) | de verificat. **Nu e automat un atac:** AIS oprit legal sau din greșeală, navă militară sau de stat, navă mică, potrivire ratată de GFW, ori o geamandură sau o platformă detectată greșit |
 | `unknown` | lipsește tokenul, cererea a eșuat (rețea, 401, 403, 422, 429), răspunsul nu se poate citi sau nu e nicio detecție în interval | nu știm. Zero detecții nu înseamnă „radă goală”: poate Sentinel-1 nu a trecut sau datele nu au apărut încă |
 
 Nu dăm niciodată `ok` fără date. Modulul nu dă `alert`: o singură sursă cu întârziere de zile nu poate
 susține o alertă.
+
+**Pragul (de ce nu „o navă fără AIS = warning”).** Într-o radă sunt mereu câteva detecții SAR fără AIS potrivit:
+nave de stat, remorchere, nave mici, potriviri ratate de GFW. Pe trecerile reale din tabelul de mai jos, 4 din 6
+aveau câte o navă fără AIS din 24–31, deci portul ar fi fost galben aproape mereu (și 7 zile după fiecare trecere).
+Cu pragul, doar trecerea din 24.11 (3 din 27, 11 %) rămâne `warning`. Diferență față de HANDOFF §3 („o navă fără AIS
+dă `warning`, nu `alert`”): plafonul (niciodată `alert`) rămâne; o singură navă fără AIS dă acum `ok` cu nota.
+
+**Erori tranzitorii.** Un `unknown` fără trecere (rețea, 429/5xx, fără token, nicio detecție în interval) nu se mai
+scrie dacă fișierul are deja o trecere mai nouă de 7 zile (`KEEP_PASS_DAYS`): se afișează doar pe stderr. Altfel
+`unknown` cu `time=now` ar fi devenit ultimul eveniment și ar fi ascuns trecerile bune. O trecere republicată de GFW
+cu alte numere (`with_ais`, `without_ais`) se scrie din nou. Eșecul cererii `last-report` (după HTTP 524) dă
+`unknown` cu motivul, nu un traceback.
 
 ### Câmpurile din `details`
 
@@ -135,9 +147,8 @@ Condiții: [License and rate limits](https://globalfishingwatch.org/our-apis/doc
 - Pe 17.11 și pe 18.11 apare câte o detecție fără AIS în aceeași celulă, sau în celula vecină (44,09–44,10° N,
   28,72° E), la cam 5 km de țărm, în dreptul Agigea. Poate fi aceeași navă fără AIS, stând la ancoră, sau un obiect fix
   pe care GFW nu l-a filtrat. Nu am verificat.
-- Lead-ul are de decis: 4 din 6 treceri sunt `warning`. Cu o singură navă fără AIS la 24–31 de detecții,
-  `warning` e de așteptat aproape la fiecare trecere. Pentru dashboard poate fi mai util un prag sau o
-  comparație cu trecerile anterioare. Contractul spune acum că o navă fără AIS dă `warning`. Așa am lăsat.
+- Statusurile din tabel sunt cele scrise atunci, fără prag. Cu pragul actual, 17.11, 18.11 și 23.11 devin `ok`
+  (1 navă fără AIS), iar 24.11 rămâne `warning` (3 din 27).
 
 ## Scena de referință
 

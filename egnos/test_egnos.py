@@ -40,15 +40,26 @@ class SbasTest(unittest.TestCase):
 
 
 class MonitorTest(unittest.TestCase):
-    def _run(self, scenario, tmp):
-        lines = simulate.generate(scenario, T0, 8, [121, 136], 136, 7)
+    def _run(self, scenario, tmp, geos=(121, 136), alarm_geo=136, **kw):
+        lines = simulate.generate(scenario, T0, 8, list(geos), alarm_geo, 7)
         p = f"{tmp}/{scenario}.ems"
         with open(p, "w") as f:
             f.write(f"{monitor.SIM_MARK} scenario={scenario}\n" + "\n".join(lines) + "\n")
         args = monitor.argparse.Namespace(ems=[p], interval=60, geo="", site="constanta-terminal", lat=None,
                                           lon=None, tle="none", elev_mask=10.0, udrei_timeout=12.0, min_usable=4,
-                                          max_crc_fail=0.1, simulated=False, data_source="test")
+                                          max_crc_fail=0.1, simulated=False, data_source="test", **kw)
         return monitor.run(args)
+
+    def test_test_geo_123_excluded_from_verdict(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._run("lost", tmp, geos=(123, 136), alarm_geo=123)       # doar GEO-ul de test emite MT0
+            inc = self._run("lost", tmp, geos=(123, 136), alarm_geo=123, include_test_geo=True)
+        # minutul 3: doar PRN 123 emite MT0 (din minutul 4 scenariul strică toți sateliții, la toate GEO-urile)
+        self.assertEqual([e["status"] for e in ev[:4]], ["ok"] * 4)
+        self.assertEqual(ev[3]["details"]["test_geos_excluded"]["123"], "alert")
+        self.assertNotIn("123", ev[3]["details"]["geo_status"])
+        self.assertEqual(inc[3]["status"], "alert")
 
     def test_normal_ok_lost_alert(self):
         import tempfile

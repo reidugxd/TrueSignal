@@ -24,7 +24,8 @@ Ceasul (ORA ROMANIEI, cum o arata dashboard-ul; T0 implicit acum doua zile, 18:0
   22:40-23:05 AIS oprit; de la 23:05 AIS falsificat: nava „continua” pe ruta spre sud
   23:10-05:00 bruiaj GNSS la bord; cutia pierde fixul (ultimul fix autentificat: 23:08)
   23:30-04:45 o nava cu macara, fara AIS, langa ea
-  23:40-04:40 trapa magaziei 3 deschisa; ~3.000 t transbordate
+  23:40-04:40 trapa magaziei 3 deschisa (vazuta de un contact magnetic pe capac [ipoteza, senzor v2]); ~3.000 t
+              transbordate
   05:10       nava pleaca spre ruta; 05:30 AIS-ul revine adevarat
   06:08       sfarsitul povestii
 
@@ -139,7 +140,11 @@ def main() -> int:
     # campurile v1 care tin locul masuratorilor marfii in demo (ca puterea la parcul eolian)
     kin = sc.read_jsonl(out / "kineis.jsonl")
     for e in kin:
-        e["details"]["stands_for"] = {"light": "light under the hatch cover (dark = closed)",
+        # [ipoteza, v2] trapa se deschide noaptea (23:40): un senzor de lumina n-ar vedea-o fara reflectoarele de
+        # punte, deci `light` tine locul unui contact magnetic (reed) pe capacul trapei: 0-3 inchis, 95-140 deschis
+        e["details"]["stands_for"] = {"light": "hatch cover contact sensor (magnetic/reed, hypothetical v2 sensor): "
+                                               "low = closed, > 40 = open; a light sensor would only see a night "
+                                               "opening under deck floodlights",
                                       "sound": "GNSS jamming indicator 0-255 (like u-blox jamInd)",
                                       "potentiometer": "mean GNSS C/N0, dB-Hz", "temperature": "air in the hold, °C"}
     sc.write_jsonl(out / "kineis.jsonl", kin, mode="w")

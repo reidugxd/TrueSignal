@@ -7,7 +7,8 @@
 #
 # Ce porneste (fiecare se reporneste singur daca se opreste):
 #   galileo     OSNMA pe fluxul live galmon, continuu                         -> data/events/galileo.jsonl
-#   adsb        integritatea GNSS din avioane, la 3 min (Constanta; limita adsb.lol e 500 de cereri/zi) -> data/events/adsb.jsonl
+#   adsb        integritatea GNSS din avioane, la 5 min, 80 NM in jurul Constantei (288 de cereri/zi din limita adsb.lol
+#               de 500 pe IP: restul ramane pentru pagina Watch, care foloseste acelasi IP) -> data/events/adsb.jsonl
 #   maritime    nave fara AIS din GFW, la fiecare ora (GFW_API_TOKEN din .env) -> data/events/maritime.jsonl
 #   copernicus  reverificarea celui mai nou produs Sentinel-2 T35TPJ descarcat, la 6 ore (CDSE din .env)
 # Nu porneste: EGNOS (simulat pana la EDAS), Kineis si CAMS (cer cutia de teren).
@@ -64,7 +65,7 @@ forever() {
 latest_t35tpj() { ls -t copernicus/downloads/*T35TPJ*.SAFE.zip 2>/dev/null | grep -v tampered | head -1; }
 
 forever galileo 30 galileo/.venv/bin/python galileo/run_osnma.py galmon &
-forever adsb 30 adsb/.venv/bin/python adsb/monitor.py --site constanta-terminal --interval 180 &
+forever adsb 30 adsb/.venv/bin/python adsb/monitor.py --site constanta-terminal --interval 300 &
 forever maritime 3600 sh -c 'cd maritime && .venv/bin/python gfw.py --days 14' &
 if [ -n "$(latest_t35tpj)" ]; then
   forever copernicus 21600 sh -c "copernicus/.venv/bin/python copernicus/cop_verify.py verify '$(latest_t35tpj)'" &
@@ -72,7 +73,7 @@ else
   echo "copernicus: niciun produs T35TPJ in copernicus/downloads/ (vezi copernicus/README.md); sar peste el"
 fi
 
-echo "Surse live pornite: galileo (galmon), adsb (3 min), maritime (1 h), copernicus (6 h). Jurnale: data/live/"
+echo "Surse live pornite: galileo (galmon), adsb (5 min), maritime (1 h), copernicus (6 h). Jurnale: data/live/"
 echo "Starea: ./scripts/live.sh --status    Oprire: Ctrl+C"
 
 if [ "$WITH_DASHBOARD" = 1 ]; then

@@ -24,7 +24,8 @@ PY_COP="copernicus/.venv/bin/python"
 PY_CAMS="cams/.venv/bin/python"
 PY_EGN="egnos/.venv/bin/python"
 PY_MAR="maritime/.venv/bin/python"
-P="S2C_MSIL1C_20261101T151221_N0513_R139_T16DDJ_20261102T150522"
+# Produsul Sentinel-2 L1C real peste Constanta (tile T35TPJ, 673 MB) si copia lui modificata (copernicus/README.md)
+P="S2A_MSIL1C_20261124T090221_N0513_R007_T35TPJ_20261124T110208"
 ZIP_OK="copernicus/downloads/$P.SAFE.zip"
 ZIP_BAD="copernicus/downloads/$P.tampered.SAFE.zip"
 SITE_PORT="constanta-terminal"
@@ -148,7 +149,7 @@ egn_window "" 20
 adsb_window "" 20
 python3 drill/replay.py maritime "$WORK/maritime_normal.jsonl" "$OUT/maritime.jsonl" --t0 "$START" --at 0
 run "$PY_COP" copernicus/cop_verify.py verify "$ZIP_OK" --no-write > "$WORK/cop_original.txt" || true
-python3 drill/replay.py copernicus "$WORK/cop_original.txt" "$OUT/copernicus.jsonl" --t0 "$START" --at 1
+python3 drill/replay.py copernicus "$WORK/cop_original.txt" "$OUT/copernicus.jsonl" --t0 "$START" --at 1 --global
 printf '  \033[36m$ %s\033[0m\n' "head -3 kineis_demo_msgs.jsonl | python3 bridge/decoder.py stdin --state data/bridge-state-sim.json --site $SITE_WIND --events $OUT/kineis.jsonl"
 head -3 "$WORK/kineis_demo_msgs.jsonl" | decode
 cams_check

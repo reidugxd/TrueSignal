@@ -6,6 +6,7 @@ import io
 import json
 import os
 import tempfile
+import types
 import unittest
 import zipfile
 from pathlib import Path
@@ -178,7 +179,9 @@ class ParseTest(unittest.TestCase):
         ev = gfw.build_events(gfw.rows(r), gfw.rows(u), dt.date(2026, 11, 13), dt.date(2026, 11, 27), "x", False, NOW)
         self.assertEqual(len(ev), 1)
         e = ev[0]
-        self.assertEqual((e["time"], e["status"]), ("2026-11-17T04:00:00Z", "warning"))
+        # 1 navă fără AIS din 3: sub pragul de avertizare (minim 2 nave), deci `ok` cu nota
+        self.assertEqual((e["time"], e["status"]), ("2026-11-17T04:00:00Z", "ok"))
+        self.assertTrue(e["details"]["below_warning_threshold"])
         self.assertEqual((e["details"]["with_ais"], e["details"]["without_ais"]), (2, 1))
         self.assertEqual(e["details"]["with_ais_cells"][0], {"lat": 44.1, "lon": 28.87, "detections": 2, "flag": "PAN",
                                                              "vessels": 2})
@@ -212,6 +215,51 @@ class WriteTest(unittest.TestCase):
             lines = [json.loads(x) for x in out.read_text().splitlines()]
             self.assertEqual(len(lines), 2)
             self.assertEqual(gfw.write(ev, out, replace=True), 2)
+
+    def test_transient_unknown_does_not_mask_recent_pass(self):
+        ev = gfw.run(args(sample="dark"), now=NOW)                         # trecere la 2026-11-19T15
+        unk = gfw.unknown_event("cererea GFW a eșuat: HTTP 503", "GFW request failed: HTTP 503",
+                                dt.date(2026, 11, 10), dt.date(2026, 11, 24), "GFW API", NOW)
+        with tempfile.TemporaryDirectory() as d, mock.patch("sys.stderr", new=io.StringIO()):
+            out = Path(d) / "maritime.jsonl"
+            gfw.write(ev, out, replace=False)
+            self.assertEqual(gfw.write([unk], out, replace=False, now=dt.datetime(2026, 11, 24, tzinfo=dt.timezone.utc)), 0)
+            self.assertEqual(gfw.write([unk], out, replace=False, now=dt.datetime(2026, 12, 1, tzinfo=dt.timezone.utc)), 1)
+
+    def test_changed_counts_are_rewritten(self):
+        ev = gfw.run(args(sample="dark"), now=NOW)
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "maritime.jsonl"
+            gfw.write(ev, out, replace=False)
+            ev[1]["details"]["without_ais"] = 3                              # GFW a completat trecerea
+            self.assertEqual(gfw.write(ev, out, replace=False), 1)
+
+
+class ThresholdTest(unittest.TestCase):
+    def test_single_dark_vessel_is_ok_with_note(self):
+        m = [{"date": "2026-11-25 04:00", "detections": 23, "lat": 44.1, "lon": 28.8}]
+        u = [{"date": "2026-11-25 04:00", "detections": 1, "lat": 44.1, "lon": 28.9}]
+        e = gfw.build_events(m, u, dt.date(2026, 11, 20), dt.date(2026, 11, 26), "t", False, NOW)[0]
+        self.assertEqual(e["status"], "ok")
+        self.assertTrue(e["details"]["below_warning_threshold"])
+        self.assertIn("sub pragul", e["reason"])
+
+    def test_two_dark_but_small_share_is_ok(self):
+        m = [{"date": "2026-11-25 04:00", "detections": 30, "lat": 44.1, "lon": 28.8}]
+        u = [{"date": "2026-11-25 04:00", "detections": 2, "lat": 44.1, "lon": 28.9}]
+        e = gfw.build_events(m, u, dt.date(2026, 11, 20), dt.date(2026, 11, 26), "t", False, NOW)[0]
+        self.assertEqual(e["status"], "ok")                                # 2/32 = 6 % < 10 %
+
+    def test_524_fallback_network_error_is_api_error(self):
+        class S:
+            def post(self, *a, **k):
+                return types.SimpleNamespace(status_code=524, text="timeout", headers={})
+
+            def get(self, *a, **k):
+                import requests
+                raise requests.ConnectionError("x")
+        with self.assertRaises(gfw.ApiError):
+            gfw.fetch("t", dt.date(2026, 11, 1), dt.date(2026, 11, 2), True, session=S())
 
 
 if __name__ == "__main__":

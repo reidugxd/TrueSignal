@@ -36,7 +36,8 @@ Logurile complete OSNMAlib ajung în `galileo/.runs/` (ignorat de git; ~4 MB la 
 | status | când |
 | --- | --- |
 | `ok` | OSNMAlib e pornit (lanț TESLA verificat cu cheia publică) și cel puțin un tag din subcadru s-a verificat, fără niciun eșec. |
-| `alert` | cel puțin un tag, o cheie TESLA, un MACSEQ, DSM-KROOT sau cheia publică nu s-au verificat. `details.sats_failed` arată sateliții. |
+| `alert` | eșec **confirmat** (vezi „Confirmarea alertei”): o cheie TESLA, un MACSEQ, DSM-KROOT sau cheia publică nu s-au verificat; sau tag-uri eșuate la 2+ sateliți în același subcadru; sau același satelit eșuat 2 subcadre la rând; sau 3+ tag-uri eșuate în 5 minute. `details.sats_failed` arată sateliții, `details.confirmation` regula. |
+| `warning` (eșec izolat) | un singur tag eșuat, izolat (restul ok, fără eșec de cheie): motivul spune „eșec izolat, de confirmat”, `details.confirmation: "isolated"`. |
 | `warning` | Galileo transmite starea NMA `DONT_USE`: autentificarea nu e garantată. |
 | `unknown` | nu sunt date OSNMA sau OSNMAlib nu poate verifica încă (pornire, așteaptă DSM-KROOT, nicio verificare în subcadru). Niciodată `ok`. |
 
@@ -71,3 +72,22 @@ poziție, iar fluxul galmon nu vine de la un receptor al nostru.
 - La pornire primele subcadre sunt `unknown` până sosesc DSM-KROOT și o cheie TESLA (pe galmon, pe 27 nov.: ~1 min).
 - Dacă fluxul galmon se oprește, nu se scriu evenimente noi (nu există încă un heartbeat `unknown`).
 - Testat doar pe macOS; OSNMAlib e testată oficial pe Linux și Windows.
+
+## Confirmarea alertei (`confirm.py`)
+
+Fluxul galmon vine de la receptoare terțe, prin internet. Singura alertă live din 28.11.2026 (10:41:42Z, E09,
+1 tag ADKD 12, cu 18 tag-uri ok în același subcadru) arăta a eroare de bit sau de releu. Galileo e o sursă
+globală, deci o asemenea alertă ar fi colorat fiecare loc. De aceea `run_osnma.py` trece fiecare subcadru prin
+`Confirmer`:
+
+| Situație | Status |
+| --- | --- |
+| eșec de cheie TESLA, MACSEQ, DSM-KROOT sau cheie publică | `alert` imediat |
+| tag-uri eșuate la cel puțin 2 sateliți în același subcadru | `alert` |
+| același satelit eșuat și în subcadrul precedent (cel mult 60 s înainte) | `alert` |
+| cel puțin 3 tag-uri eșuate în ultimele 5 minute | `alert` |
+| altfel: un tag eșuat izolat | `warning` („de confirmat”) |
+
+Starea e în memorie: la repornirea procesului, primul eșec e din nou „izolat”. În demo-ul `sbf --tamper-svid 19`,
+E19 eșuează la fiecare subcadru, deci primul subcadru cu eșec dă `warning`, iar de la al doilea `alert`.
+Teste: `.venv/bin/python -m unittest test_confirm`.

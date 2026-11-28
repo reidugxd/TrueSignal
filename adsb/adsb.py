@@ -66,11 +66,24 @@ ALWAYS_MIN_MIN = 45
 ALWAYS_MIN_KM = 300
 
 MIN_WITH_INTEGRITY = 5     # sub atât: `unknown`, niciodată `ok`
+MIN_WARN_DEGRADED = 3      # `warning` cere cel puțin atâtea avioane degradate numărate (2 răzlețe = zgomot)...
 MIN_ALERT_AIRCRAFT = 10    # `alert` cere cel puțin atâtea avioane cu integritate raportată...
 MIN_ALERT_DEGRADED = 3     # ...și cel puțin atâtea degradate
-# Pragurile GPSJam pe ponderea corectată (n_degradate - 1) / n_integritate: > 2 % „galben”, > 10 % „roșu”.
-WARN_SHARE = 0.02
-ALERT_SHARE = 0.10
+# Pragurile pe ponderea corectată (n_degradate - 1) / n_integritate. Pragurile GPSJam (2 % „galben”, 10 % „roșu”)
+# sunt pentru o zi întreagă pe un hexagon; pe o singură citire, în cercul locului, sunt prea mici (2 din 33 = warning
+# toată ziua). Le-am ridicat după simularea pe istoricul real din 28.11.2026 (README, „Pragurile pe zonă”).
+WARN_SHARE = 0.10
+ALERT_SHARE = 0.20
+# `alert` cere și persistență: atâtea citiri la rând care îndeplinesc condiția de alertă (monitor.py), fiecare la cel
+# mult ALERT_PERSIST_MAX_GAP_S de precedenta. Prima citire de alertă rămâne `warning`.
+ALERT_PERSIST_READINGS = 2
+ALERT_PERSIST_MAX_GAP_S = 15 * 60
+# Raza implicită a cercului locului (mile marine): 80 NM = 148 km. Bruiajul care contează pentru port e cel din
+# apropiere (hexagoanele GPSJam cele mai rele sunt la 65–150 km SE); la 150 NM intrau avioane bruiate la 200–275 km.
+DEFAULT_RADIUS_NM = 80
+# „Mereu degradat” se exclude doar dacă, în citirea de acum, există avioane curate la cel mult atâția km de el:
+# altfel e probabil un avion care traversează o zonă bruiată persistentă, nu avionica lui.
+ALWAYS_CLEAN_NEAR_KM = 50
 KP_STORM = 5.0             # NOAA G1 (furtună geomagnetică minoră) = Kp 5
 MAX_RADIUS_NM = 250        # adsb.lol nu documentează limita; API-ul compatibil ADSBx are 250 NM
 
@@ -200,6 +213,8 @@ def mark_history(aircraft: list[dict], snapshots, now=None) -> dict:
             nic, nacp = r[3], (r[4] if len(r) > 4 else None)
             good = nic is not None and nic >= NIC_MIN and (nacp is None or nacp >= NACP_MIN)
             seen.setdefault(r[0], []).append((t, r[1], r[2], good))
+    clean_now = [a for a in aircraft if a.get("degraded") is False and _num(a.get("lat")) is not None
+                 and _num(a.get("lon")) is not None]
     for a in aircraft:
         if not a.get("degraded") or a.get("jam") == "gps_lost":
             continue
@@ -207,7 +222,10 @@ def mark_history(aircraft: list[dict], snapshots, now=None) -> dict:
         if any(o[3] for o in obs):
             a["jam"] = "was_good"
         elif (len(obs) >= ALWAYS_MIN_READINGS and (now - obs[0][0]).total_seconds() / 60 >= ALWAYS_MIN_MIN
-              and _haversine_km(obs[0][1], obs[0][2], a["lat"], a["lon"]) >= ALWAYS_MIN_KM):
+              and _haversine_km(obs[0][1], obs[0][2], a["lat"], a["lon"]) >= ALWAYS_MIN_KM
+              and any(_haversine_km(c["lat"], c["lon"], a["lat"], a["lon"]) <= ALWAYS_CLEAN_NEAR_KM
+                      for c in clean_now)):
+            # degradat mereu, deși lângă el sunt acum avioane curate: avionica lui, nu zona
             a["jam"] = "always"
     kinds: dict = {}
     for a in aircraft:
@@ -246,8 +264,12 @@ def parse_kp(data) -> dict:
             rows = [(r.get("time_tag"), r.get("Kp", r.get("kp_index"))) for r in data]
         elif isinstance(data[0], list):
             hdr = [str(h) for h in data[0]]
-            ti, ki = hdr.index("time_tag"), hdr.index("Kp")
-            rows = [(r[ti], r[ki]) for r in data[1:]]
+            try:
+                ti, ki = hdr.index("time_tag"), hdr.index("Kp")
+                rows = [(r[ti], r[ki]) for r in data[1:]]
+            except (ValueError, IndexError, TypeError, KeyError):
+                # NOAA a schimbat coloanele sau un rând e scurt: `kp_error`, nu oprirea monitorului
+                raise FetchError("produsul Kp are alt format (coloane time_tag/Kp lipsă)") from None
     for t, k in reversed(rows):
         try:
             kp = float(k)
@@ -304,7 +326,7 @@ def summarize(aircraft: list[dict], kp: dict | None) -> dict:
         status = "alert"
         reason = f"GNSS degradat la {nb} din {nw} avioane ({_pct(share)}): posibilă interferență GNSS în zonă"
         reason_en = f"GNSS degraded on {nb} of {nw} aircraft ({_pct(share)}): possible GNSS interference in the area"
-    elif share_adj > WARN_SHARE:
+    elif nb >= MIN_WARN_DEGRADED and share_adj > WARN_SHARE:
         status = "warning"
         reason = f"GNSS degradat la {nb} din {nw} avioane ({_pct(share)}): de urmărit"
         reason_en = f"GNSS degraded on {nb} of {nw} aircraft ({_pct(share)}): watch"
@@ -317,6 +339,12 @@ def summarize(aircraft: list[dict], kp: dict | None) -> dict:
         reason = f"{nb} avioane degradate din {nw}, sub pragul de semnificație"
         reason_en = f"{nb} degraded aircraft of {nw}, below the significance threshold"
 
+    n_always = sum(1 for a in excluded if a.get("jam") == "always")
+    if status == "ok" and n_always >= MIN_ALERT_DEGRADED:
+        # multe avioane „mereu degradate” la un loc: poate fi o zonă bruiată persistentă, nu avionica; nu spunem `ok`
+        status = "warning"
+        reason = f"{n_always} avioane degradate la toate citirile (excluse din pondere): posibilă zonă bruiată persistentă"
+        reason_en = f"{n_always} aircraft degraded at every reading (left out of the share): possible persistent jammed area"
     if excluded:
         reason += f"; {len(excluded)} excluse (SIL 0, ADS-B v0/v1 sau mereu degradate: probabil avionica)"
         reason_en += f"; {len(excluded)} excluded (SIL 0, ADS-B v0/v1 or always degraded: likely avionics)"
@@ -332,6 +360,8 @@ def summarize(aircraft: list[dict], kp: dict | None) -> dict:
         "share_degraded": round(share, 3) if share is not None else None,
         "share_degraded_adj": round(share_adj, 3) if share_adj is not None else None,
         "status": status,
+        # condiția de alertă e îndeplinită în citirea asta; `alert` în eveniment cere și persistență (monitor.py)
+        "alert_candidate": status == "alert",
         "reason": reason,
         "reason_en": reason_en,
         "kp": kp_val,

@@ -118,8 +118,11 @@ autentificare. Nu am preluat-o automat, pentru că nu are un API documentat.
 
 **GEO-urile:** după [service notice 33](https://egnos.gsc-europa.eu/sites/default/files/documents/service_notice-33.pdf),
 operaționale sunt PRN 121 (Eutelsat 5WB) și PRN 136 (SES-5), iar PRN 123 (ASTRA 5B) e pe platforma de test
-din septembrie 2025. Nu am confirmat starea din noiembrie 2026. Pentru date reale, dați `--geo` cu GEO-urile
-operaționale de pe pagina realtime: un GEO de test poate emite MT0 în mod normal.
+din septembrie 2025. Nu am confirmat starea din noiembrie 2026. Un GEO de test poate emite MT0 în mod normal, deci
+**implicit PRN 123 nu intră în verdict** (`TEST_GEOS` în `monitor.py`): e evaluat și raportat în
+`details.test_geos_excluded`, dar statusul vine doar din celelalte GEO-uri. `--include-test-geo` îl readuce în
+verdict. Cu `--geo` explicit se evaluează exact GEO-urile date. Pentru date reale, dați `--geo` cu GEO-urile
+operaționale de pe pagina realtime.
 
 **ESMAS** (EGNOS Safety of Life assisted service for Maritime users), din EDAS SDD 3.0, §3.2.2:
 

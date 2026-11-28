@@ -101,6 +101,9 @@ def cmd_copernicus(a) -> int:
              "note": "real cop_verify.py result; the product (tile in the name) stands in for the site's image"}
     if "lat" in e:
         drill["product_footprint"] = {"lat": e.pop("lat"), "lon": e.pop("lon")}
+    if getattr(a, "as_global", False) and e.pop("site", None):
+        drill["site_note"] = ("cop_verify.py set site from the product footprint (T35TPJ covers the port, not the "
+                              "wind farm); the drill makes the original global so it stands in for both sites")
     if a.simulated:
         d["simulated"] = True
         drill["attack"] = "copy modified on purpose by cop_verify.py tamper (staged attack)"
@@ -347,6 +350,8 @@ def main() -> int:
     c.add_argument("--t0", required=True)
     c.add_argument("--at", type=float, required=True)
     c.add_argument("--site", default=None)
+    c.add_argument("--global", dest="as_global", action="store_true",
+                   help="scoate `site` pus de cop_verify.py (amprenta), ca originalul sa conteze la ambele locuri")
     c.add_argument("--simulated", action="store_true")
     w = sub.add_parser("window")
     w.add_argument("inp"), w.add_argument("out")

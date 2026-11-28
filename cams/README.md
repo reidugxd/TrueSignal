@@ -27,6 +27,15 @@ Opțiuni: `--input F [F ...]`, `--out F`, `--reference auto|cams|local`.
 
 `details.reason_en` are același motiv ca `reason`, în engleză, construit din aceleași valori (pentru dashboard-ul în engleză); `reason` rămâne în română.
 
+**`site`:** fiecare eveniment `cams` primește `site` din evenimentul `kineis` verificat (de exemplu `dobrogea-wind`).
+Fără el, evenimentul ar fi global (HANDOFF §3) și o alertă CAMS de la parcul eolian ar colora și terminalul din port.
+Evenimentele `kineis` fără `site` (decodorul fără `DEVICE_SITE`) dau evenimente `cams` tot fără `site`.
+
+**Referința în timp real e pvlib, nu CAMS.** CAMS are date cel mult până ieri, deci pentru mesajele de azi
+`auto` folosește modelul local pvlib. Eticheta din motiv spune atunci „referința pvlib (clear-sky local, fără date
+CAMS)”, iar `details.ref_label` e `pvlib (local clear-sky, no CAMS data)`. Pe scenă: „pvlib clear-sky în timp
+real, reverificat cu CAMS a doua zi” (`check.py --reference cams --input <kineis de ieri>`).
+
 ## Date simulate (până vin date reale de la FW)
 
 ```bash

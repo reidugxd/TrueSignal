@@ -137,6 +137,14 @@ def verify_trace_signature(tr: dict) -> tuple[bool, str, dict, str]:
     compara info["cert_key_pinned"] cu TRACE_KEY_PINS (C5).
     Al patrulea element e motivul in engleza (details.reason_en).
     """
+    try:
+        return _verify_trace_signature(tr)
+    except (KeyError, ValueError, TypeError, AttributeError) as e:
+        # urma malformata (camp lipsa, base64/x509 stricat, timestamp ilizibil): nu se verifica, nu crapa
+        return (False, f"urma malformata: {type(e).__name__}", {}, f"malformed trace: {type(e).__name__}")
+
+
+def _verify_trace_signature(tr: dict) -> tuple[bool, str, dict, str]:
     sig = tr.get("signature") or {}
     if sig.get("algorithm") != "RSA-SHA256":
         return (False, f"algoritm de semnatura necunoscut: {sig.get('algorithm')}", {},
@@ -163,9 +171,55 @@ def verify_trace_signature(tr: dict) -> tuple[bool, str, dict, str]:
     return True, "semnatura valida", info, "valid signature"
 
 
+# Locurile monitorizate (copie din dashboard/verdict.py SITE_INFO; nu importam dashboard/). Evenimentul primeste
+# `site` doar daca amprenta produsului acopera terminalul din port; altfel e global (HANDOFF §3).
+SITE_FOOTPRINT = ("constanta-terminal", 44.155, 28.640)
+
+
+def _rings(fp: dict) -> list:
+    if not isinstance(fp, dict):
+        return []
+    if fp.get("type") == "Polygon":
+        return [fp["coordinates"][0]]
+    if fp.get("type") == "MultiPolygon":
+        return [poly[0] for poly in fp["coordinates"]]
+    return []
+
+
+def footprint_covers(cat: dict, lat: float, lon: float) -> bool:
+    """Punctul (lat, lon) e in amprenta GeoFootprint a produsului (ray casting, coordonate [lon, lat])."""
+    try:
+        for ring in _rings(cat.get("GeoFootprint")):
+            inside = False
+            for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+                if (y1 > lat) != (y2 > lat) and lon < (x2 - x1) * (lat - y1) / (y2 - y1) + x1:
+                    inside = not inside
+            if inside:
+                return True
+    except (KeyError, IndexError, TypeError, ValueError, ZeroDivisionError):
+        return False
+    return False
+
+
 def verify(zip_path: Path, safe: str) -> dict:
+    try:
+        return _verify(zip_path, safe)
+    except (KeyError, ValueError, TypeError, AttributeError, zipfile.BadZipFile, OSError) as e:
+        # intrare malformata sau ilizibila: eveniment cu motivul, nu traceback (si nu tacere 6 ore in live.sh)
+        details = {"product": safe, "file": zip_path.name, "error": f"{type(e).__name__}: {e}"[:300]}
+        if isinstance(e, OSError) and not isinstance(e, zipfile.BadZipFile):
+            return event("unknown", f"arhiva ilizibila: {type(e).__name__}", None, None, details,
+                         f"archive unreadable: {type(e).__name__}")
+        return event("alert", f"urma sau arhiva malformata: {type(e).__name__}", None, None, details,
+                     f"malformed trace or archive: {type(e).__name__}")
+
+
+def _verify(zip_path: Path, safe: str) -> dict:
     lat = lon = None
     details: dict = {"product": safe, "file": zip_path.name}
+    if ".tampered." in zip_path.name:
+        # copie facuta de `tamper` (atac pus in scena): datele sunt simulate (HANDOFF §3)
+        details["simulated"] = True
     # fiecare motiv e o pereche (romana, engleza): reason si details.reason_en
     problems: list[tuple[str, str]] = []   # -> alert
     gaps: list[tuple[str, str]] = []       # -> unknown
@@ -183,6 +237,8 @@ def verify(zip_path: Path, safe: str) -> dict:
         doubts.append((f"metadate din cache local, nu online ({src})",
                        f"metadata from local cache, not online ({src})"))
     lat, lon = centroid(cat)
+    site = SITE_FOOTPRINT[0] if footprint_covers(cat, SITE_FOOTPRINT[1], SITE_FOOTPRINT[2]) else None
+    details["covers_site"] = site
 
     # 1. Suma de control din catalog, peste .SAFE.zip ca intreg
     b3, md5 = file_hashes(zip_path)
@@ -215,6 +271,23 @@ def verify(zip_path: Path, safe: str) -> dict:
                 doubts.append(("urma e semnata cu o cheie necunoscuta (nu e in TRACE_KEY_PINS)",
                                "trace is signed with an unknown key (not in TRACE_KEY_PINS)"))
             signed = json.loads(tr["signature"]["message"])  # folosim DOAR continutul semnat
+            if not isinstance(signed, dict):
+                raise ValueError("mesajul semnat nu e un obiect JSON")
+            # numele, evenimentul si marimea din mesajul SEMNAT trebuie sa fie ale acestui produs si acestei arhive
+            # (altfel o urma valida a altui produs, cu arhiva lui, ar trece sub alt nume)
+            size = zip_path.stat().st_size
+            checks["trace_name"] = signed.get("name") == f"{safe}.zip"
+            checks["trace_event"] = signed.get("event") == "CREATE"
+            checks["trace_size"] = signed.get("size") == size
+            if not checks["trace_name"]:
+                problems.append((f"urma semnata e pentru alt produs ({signed.get('name')})",
+                                 f"signed trace is for another product ({signed.get('name')})"))
+            if not checks["trace_event"]:
+                problems.append((f"evenimentul semnat nu e CREATE ({signed.get('event')})",
+                                 f"signed event is not CREATE ({signed.get('event')})"))
+            if not checks["trace_size"]:
+                problems.append((f"marimea arhivei ({size}) difera de cea semnata ({signed.get('size')})",
+                                 f"archive size ({size}) differs from the signed size ({signed.get('size')})"))
             if sums.get("BLAKE3") and signed.get("hash") != sums["BLAKE3"]:
                 problems.append(("catalogul si urma semnata nu sunt de acord asupra sumei",
                                  "catalogue and signed trace disagree on the checksum"))
@@ -258,17 +331,17 @@ def verify(zip_path: Path, safe: str) -> dict:
         return "; ".join(e for _, e in items)
 
     if problems:
-        return event("alert", ro(problems), lat, lon, details, en(problems))
+        return event("alert", ro(problems), lat, lon, details, en(problems), site)
     if gaps or not checks.get("trace_signature"):
         return event("unknown", ro(gaps) or "verificare incompleta", lat, lon, details,
-                     en(gaps) or "verification incomplete")
+                     en(gaps) or "verification incomplete", site)
     n = details.get('files_checked', 0)
     match = f"arhiva si {n} fisiere corespund catalogului si urmei semnate"
     match_en = f"archive and {n} files match the catalogue and the signed trace"
     if doubts:
         return event("warning", f"{match}, dar: " + ro(doubts), lat, lon, details,
-                     f"{match_en}, but: " + en(doubts))
-    return event("ok", match, lat, lon, details, match_en)
+                     f"{match_en}, but: " + en(doubts), site)
+    return event("ok", match, lat, lon, details, match_en, site)
 
 
 def centroid(cat: dict) -> tuple[float | None, float | None]:
@@ -282,8 +355,10 @@ def centroid(cat: dict) -> tuple[float | None, float | None]:
         return None, None
 
 
-def event(status, reason, lat, lon, details, reason_en) -> dict:
+def event(status, reason, lat, lon, details, reason_en, site=None) -> dict:
     ev = {"time": now_iso(), "source": "copernicus", "status": status, "reason": reason}
+    if site:
+        ev["site"] = site
     if lat is not None and lon is not None:
         ev["lat"], ev["lon"] = lat, lon
     details["reason_en"] = reason_en

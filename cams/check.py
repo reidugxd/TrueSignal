@@ -224,10 +224,11 @@ def evaluate(kineis: list[dict], reference: str) -> list[dict]:
             ev["lat"], ev["lon"] = dev  # locul declarat al dispozitivului (DEVICE_LAT/LON)
         t = pd.Timestamp(ev["time"]).tz_convert("UTC") if pd.Timestamp(ev["time"]).tzinfo else pd.Timestamp(ev["time"], tz="UTC")
         ev["_t"] = t
-        groups.setdefault((ev.get("lat"), ev.get("lon"), t.date()), []).append(ev)
+        # `site` intră în cheie: două locuri cu aceleași coordonate nu se amestecă
+        groups.setdefault((ev.get("lat"), ev.get("lon"), t.date(), ev.get("site")), []).append(ev)
 
     results = []
-    for (lat, lon, day), evs in sorted(groups.items(), key=lambda kv: str(kv[0])):
+    for (lat, lon, day, _site), evs in sorted(groups.items(), key=lambda kv: str(kv[0])):
         evs.sort(key=lambda e: e["_t"])
         ref_df, ref_src, why, why_en = None, "", "", ""
         if lat is None or lon is None:
@@ -266,8 +267,11 @@ def evaluate(kineis: list[dict], reference: str) -> list[dict]:
         ratio_med = float(pd.Series(ratios).median()) if ratios else math.nan
         rho = spearman([r["ref"] for r in day_rows], [r["light"] for r in day_rows]) if len(day_rows) >= MIN_PATTERN_N else math.nan
 
-        ref_label = "CAMS" if ref_src.startswith("CAMS") else "local (nu CAMS)"
-        ref_label_en = "CAMS" if ref_src.startswith("CAMS") else "local (not CAMS)"
+        # fără date CAMS (de obicei ziua de azi: CAMS are date doar până ieri) referința e modelul local pvlib, și
+        # eticheta o spune: „pvlib (clear-sky local)”, nu „CAMS”
+        is_cams = ref_src.startswith("CAMS")
+        ref_label = "CAMS" if is_cams else "pvlib (clear-sky local, fără date CAMS)"
+        ref_label_en = "CAMS" if is_cams else "pvlib (local clear-sky, no CAMS data)"
         for r in rows:
             ev, light = r["ev"], r["light"]
             d = ev.get("details") or {}
@@ -307,8 +311,8 @@ def evaluate(kineis: list[dict], reference: str) -> list[dict]:
                 status, reason = "ok", "soare jos (răsărit/apus), comparație slabă"
                 reason_en = "low sun (sunrise/sunset), weak comparison"
             elif light <= DARK_RAW:
-                status, reason = "alert", f"senzor întunecat ziua: lumină {light}/255, clear-sky {ref_label} {r['ref']:.0f} W/m²"
-                reason_en = f"sensor dark during daytime: light {light}/255, clear-sky {ref_label_en} {r['ref']:.0f} W/m²"
+                status, reason = "alert", f"senzor întunecat ziua: lumină {light}/255, referința {ref_label} {r['ref']:.0f} W/m²"
+                reason_en = f"sensor dark during daytime: light {light}/255, reference {ref_label_en} {r['ref']:.0f} W/m²"
             else:
                 ratio = (light / 255) / (r["ref"] / ref_max)
                 details["ratio"] = round(ratio, 3)
@@ -326,11 +330,12 @@ def evaluate(kineis: list[dict], reference: str) -> list[dict]:
                     status, reason = "warning", f"lumina nu urmează soarele în ziua asta (Spearman {rho:.2f})"
                     reason_en = f"light does not follow the sun on this day (Spearman {rho:.2f})"
                 else:
-                    status, reason = "ok", f"zi, lumina urmează tiparul clear-sky {ref_label}"
-                    reason_en = f"daytime, light follows the clear-sky {ref_label_en} pattern"
+                    status, reason = "ok", f"zi, lumina urmează tiparul referinței {ref_label}"
+                    reason_en = f"daytime, light follows the {ref_label_en} pattern"
             details["reason_en"] = reason_en
+            details["ref_label"] = ref_label_en
 
-            results.append({
+            res = {
                 "time": ev["time"],
                 "source": "cams",
                 "status": status,
@@ -338,7 +343,12 @@ def evaluate(kineis: list[dict], reference: str) -> list[dict]:
                 "lat": ev.get("lat"),
                 "lon": ev.get("lon"),
                 "details": details,
-            })
+            }
+            # locul vine din evenimentul kineis; fără el, evenimentul CAMS ar fi global (HANDOFF §3) și ar intra în
+            # verdictul fiecărui loc
+            if ev.get("site"):
+                res["site"] = ev["site"]
+            results.append(res)
     return results
 
 

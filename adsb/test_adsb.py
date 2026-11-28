@@ -92,8 +92,15 @@ class TestSummarize(unittest.TestCase):
         self.assertEqual(len(s["degraded_positions"]), 1)
 
     def test_warning(self):
-        s = adsb.summarize(fleet(18, 2), None)    # (2-1)/20 = 5 %
+        s = adsb.summarize(fleet(16, 4), None)    # (4-1)/20 = 15 %, 4 >= MIN_WARN_DEGRADED
         self.assertEqual(s["status"], "warning")
+        self.assertFalse(s["alert_candidate"])
+
+    def test_two_degraded_is_not_warning(self):
+        # 2 din 33 dădea `warning` toată ziua la Constanța (review F1): acum cere minim 3 degradate și pondere > 10 %
+        self.assertEqual(adsb.summarize(fleet(31, 2), None)["status"], "ok")
+        self.assertEqual(adsb.summarize(fleet(8, 2), None)["status"], "ok")
+        self.assertEqual(adsb.summarize(fleet(27, 3), None)["status"], "ok")  # (3-1)/30 = 6,7 %: sub prag
 
     def test_alert(self):
         s = adsb.summarize(fleet(12, 6), None)
@@ -299,14 +306,27 @@ class TestCounting(unittest.TestCase):
         snaps = [{"time": f"2026-11-28T{h}:00Z", "ac": [["a1", 44.0, 25.0 + i, 8, 9], ["a2", 44.0, 24.0 + 2 * i, 0, 0]]}
                  for i, h in enumerate(("09:30", "09:50", "10:10", "10:30"))]
         now_ac = [ac("a1", 44.0, 29.0, nic=0, nacp=0), ac("a2", 44.0, 33.0, nic=0, nacp=0),
-                  ac("a3", 44.0, 30.0, nic=0, nacp=0)]
+                  ac("a3", 44.0, 30.0, nic=0, nacp=0), ac("c1", 44.1, 33.1)]   # c1: curat, lângă a2
         now_ac[1]["sil"] = 0                                                  # chiar cu SIL 0: istoricul decide
         kinds = adsb.mark_history(now_ac, snaps, NOW)
-        self.assertEqual([a["jam"] for a in now_ac], ["was_good", "always", "degraded"])
+        self.assertEqual([a["jam"] for a in now_ac], ["was_good", "always", "degraded", None])
         self.assertEqual(kinds, {"was_good": 1, "always": 1, "degraded": 1})
+        alone = [ac("a2", 44.0, 33.0, nic=0, nacp=0)]                       # fără avioane curate lângă el
+        adsb.mark_history(alone, snaps, NOW)
+        self.assertEqual(alone[0]["jam"], "degraded")                       # zonă bruiată persistentă, se numără
         short = [ac("a2", 44.0, 25.0, nic=0, nacp=0)]                        # 75 min, dar doar ~80 km: nu e „mereu”
         adsb.mark_history(short, snaps, NOW)
         self.assertEqual(short[0]["jam"], "degraded")
+
+    def test_many_always_degraded_never_ok(self):
+        acs = fleet(12, 0)
+        for i in range(3):
+            a = adsb.parse_aircraft(raw(hex=f"al{i}", nic=0, nacp=0))
+            a["jam"] = "always"
+            acs.append(a)
+        s = adsb.summarize(acs, None)
+        self.assertEqual((s["status"], s["n_excluded"]), ("warning", 3))
+        self.assertIn("persistent", s["reason_en"])
 
     def test_avionics_upgraded_by_good_history(self):
         a = adsb.parse_aircraft(raw(hex="z1", nic=0, nacp=0, sil=0))
@@ -387,6 +407,12 @@ class TestKp(unittest.TestCase):
                            ["2026-11-28 03:00:00.000", "2.67", "12", "8"]])
         self.assertEqual(k["time"], "2026-11-28T03:00:00Z")
         self.assertFalse(k["storm"])
+
+    def test_renamed_column_is_fetch_error(self):
+        with self.assertRaises(adsb.FetchError):
+            adsb.parse_kp([["time_tag", "kp_index_new"], ["2026-11-28 06:00:00.000", "1.0"]])
+        with self.assertRaises(adsb.FetchError):
+            adsb.parse_kp([["time_tag", "Kp"], ["2026-11-28 06:00:00.000"]])
 
     def test_empty(self):
         with self.assertRaises(adsb.FetchError):
@@ -473,6 +499,35 @@ class TestMonitor(unittest.TestCase):
         self.assertEqual(c["hint"], "mixed")                                 # NIC/NACp 0 + un salt cu NIC bun
         self.assertEqual(len(hist), 3)
         self.assertEqual(monitor.load_history(Path("/nu/exista.jsonl"), "constanta-terminal", NOW), [])
+
+    def test_alert_needs_two_readings_in_a_row(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / "adsb.jsonl"
+            statuses = []
+            for minute in (0, 3, 30):                    # 3 min = la rând; 30 min = pauză, se ia de la capăt
+                now = NOW + dt.timedelta(minutes=minute)
+                hist = monitor.load_history(out, "constanta-terminal", now, 80)
+                with mock.patch.object(adsb, "fetch_kp", return_value={"kp": 2.0, "storm": False, "time": "x"}), \
+                     mock.patch.object(adsb, "fetch_point", return_value=fleet(12, 6)):
+                    ev = monitor.run_once("constanta-terminal", 80, now=now, history=hist)
+                monitor.write(ev, out)
+                statuses.append(ev["status"])
+                self.assertTrue(ev["details"]["alert_candidate"])
+        self.assertEqual(statuses, ["warning", "alert", "warning"])
+        self.assertIn("2 la rând", ev["reason"])
+
+    def test_unknown_cause(self):
+        with mock.patch.object(adsb, "fetch_kp", side_effect=adsb.FetchError("x")), \
+             mock.patch.object(adsb, "fetch_point", side_effect=adsb.FetchError("rețea")):
+            self.assertEqual(monitor.run_once("constanta-terminal", 80, now=NOW)["details"]["unknown_cause"],
+                             "fetch_error")
+        with mock.patch.object(adsb, "fetch_kp", side_effect=adsb.FetchError("x")), \
+             mock.patch.object(adsb, "fetch_point", return_value=fleet(3, 0)):
+            ev = monitor.run_once("constanta-terminal", 80, now=NOW)
+        self.assertEqual((ev["status"], ev["details"]["unknown_cause"]), ("unknown", "few_aircraft"))
+
+    def test_default_radius(self):
+        self.assertTrue(60 <= adsb.DEFAULT_RADIUS_NM <= 80)
 
     def test_unknown_event_has_no_characterization(self):
         with mock.patch.object(adsb, "fetch_kp", side_effect=adsb.FetchError("x")), \

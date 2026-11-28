@@ -5,7 +5,9 @@ folosesc, ca la CAMS) si, optional, pista AIS raportata de nava si ruta planific
 pe mesaj semnat.
 
 Campurile cutiei in formatul v1 de 23 de octeti (in demo; un format v2 pentru marfa le-ar avea pe ale lui):
-  light          lumina sub capacul magaziei (sau in container): intuneric = inchis, peste 40 = deschis
+  light          starea trapei (sau a usii): peste 40 = deschisa. [ipoteza, v2] In demo campul `light` din v1 tine
+                 locul unui senzor de contact magnetic (reed) pe capacul trapei: noaptea, un senzor de lumina sub capac
+                 ar vedea deschiderea doar cu reflectoarele de punte aprinse; contactul o vede oricand
   sound          indicatorul de bruiaj al receptorului GNSS, 0-255 (ca `jamInd` la u-blox UBX-MON-RF)
   potentiometer  C/N0 mediu, dB-Hz (normal ~40-46 cu cer liber; sub ~20 receptorul nu mai urmareste sateliti)
   osnma          ok = fix autentificat OSNMA, unknown = fara fix, fail = autentificare esuata
@@ -18,7 +20,10 @@ Reguli (aprobate pe choice board, docs/use-cases.md; pragurile sunt ipoteze, scr
   AIS: oprit (nicio pozitie AIS in ultimele 15 min) = `warning`; pozitia AIS la peste 5 NM de pozitia autentificata a
     cutiei in acelasi moment = `alert` (AIS falsificat); dupa o contradictie, AIS ramane suspect (`warning`).
   Ruta: pozitia autentificata la peste 5 NM de ruta planificata = `warning`.
-  Furt probabil: trapa deschisa pe mare SI (bruiaj SAU AIS oprit/suspect) = `alert`, `details.theft_probable: true`.
+  Furt probabil (HANDOFF §3): trapa deschisa pe mare SI bruiaj SI AIS oprit/suspect, toate trei = `alert`,
+    `details.theft_probable: true`. Trapa deschisa pe mare cu doar unul dintre ele ramane `alert` („trapa deschisa in
+    afara unei opriri planificate”), fara `theft_probable`: bruiajul singur e des in Marea Neagra, iar o deschidere
+    legitima (aerisire, fumigatie) in timpul lui nu e furt.
   Temperatura (doar cu `setpoint`): peste setpoint + 3 °C la un mesaj = `warning`, la doua la rand = `alert`
     (Directiva 89/108/CEE); tendinta: 5 mesaje la rand mai calde, pe >= 60 min si >= +0,8 °C = `warning`.
   lat/lon ale evenimentului `cargo` = ULTIMA POZITIE AUTENTIFICATA; cea raportata sta in `reported_position`.
@@ -141,10 +146,10 @@ def check(kineis: list[dict], site: str, custody: list[tuple[str, str]], *, ais:
                     ais_suspect = ais_suspect or e["time"]
         ais_bad = ais_state in ("off", "contradicts") or bool(ais_suspect)
         off_nm = round(route_dist_nm(rep, route), 1) if (route and fix) else None
-        theft = opened and at_sea and (jamming or ais_bad)
+        theft = opened and at_sea and jamming and ais_bad  # toate trei, ca in contract (HANDOFF §3)
         if theft:
-            ro = f"furt probabil în curs: {ro_n} deschisă pe mare" + (", bruiaj GNSS" if jamming else "") + (", AIS oprit sau falsificat" if ais_bad else "")
-            en = f"probable theft in progress: {en_n} open at sea" + (", GNSS jamming" if jamming else "") + (", AIS off or spoofed" if ais_bad else "")
+            ro = f"furt probabil în curs: {ro_n} deschisă pe mare, bruiaj GNSS, AIS oprit sau falsificat"
+            en = f"probable theft in progress: {en_n} open at sea, GNSS jamming, AIS off or spoofed"
             problems.append(("alert", ro, en))
         elif opened:
             mins = round((t - open_since).total_seconds() / 60)

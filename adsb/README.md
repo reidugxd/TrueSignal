@@ -23,7 +23,7 @@ uv pip install --python .venv/bin/python --require-hashes -r requirements.txt   
 .venv/bin/python -m unittest -v test_adsb                                     # teste, fără rețea
 ```
 
-- Opțiuni: `--site constanta-terminal|dobrogea-wind`, `--radius-nm` (implicit 150, maxim 250),
+- Opțiuni: `--site constanta-terminal|dobrogea-wind`, `--radius-nm` (implicit 80, maxim 250; vezi „Raza”),
   `--once` (implicit) sau `--interval SECUNDE`, `--sample normal|jammed|fișier.json`, `--gpsjam`,
   `--out FIȘIER` (implicit `data/events/adsb.jsonl`; adaugă linii).
 - **`adsb.py` folosește doar biblioteca standard**, ca să-l poată importa serverul dashboard-ului. `monitor.py`
@@ -70,10 +70,39 @@ oprește un singur avion cu avionică ciudată să ridice toată zona (unele avi
 
 | Status | Când (constantele din `adsb.py`) |
 | --- | --- |
-| `unknown` | mai puțin de 5 avioane cu integritate raportată (`MIN_WITH_INTEGRITY`), sau adsb.lol nu răspunde (rețea, 429). **Niciodată `ok` fără date** |
-| `ok` | niciun avion degradat, sau ponderea corectată ≤ 2 % (de exemplu un singur avion degradat, „izolat”) |
-| `warning` | ponderea corectată > 2 % (pragul „galben” GPSJam): câteva avioane degradate |
-| `alert` | ponderea corectată > 10 % (pragul „roșu” GPSJam) **și** cel puțin 10 avioane cu integritate **și** cel puțin 3 degradate |
+| `unknown` | mai puțin de 5 avioane cu integritate raportată (`MIN_WITH_INTEGRITY`), sau adsb.lol nu răspunde (rețea, 429). **Niciodată `ok` fără date**. `details.unknown_cause`: `few_aircraft` sau `fetch_error` (niciuna nu e indiciu de bruiaj) |
+| `ok` | niciun avion degradat, mai puțin de 3 degradate numărate, sau ponderea corectată ≤ 10 % |
+| `warning` | cel puțin 3 avioane degradate numărate (`MIN_WARN_DEGRADED`) **și** ponderea corectată > 10 % (`WARN_SHARE`); sau condiția de alertă la prima citire (vezi „Persistență”); sau cel puțin 3 avioane „mereu degradate” (nu spunem `ok`) |
+| `alert` | ponderea corectată > 20 % (`ALERT_SHARE`) **și** cel puțin 10 avioane cu integritate **și** cel puțin 3 degradate, **la 2 citiri la rând** (`ALERT_PERSIST_READINGS`), la cel mult 15 min una de alta |
+
+**Persistență.** `summarize()` spune dacă citirea îndeplinește condiția de alertă (`alert_candidate`); `monitor.py`
+scrie `alert` doar dacă și citirea anterioară a locului (din `--out`, aceeași rază, cel mult 15 min înainte) a
+îndeplinit-o (`details.alert_candidate`; la liniile vechi, fără câmp, statusul `alert`). Prima citire rămâne
+`warning`, cu motivul „alerta cere 2 la rând”. Probele `--sample` sunt o citire izolată, construită ca episod
+deja confirmat, și sar peste persistență (demo, `drill/run_drill.sh`). Pagina Watch apelează `summarize()` direct,
+fără istoric: acolo `alert` e condiția de alertă a citirii de acum.
+
+**Raza (implicit 80 NM = 148 km, `DEFAULT_RADIUS_NM`).** Verdictul locului trebuie să spună ceva despre port, nu
+despre toată Marea Neagră de vest. La 150 NM intrau avioane degradate la 200–275 km (Bulgaria, Muntenia), iar
+LIMITELE spun chiar ele că un avion degradat la 200 km nu înseamnă bruiaj în port. 80 NM e cea mai mare rază din
+intervalul 60–80 NM care păstrează destule avioane pentru o pondere (sub 70 NM, ziua de 28.11 e mai ales `unknown`)
+și cuprinde hexagoanele GPSJam cele mai rele (65–150 km SE de Constanța). Pentru o hartă regională, rulează
+separat cu `--radius-nm 150` și alt `--out`: istoricul se citește doar de la aceeași rază (±25 %).
+
+**De ce s-au ridicat pragurile.** Pragurile GPSJam (2 % galben, 10 % roșu) sunt pentru un hexagon pe o zi întreagă,
+cu sute de avioane-raport. Pe o singură citire, în cercul locului, 2 avioane din 33 dădeau `warning`, iar 5 din 26
+`alert`. Simularea pe istoricul real din `data/events/adsb.jsonl` (28.11.2026, 08:53–15:47 UTC, 177 de citiri cu
+instantaneu, reclasificate cu pragurile noi din pozițiile salvate):
+
+| Reguli | ok | unknown | warning | alert |
+| --- | --- | --- | --- | --- |
+| vechi, 150 NM (ce s-a scris în fișier) | 48 | 0 | 91 | 38 |
+| noi, 150 NM | 139 | 0 | 37 | 1 |
+| **noi, 80 NM (implicit)** | **75** | **78** | **22** | **2** |
+
+Episodul de la 12:08–12:24 UTC (3–5 avioane degradate din 10–15 în 80 NM) rămâne prins: `warning`, apoi `alert` la
+12:15 și la 12:21 UTC, de fiecare dată la a doua citire la rând. Vârful izolat de la 15:20 UTC (11 din 12, o singură citire, la citirile
+vecine 0–3 degradate) rămâne `warning`. Restul zilei e `ok` sau `unknown` (puține avioane în 80 NM).
 
 **Kp (vremea spațială):** Kp ≥ 5 este furtună geomagnetică G1 pe scara NOAA (G2 = 6 … G5 = 9). Kp mare
 **nu** anulează și nu scade starea. La `warning`/`alert` cu Kp ≥ 5, motivul primește „cauză posibil naturală”,
@@ -81,7 +110,7 @@ iar `details.possible_natural_cause` e `true`. Kp singur nu ridică starea. La 4
 GNSS-ul avioanelor; contează mai ales furtunile mari (scintilație ionosferică). Dacă NOAA nu răspunde, `kp` e
 `null` și evenimentul merge mai departe (`details.kp_error`).
 
-Pragurile de zonă sunt alese pe GPSJam și pe 2 citiri reale, nu calibrate pe istoric. Sunt constante, ușor de schimbat.
+Pragurile de zonă pornesc de la GPSJam și sunt ridicate după o singură zi de istoric real (tabelul de mai sus): nu sunt calibrate statistic. Sunt constante, ușor de schimbat.
 
 ## Cum numărăm avioanele degradate
 
@@ -94,7 +123,7 @@ necalificată). Fiecare avion degradat primește `jam` (în `parse_aircraft`, ra
 | `was_good` | același avion (`hex`) avea NIC/NACp bune într-o citire anterioară din ultimele 6 h (instantaneele din `details.characterization.snapshot`) | da, chiar cu SIL 0 |
 | `degraded` | degradat acum, fără alt indiciu | da |
 | `avionics` | **SIL 0** (sursă GNSS fără integritate declarată) sau **ADS-B v0/v1** (alt înțeles pentru NIC/NACp) | **nu** |
-| `always` | degradat la toate citirile anterioare: cel puțin 3, pe cel puțin 45 min și 300 km de traseu, niciodată bun | **nu** |
+| `always` | degradat la toate citirile anterioare: cel puțin 3, pe cel puțin 45 min și 300 km de traseu, niciodată bun, **și** în citirea de acum are avioane curate la cel mult 50 km (`ALWAYS_CLEAN_NEAR_KM`). Fără vecini curați e probabil un avion care traversează o zonă bruiată persistentă: rămâne `degraded`. Cu 3 sau mai multe `always`, zona nu e `ok`, ci cel puțin `warning` | **nu** |
 
 Avioanele nenumărate ies și din numărător, și din numitor (`n_excluded`, `excluded_positions`); motivul spune câte
 au fost excluse. Pe 28.11.2026 la 10:20 UTC, din 144 de avioane în 250 NM: THY5MT avea `gpsOkBefore` (GPS bun până
@@ -201,7 +230,7 @@ GPSJam agregă date de la ADS-B Exchange și airplanes.live (noi nu apelăm airp
 - **Acoperirea depinde de receptoarele voluntarilor adsb.lol.** Pe 28.11, toate avioanele din cerc erau la
   vest și sud de Constanța (Muntenia, Bulgaria); deasupra mării, la est, aproape nimic. Bruiajul de pe mare se vede
   doar pe marginea lui.
-- **Raza de 150 NM (278 km) e mare**: amestecă zone bruiate și curate. Pozițiile avioanelor degradate
+- **Raza**: implicit 80 NM (148 km); la 150 NM (278 km) cercul amestecă zone bruiate și curate departe de port. Pozițiile avioanelor degradate
   (`degraded_positions`) spun mai mult decât procentul.
 - **Integritatea scăzută nu e mereu bruiaj:** avionică veche (ADS-B v0/v1 are alte semnificații), avioane care
   raportează permanent NIC 0, pierderea GNSS din alte motive. Cu un singur avion nu ridicăm zona.

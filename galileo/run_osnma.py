@@ -23,6 +23,8 @@ sys.path.insert(0, str(VENDOR))
 from osnma.receiver.receiver import OSNMAReceiver  # noqa: E402
 from osnma.utils.status_logger import StatusLogger  # noqa: E402
 
+from confirm import Confirmer  # noqa: E402  (un tag eșuat izolat dă warning; README, „Confirmarea alertei”)
+
 GPS_EPOCH = datetime(1980, 1, 6, tzinfo=timezone.utc)
 GPS_UTC_LEAP = 18  # GST is aligned with GPS time; GPS - UTC = 18 s since 2017
 
@@ -92,6 +94,8 @@ def classify(sd: dict) -> tuple[str, str, dict]:
         "tesla_keys_ok": len(keys_ok),
         "tesla_keys_failed": len(keys_bad),
         "macseq_failed": len(macseq_bad),
+        "kroot_failed": kroot_bad,
+        "pkr_failed": pkr_bad,
     }
     failed_sv = sorted({t["prn_d"] for t in tags_bad} | {k["svid"] for k in keys_bad} | {m["prn_a"] for m in macseq_bad})
     if failed_sv:
@@ -184,6 +188,7 @@ def main():
         pass
 
     orig = StatusLogger._json_file_logging
+    confirmer = Confirmer()
 
     def hook(status_dict):
         nonlocal n
@@ -193,6 +198,7 @@ def main():
         details["input"] = args.mode
         details["processed_at"] = iso(datetime.now(timezone.utc))
         wn, tow = status_dict["metadata"]["GST_subframe"]
+        status, reason = confirmer.apply(gst_to_utc(wn, tow), status, reason, details)
         ev = {"time": iso(gst_to_utc(wn, tow)), "source": "galileo", "status": status, "reason": reason,
               "details": details}
         fh.write(json.dumps(ev, ensure_ascii=False) + "\n")

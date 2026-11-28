@@ -60,10 +60,19 @@ class CargoCheckTest(unittest.TestCase):
         self.assertEqual(out[0]["details"]["ais"], "off")
         self.assertEqual(out[0]["status"], "warning")
 
-    def test_hatch_open_at_sea_with_jamming_is_probable_theft(self):
-        out = run([msg(0), msg(15, jam=220, cn0=9, fix=False), msg(30, light=120, jam=220, cn0=9, fix=False)])
+    def test_hatch_jamming_and_ais_off_at_sea_is_probable_theft(self):
+        msgs = [msg(0), msg(15, jam=220, cn0=9, fix=False), msg(30, light=120, jam=220, cn0=9, fix=False)]
+        out = run(msgs, ais=ais_at(0, 5))                    # AIS oprit de la 22:05
         self.assertEqual(out[-1]["status"], "alert")
         self.assertTrue(out[-1]["details"]["theft_probable"])
+
+    def test_hatch_and_jamming_without_ais_anomaly_is_not_theft(self):
+        # contractul (HANDOFF §3) cere toate trei: trapă + bruiaj + AIS oprit sau fals
+        msgs = [msg(0), msg(15, jam=220, cn0=9, fix=False), msg(30, light=120, jam=220, cn0=9, fix=False)]
+        for ais in (None, ais_at(*range(0, 35, 5))):
+            out = run(msgs, ais=ais)
+            self.assertEqual(out[-1]["status"], "alert")       # trapa deschisă pe mare, neplanificat
+            self.assertFalse(out[-1]["details"]["theft_probable"])
 
     def test_hatch_open_in_port_without_jamming_is_not_theft(self):
         out = run([msg(0, pos=(44.155, 28.640)), msg(15, light=120, pos=(44.155, 28.640))])

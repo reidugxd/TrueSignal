@@ -104,3 +104,86 @@ class Download(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------- verificarea (fara retea, urma semnata local)
+
+def _signed_product(tmp: Path, name: str = SAFE, signed_name: str | None = None, size_delta: int = 0):
+    """Arhiva .SAFE.zip + catalog + urma CREATE semnata cu un certificat de test (CN-ul CDSE, cheie nefixata)."""
+    import base64, datetime as dt, json, zipfile
+    import blake3
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+    zp = tmp / f"{name}.zip"
+    with zipfile.ZipFile(zp, "w") as z:
+        z.writestr(f"{name}/a.jp2", DATA)
+    b3 = blake3.blake3(zp.read_bytes()).hexdigest()
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    subj = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, cop_verify.TRACE_CERT_CN)])
+    now = dt.datetime.now(dt.timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(subj).issuer_name(subj).public_key(key.public_key())
+            .serial_number(1).not_valid_before(now - dt.timedelta(days=1)).not_valid_after(now + dt.timedelta(days=1))
+            .sign(key, hashes.SHA256()))
+    msg = json.dumps({"name": f"{signed_name or name}.zip", "event": "CREATE", "hash": b3,
+                      "size": zp.stat().st_size + size_delta,
+                      "contents": [{"path": f"{name}/a.jp2", "hash": blake3.blake3(DATA).hexdigest()}]})
+    sig = key.sign(msg.encode(), padding.PKCS1v15(), hashes.SHA256())
+    tr = {"event": "CREATE", "timestamp": now.isoformat().replace("+00:00", "Z"),
+          "signature": {"algorithm": "RSA-SHA256", "message": msg, "signature": base64.b64encode(sig).decode(),
+                        "certificate": base64.b64encode(cert.public_bytes(serialization.Encoding.DER)).decode()}}
+    cat = {"Checksum": [{"Algorithm": "BLAKE3", "Value": b3}],
+           "GeoFootprint": {"type": "Polygon", "coordinates": [[[28.25, 44.25], [28.23, 43.26], [29.58, 43.24],
+                                                                [29.63, 44.22], [28.25, 44.25]]]}}
+    return zp, cat, [tr]
+
+
+class Verify(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.dir = Path(d.name)
+
+    def run_verify(self, zp, cat, traces, safe=SAFE):
+        with mock.patch.object(cop_verify, "get_meta", return_value=(cat, traces, "online")):
+            return cop_verify.verify(zp, safe)
+
+    def test_match_with_site_from_footprint(self):
+        zp, cat, tr = _signed_product(self.dir)
+        ev = self.run_verify(zp, cat, tr)
+        self.assertEqual(ev["status"], "warning")            # cheia de test nu e in TRACE_KEY_PINS
+        self.assertEqual(ev["site"], "constanta-terminal")
+        self.assertTrue(all(ev["details"]["checks"].values()))
+        cat["GeoFootprint"]["coordinates"] = [[[-90, -69], [-89, -69], [-89, -70], [-90, -70], [-90, -69]]]
+        self.assertNotIn("site", self.run_verify(zp, cat, tr))  # Antarctica: global
+
+    def test_signed_name_and_size_must_match(self):
+        zp, cat, tr = _signed_product(self.dir, signed_name="S2X_OTHER.SAFE", size_delta=5)
+        ev = self.run_verify(zp, cat, tr)
+        self.assertEqual(ev["status"], "alert")
+        self.assertIn("alt produs", ev["reason"])
+        self.assertIn("marimea", ev["reason"])
+
+    def test_malformed_trace_is_alert_not_traceback(self):
+        zp, cat, tr = _signed_product(self.dir)
+        tr[0]["signature"]["certificate"] = "nu-e-base64!"
+        ev = self.run_verify(zp, cat, tr)
+        self.assertEqual(ev["status"], "alert")
+        self.assertIn("malformata", ev["reason"])
+        del tr[0]["signature"]["certificate"]
+        self.assertEqual(self.run_verify(zp, cat, tr)["status"], "alert")
+
+    def test_malformed_archive_is_alert(self):
+        zp, cat, tr = _signed_product(self.dir)
+        zp.write_bytes(b"nu e zip")
+        ev = self.run_verify(zp, cat, tr)
+        self.assertEqual(ev["status"], "alert")
+        missing = self.run_verify(self.dir / "lipsa.SAFE.zip", cat, tr)
+        self.assertEqual(missing["status"], "unknown")
+
+    def test_tampered_copy_is_simulated(self):
+        zp, cat, tr = _signed_product(self.dir)
+        t = zp.with_name(zp.name.replace(".SAFE.zip", ".tampered.SAFE.zip"))
+        t.write_bytes(zp.read_bytes())
+        self.assertTrue(self.run_verify(t, cat, tr)["details"]["simulated"])

@@ -33,7 +33,8 @@ def iso(t: dt.datetime) -> str:
 def thresholds() -> dict:
     return {"nic_min": adsb.NIC_MIN, "nacp_min": adsb.NACP_MIN, "min_with_integrity": adsb.MIN_WITH_INTEGRITY,
             "min_alert_aircraft": adsb.MIN_ALERT_AIRCRAFT, "min_alert_degraded": adsb.MIN_ALERT_DEGRADED,
-            "warn_share_adj": adsb.WARN_SHARE, "alert_share_adj": adsb.ALERT_SHARE, "kp_storm": adsb.KP_STORM}
+            "min_warn_degraded": adsb.MIN_WARN_DEGRADED, "warn_share_adj": adsb.WARN_SHARE,
+            "alert_persist_readings": adsb.ALERT_PERSIST_READINGS, "alert_share_adj": adsb.ALERT_SHARE, "kp_storm": adsb.KP_STORM}
 
 
 def build_event(site: str, now: dt.datetime, aircraft: list[dict] | None, kp: dict | None, radius_nm: float,
@@ -47,7 +48,14 @@ def build_event(site: str, now: dt.datetime, aircraft: list[dict] | None, kp: di
         # GPS pierdut / bun înainte / mereu degradat, din instantaneele citirilor anterioare (README, „Cum numărăm”)
         adsb.mark_history(aircraft, adsb.snapshots_from(history), now)
         s = adsb.summarize(aircraft, kp)
+        # probele `--sample` sunt o citire izolată, construită ca episod deja confirmat (demo): fără persistență
+        if s["status"] == "alert" and not simulated and not persistent_alert(history, now):
+            # prima citire care îndeplinește condiția de alertă: `warning` până la confirmare (README, „Persistență”)
+            s["status"] = "warning"
+            s["reason"] += f"; condiția de alertă la prima citire, alerta cere {adsb.ALERT_PERSIST_READINGS} la rând"
+            s["reason_en"] += f"; alert condition on the first reading, alert needs {adsb.ALERT_PERSIST_READINGS} in a row"
     details = {
+        "alert_candidate": bool(s.get("alert_candidate")),
         "n_aircraft": s["n_aircraft"],
         "n_with_integrity": s["n_with_integrity"],
         "n_degraded": s["n_degraded"],
@@ -69,6 +77,10 @@ def build_event(site: str, now: dt.datetime, aircraft: list[dict] | None, kp: di
         # zona, intensitatea, durata (din citirile anterioare ale locului), indiciul bruiaj/falsificare; README.md
         details["characterization"] = adsb.characterize(aircraft, history, kp=kp, now=now,
                                                         center=(loc["lat"], loc["lon"]))
+    if s["status"] == "unknown":
+        # de ce nu știm: rețeaua/adsb.lol (`fetch_error`) sau prea puține avioane (`few_aircraft`). Niciuna nu e un
+        # indiciu de bruiaj; dashboard-ul nu ar trebui să numere un astfel de `unknown` ca degradare
+        details["unknown_cause"] = "fetch_error" if aircraft is None else "few_aircraft"
     if s["possible_natural_cause"]:
         details["note"] = "Kp ≥ 5: cauză posibil naturală (furtună geomagnetică); alerta rămâne"
     if kp_error:
@@ -77,6 +89,25 @@ def build_event(site: str, now: dt.datetime, aircraft: list[dict] | None, kp: di
         details["simulated"] = True
     return {"time": iso(now), "source": "adsb", "site": site, "status": s["status"], "reason": s["reason"],
             "lat": loc["lat"], "lon": loc["lon"], "details": details}
+
+
+def persistent_alert(history: list[dict] | None, now: dt.datetime) -> bool:
+    """True dacă ultimele ALERT_PERSIST_READINGS - 1 citiri ale locului (fiecare la cel mult ALERT_PERSIST_MAX_GAP_S
+    de următoarea) au îndeplinit condiția de alertă (`details.alert_candidate`; la liniile vechi, status `alert`)."""
+    need = adsb.ALERT_PERSIST_READINGS - 1
+    if need <= 0:
+        return True
+    prev = sorted((h for h in history or [] if isinstance(h, dict) and adsb._ptime(h.get("time"))),
+                  key=lambda h: adsb._ptime(h["time"]))
+    t_next = now
+    for h in reversed(prev[-need:] if len(prev) >= need else []):
+        t = adsb._ptime(h["time"])
+        d = h.get("details") or {}
+        cand = d["alert_candidate"] if "alert_candidate" in d else h.get("status") == "alert"
+        if not cand or (t_next - t).total_seconds() > adsb.ALERT_PERSIST_MAX_GAP_S:
+            return False
+        t_next = t
+    return len(prev) >= need
 
 
 def load_sample(name: str) -> dict:
@@ -152,7 +183,8 @@ def write(ev: dict, out: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--site", required=True, choices=sorted(adsb.SITES))
-    ap.add_argument("--radius-nm", type=float, default=150, help="raza în mile marine (implicit 150, maxim 250)")
+    ap.add_argument("--radius-nm", type=float, default=adsb.DEFAULT_RADIUS_NM,
+                    help=f"raza în mile marine (implicit {adsb.DEFAULT_RADIUS_NM}, maxim 250); README, „Raza”")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--once", action="store_true", help="o singură citire (implicit)")
     g.add_argument("--interval", type=float, help=f"secunde între citiri (minim {MIN_INTERVAL_S} pe date reale)")

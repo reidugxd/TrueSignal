@@ -70,16 +70,24 @@ elif command -v uv >/dev/null 2>&1; then run "uv python install 3.12" uv python 
 else miss "Python 3.12 (instalează întâi uv)"
 fi
 
-# Mediu separat pentru fiecare modul care are deja requirements.txt.
-for d in galileo copernicus dashboard bridge security; do
+# Mediu separat pentru fiecare modul cu requirements.txt (cele cerute de scripts/live.sh și drill/run_drill.sh).
+# Unde requirements.txt are hash-uri, uv le verifică (--require-hashes). security/ nu are requirements.txt.
+for d in adsb maritime cams egnos copernicus dashboard bridge; do
   [ -f "$d/requirements.txt" ] || continue
   if [ -x "$d/.venv/bin/python" ] && [ "$CHECK" = 1 ]; then ok "$d/.venv"; continue; fi
   if [ "$CHECK" = 1 ]; then miss "$d/.venv (din $d/requirements.txt)"; continue; fi
+  hashes=(); grep -q -- '--hash' "$d/requirements.txt" && hashes=(--require-hashes)
   echo "  -> $d/.venv"
   { [ -x "$d/.venv/bin/python" ] || uv venv -q --python 3.12 "$d/.venv"; } &&
-    uv pip install -q --python "$d/.venv/bin/python" -r "$d/requirements.txt" ||
+    uv pip install -q --python "$d/.venv/bin/python" ${hashes[@]+"${hashes[@]}"} -r "$d/requirements.txt" ||
     { echo "  EROARE la $d/requirements.txt" >&2; FAILED=$((FAILED+1)); }
 done
+
+# Galileo: galileo/setup.sh clonează OSNMAlib la commit-ul fixat (verifică SHA-ul) și instalează cu --require-hashes.
+if [ -x galileo/.venv/bin/python ] && [ -d galileo/vendor/OSNMA/osnma ]; then ok "galileo/.venv + OSNMAlib"
+elif [ "$CHECK" = 1 ]; then miss "galileo/.venv + OSNMAlib (galileo/setup.sh)"
+else run "galileo/setup.sh (OSNMAlib v3.2.5, commit fixat)" galileo/setup.sh
+fi
 
 # ---------------------------------------------------------------- arduino
 step "4. Arduino (placa Grove/Seeeduino Lotus și Uno se compilează ca arduino:avr:uno)"

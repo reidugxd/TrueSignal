@@ -214,6 +214,10 @@ def location(args) -> tuple[float | None, float | None, str]:
         return None, None, "necunoscut"
 
 
+# GEO-uri EGNOS pe platforma de test (pot emite MT0 „nu folosi” în mod normal): excluse din verdict, implicit
+TEST_GEOS = {123}
+
+
 def run(args) -> list[dict]:
     msgs, meta = read_ems(args.ems)
     simulated = args.simulated or meta["simulated"]
@@ -243,11 +247,16 @@ def run(args) -> list[dict]:
 
     def emit(at: dt.datetime) -> None:
         vis = visibility.visible_prns(tles, at, lat, lon, args.elev_mask) if tles else None
-        per_geo = []
+        per_geo, test_geo = [], []
         for prn in sorted(geos):
             if geo_filter and prn not in geo_filter:
                 continue
-            per_geo.append(evaluate(geos[prn], at, args, vis))
+            res = evaluate(geos[prn], at, args, vis)
+            # GEO-ul de test (PRN 123) poate emite MT0 normal: îl raportăm, dar nu intră în verdict (README)
+            if prn in TEST_GEOS and not geo_filter and not getattr(args, "include_test_geo", False):
+                test_geo.append(res)
+            else:
+                per_geo.append(res)
         for g in geos.values():
             g.win = Counter()
         if geo_filter:
@@ -263,6 +272,8 @@ def run(args) -> list[dict]:
                    "geo_status": {str(d["geo_prn"]): s for s, _, _, d in per_geo},
                    "location_source": loc_src, "input": [Path(p).name for p in args.ems],
                    "data_source": args.data_source}
+        if test_geo:
+            details["test_geos_excluded"] = {str(d["geo_prn"]): st for st, _, _, d in test_geo}
         if simulated:
             details["simulated"] = True
             if meta["scenario"]:
@@ -300,7 +311,10 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     ap.add_argument("--replace", action="store_true", help="rescrie fișierul de ieșire (altfel adaugă)")
     ap.add_argument("--interval", type=int, default=60, help="fereastra de evaluare, secunde")
-    ap.add_argument("--geo", default="", help="PRN-urile GEO evaluate, de exemplu 121,136 (implicit: toate)")
+    ap.add_argument("--geo", default="", help="PRN-urile GEO evaluate, de exemplu 121,136 (implicit: toate, fără "
+                    "GEO-ul de test PRN 123, care e doar raportat în details.test_geos_excluded)")
+    ap.add_argument("--include-test-geo", action="store_true",
+                    help="include în verdict și GEO-ul de test (PRN 123); implicit nu")
     ap.add_argument("--site", choices=sorted(SITES))
     ap.add_argument("--lat", type=float)
     ap.add_argument("--lon", type=float)

@@ -36,9 +36,9 @@ Măsurat pe 28 noiembrie 2026, pe un Mac cu Apple M2:
 
 Duratele `verify` includ cererile anonime pentru metadate. Arhivele abia fuseseră scrise, deci erau probabil în cache-ul de disc; după repornire poate fi mai lent (nemăsurat). Cele două `verify` au rulat cu `--no-write`.
 
-### Produsul mic (folosit încă de `drill/`)
+### Produsul mic (doar pentru teste rapide)
 
-Sentinel-2 L1C de 3,4 MB, din altă zonă (tile T16DDJ): aceleași comenzi, cu `P=S2C_MSIL1C_20261101T151221_N0513_R139_T16DDJ_20261102T150522`.
+Sentinel-2 L1C de 3,4 MB, din altă zonă (tile T16DDJ, Antarctica): aceleași comenzi, cu `P=S2C_MSIL1C_20261101T151221_N0513_R139_T16DDJ_20261102T150522`. `drill/run_drill.sh` folosește acum T35TPJ (Constanța).
 
 Alte comenzi: `search` (produse S2 L1C mici, recente), `meta NUME` (doar partea anonimă: catalog, urme și semnătura lor). `verify --no-write` nu scrie evenimentul. Codul de ieșire al `verify` e 0 doar pentru `ok`.
 
@@ -50,6 +50,7 @@ Testele descărcării (fără rețea): `cd copernicus && .venv/bin/python -m uni
 
 1. **Catalogul OData** (anonim): sumele `MD5` și `BLAKE3` din `Checksum`, calculate peste `.SAFE.zip` așa cum e descărcat, comparate cu sumele arhivei locale.
 2. **Traceability** (anonim): din lista de urme se ia cea cu `event == "CREATE"`. Se verifică semnătura RSA-SHA256 (PKCS#1 v1.5) peste `signature.message`, cu certificatul din urmă, la fel ca [trace-cli](https://github.com/eu-cdse/trace-cli) (`signature.go`). În plus: certificatul era valid la momentul semnării și e emis pentru `trace.dataspace.copernicus.eu`. Se folosește doar conținutul semnat (`signature.message`), nu câmpurile nesemnate din urmă.
+2b. **Conținutul semnat e al acestui produs:** `name` din mesajul semnat trebuie să fie `<produs>.SAFE.zip`, `event` `CREATE`, iar `size` mărimea arhivei locale. Altfel `alert` (o urmă validă a altui produs, cu arhiva lui, nu mai trece sub alt nume). Momentul semnării (`timestamp`, pentru validitatea certificatului) nu e în mesajul semnat: e luat din urmă, nesemnat.
 3. **Fiecare fișier din SAFE**: BLAKE3 pentru fiecare fișier listat în `contents` din urma semnată, comparat cu fișierul din arhivă. Așa se vede exact ce bandă a fost modificată, chiar dacă atacatorul a refăcut corect arhiva ZIP.
 
 Starea:
@@ -62,6 +63,10 @@ Starea:
 
 `lat` și `lon` din eveniment sunt centrul amprentei produsului (`GeoFootprint`), nu poziția noastră.
 
+**`site`:** `constanta-terminal` dacă amprenta produsului acoperă terminalul (44,155° N, 28,640° E; `SITE_FOOTPRINT`), altfel evenimentul e global. `details.covers_site` spune rezultatul. T35TPJ acoperă terminalul; T16DDJ (Antarctica) nu.
+
+**Intrări malformate:** o urmă stricată (câmp lipsă, base64 sau certificat ilizibil, mesaj semnat care nu e JSON) sau o arhivă care nu e ZIP dau `alert` cu motivul („urmă sau arhivă malformată”), nu un traceback. O arhivă care nu se poate citi (lipsă, permisiuni) dă `unknown`. Copiile făcute de `tamper` (`.tampered.` în nume) au `details.simulated: true`.
+
 `details.reason_en` are același motiv ca `reason`, în engleză, construit din aceleași valori (pentru dashboard-ul în engleză); `reason` rămâne în română.
 
 ## Limite
@@ -69,9 +74,9 @@ Starea:
 - **Lanțul certificatului nu e verificat** până la o rădăcină de încredere (urma conține doar certificatul final). În locul lui, cheia publică a certificatului e **fixată** în `TRACE_KEY_PINS` din `cop_verify.py` (SHA-256 peste SubjectPublicKeyInfo). Un certificat autosemnat cu CN-ul corect și o urmă falsă dau cel mult `warning` („cheie necunoscută”), nu `ok`. Când CDSE schimbă certificatul (cel actual expiră pe 30 decembrie 2026), `verify` dă `warning`. Cheia nouă se adaugă după verificare manuală: `meta NAME` afișează hash-ul cheii.
 - Încrederea e în CDSE: dacă produsul e alterat înainte de înregistrarea urmei CREATE, nu vedem.
 - Dacă rețeaua cade, `verify` folosește metadatele salvate anterior în `downloads/*.meta.json` și o spune în `details.metadata_source`. Cache-ul e local și nu e protejat, deci un rezultat din cache e cel mult `warning`, niciodată `ok`.
-- **Drill-ul nu folosește încă produsul de la Constanța.** `drill/run_drill.sh` are în continuare produsul mic T16DDJ,
-  din altă zonă. Portul e pe tile-ul **T35TPJ**; T35TPK atinge doar marginea lui de nord (terminalul, nu și
-  partea de sud). Parcul eolian din Dobrogea (44,58° N) e în afara tile-ului T35TPJ.
+- **Drill-ul folosește produsul de la Constanța** (T35TPJ, 673 MB; verificarea durează câteva secunde). Portul e pe
+  tile-ul **T35TPJ**; T35TPK atinge doar marginea lui de nord (terminalul, nu și partea de sud). Parcul eolian din
+  Dobrogea (44,58° N) e în afara tile-ului T35TPJ, deci evenimentul nu intră în verdictul lui.
 - Se verifică **integritatea arhivei**, nu conținutul imaginii: nu detectăm nimic în port. `lat` și `lon` din
   eveniment sunt centrul tile-ului (43,74° N, 28,92° E, în mare), nu portul. Octetul modificat de `tamper` e la
   mijlocul fișierului B04, nu neapărat într-un loc anume din imagine.
