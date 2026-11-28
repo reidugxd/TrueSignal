@@ -15,7 +15,7 @@ Cadre folosite. Toate ID-urile de mai jos au fost citite pe site-uri pe 27.11.20
    cheie HMAC în flash          (terți)              RAW_DATA copiat de mână / MQTT
    contor în EEPROM                                          |
                                                              v
- [galmon 86.82.68.237:10000, TCP] --> galileo/run_osnma.py --> data/events/*.jsonl --> dashboard (Streamlit)
+ [galmon 86.82.68.237:10000, TCP] --> galileo/run_osnma.py --> data/events/*.jsonl --> dashboard (server.py doar pe 127.0.0.1 + pagină HTML)
  [CDSE catalog + Trace, HTTPS]    --> copernicus/cop_verify.py ------^                     ^
  [CAMS ADS, HTTPS]                --> cams/check.py (citește kineis.jsonl) -----------------|
                                       bridge/decoder.py ----------------------------------- |

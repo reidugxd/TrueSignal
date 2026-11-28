@@ -175,11 +175,11 @@ class Translations(unittest.TestCase):
         from events import SITES as SITE_KEYS, SOURCES, STATUSES
         from i18n import T
         used = set()
-        for name in ("app.py", "verdict.py", "web/app.js"):
+        for name in ("verdict.py", "web/app.js", "web/watch.js", "watch.py", "server.py"):
             text = (Path(__file__).resolve().parent / name).read_text(encoding="utf-8")
             used |= set(re.findall(r"""\bt\(["']([a-z_]+)["']""", text))
             used |= set(re.findall(r"""\btr\(lang, ["']([a-z_]+)["']""", text))
-        # cheile compuse din app.py (f"src_{s}", f"st_{status}" ...)
+        # cheile compuse (f"src_{s}", f"st_{status}" ...)
         used |= {f"src_{s}" for s in SOURCES} | {f"lane_{s}" for s in SOURCES} | {f"st_{s}" for s in STATUSES}
         used |= {f"site_{s}" for s in SITE_KEYS} | {f"note_{s}" for s in SITE_KEYS}
         used |= {f"mode_{m}" for m in ("live", "drill", "mock")} | {f"scope_{k}" for k in ("site", "global")}

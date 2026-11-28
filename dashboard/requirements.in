@@ -1,5 +1,3 @@
 # Specificația dependențelor. requirements.txt e generat din ea, cu versiuni fixe și hash-uri (C11):
 #   cd dashboard && uv pip compile requirements.in --python-version 3.12 --generate-hashes -o requirements.txt
-streamlit>=1.40,<2
 pandas>=2.2
-pydeck>=0.9

@@ -42,7 +42,7 @@ MODES = {"live": REPO / "data" / "events", "drill": REPO / "data" / "events-dril
 DEFAULT_MODE = os.environ.get("TRUESIGNAL_SOURCE", "live") if os.environ.get("TRUESIGNAL_SOURCE") in MODES else "live"
 MAX_EVENTS = 2000  # cele mai noi; pagina nu are nevoie de tot istoricul live
 
-# Suprascrierea limitelor de vechime, ca in app.py: TRUESIGNAL_STALE_MIN="kineis=200,cams=200"
+# Suprascrierea limitelor de vechime: TRUESIGNAL_STALE_MIN="kineis=200,cams=200"
 STALE = dict(STALE_DEFAULT_MIN)
 for _item in filter(None, os.environ.get("TRUESIGNAL_STALE_MIN", "").split(",")):
     _k, _, _v = _item.partition("=")
@@ -76,7 +76,7 @@ def _event(ev: dict, lang: str, plans: dict) -> dict:
 
 
 def load(mode: str):
-    """(evenimente, linii ignorate, fisiere, acum, limite de vechime), ca in app.py."""
+    """(evenimente, linii ignorate, fisiere, acum, limite de vechime)."""
     now = datetime.now(timezone.utc)
     if mode in ("mock", "drill"):  # ore fixe: „acum” e ultimul eveniment (ceasul demo / al exercitiului)
         res = load_events(MODES[mode])
@@ -84,7 +84,7 @@ def load(mode: str):
             now = res.events["time"].max().to_pydatetime()
     else:
         res = load_events(MODES[mode], now=now)  # respinge `time` din viitor (C2)
-    # pe mock limitele de vechime sunt oprite (ca „Mark silent sources unknown” debifat implicit in app.py)
+    # pe mock limitele de vechime sunt oprite (ceasul demo e fix)
     stale = {s: 0 for s in SOURCES} if mode == "mock" else STALE
     return res, now, stale
 

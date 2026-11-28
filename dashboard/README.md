@@ -4,7 +4,7 @@ Pagină HTML pentru sursele din contract (`galileo`, `copernicus`, `kineis`, `ca
 
 ![Dashboard-ul la sfârșitul exercițiului de criză, 1920×1080](docs/screenshots/html-drill-1920x1080.png)
 
-Logica nu stă în pagină: `verdict.py` (verdictul pe loc, limitele de vechime, `correlate()`), `events.py`, `plan.py` și `i18n.py` sunt sursa adevărului, cu testele din `test_verdict.py`. `server.py` le apelează și dă rezultatul ca JSON; pagina din `web/` doar îl desenează. Vechea interfață Streamlit (`app.py`) folosește același cod și rămâne ca rezervă.
+Logica nu stă în pagină: `verdict.py` (verdictul pe loc, limitele de vechime, `correlate()`), `events.py`, `plan.py` și `i18n.py` sunt sursa adevărului, cu testele din `test_verdict.py`. `server.py` le apelează și dă rezultatul ca JSON; pagina din `web/` doar îl desenează.
 
 ## Pornire
 
@@ -17,12 +17,6 @@ Din rădăcina repo-ului:
 ```
 
 Deschide <http://127.0.0.1:8501>. Serverul ascultă doar pe `127.0.0.1`, deci nu se vede din rețea (Wi-Fi-ul hackathonului), și răspunde doar cererilor cu `Host` local. La prima rulare scriptul creează `dashboard/.venv` (Python 3.12, `uv`) și instalează `requirements.txt`. Portul se schimbă cu `TRUESIGNAL_PORT=8600 ./dashboard/run.sh`.
-
-Rezerva Streamlit, până când pagina nouă trece exercițiul la prezentare:
-
-```bash
-./dashboard/run.sh streamlit drill    # http://127.0.0.1:8502
-```
 
 ## Aspect
 
@@ -114,7 +108,7 @@ Pagina cere `/api/state` la fiecare 5 s. Watch cere `/api/watch/meta` la 5 s, ia
 
 - Starea unei surse e statusul ultimului ei eveniment. O sursă fără evenimente e `unknown`, niciodată `ok`.
 - O sursă al cărei ultim eveniment e mai vechi decât limita ei devine `unknown` (activ implicit pe datele live): galileo 2 min, kineis 15 min, cams 15 min, copernicus 24 h, egnos 5 min, maritime 7 zile (GFW publică trecerile cu 3–5 zile întârziere). Afară, la trecerile satelitului, kineis și cams au nevoie de o limită mai mare (aproximativ 2 × intervalul dintre treceri): `TRUESIGNAL_STALE_MIN="kineis=200,cams=200" ./dashboard/run.sh`. 0 oprește limita pentru o sursă.
-- O redare dintr-o înregistrare (de exemplu `galileo/run_osnma.py sbf`) are ora înregistrării, deci apare `unknown` (vechi) pe datele live. Pentru demo se oprește limita sursei respective cu `TRUESIGNAL_STALE_MIN="galileo=0"` (sau din bara laterală a rezervei Streamlit).
+- O redare dintr-o înregistrare (de exemplu `galileo/run_osnma.py sbf`) are ora înregistrării, deci apare `unknown` (vechi) pe datele live. Pentru demo se oprește limita sursei respective cu `TRUESIGNAL_STALE_MIN="galileo=0"`.
 - Pe datele live, o linie cu `time` mai târziu de acum + 5 min e respinsă și apare în „Ignored lines”: altfel ar rămâne mereu „ultimul” eveniment și ar ascunde alertele de după.
 - În modul mock, „acum” este ceasul demo (ultimul eveniment din `dashboard/mock/`), iar limitele de vechime sunt oprite implicit.
 - `reason` se afișează ca text simplu, fără Markdown, pentru că vine din fișiere pe care le poate scrie oricine are acces local.
@@ -125,7 +119,7 @@ Pagina cere `/api/state` la fiecare 5 s. Watch cere `/api/watch/meta` la 5 s, ia
 - Pe exercițiu, „acum” e ceasul exercițiului (ultimul eveniment din `data/events-drill/`), iar limitele de vechime rămân pornite.
 - O linie cu `site` necunoscut e ignorată, nu tratată ca globală.
 - `maritime` (nave fără AIS): pe hartă, punctele mov sunt navele fără AIS de la ultima trecere Sentinel-1 (centre de celule de 1 km). Sursa dă cel mult `warning`, cu pașii din `plan:maritime-warning`: verificare cu VTS sau căpitănia portului, fără escaladare automată. Atribuirea „Powered by Global Fishing Watch” apare sub tabelul terminalului, sub hartă și în fișa verdictului.
-- Evenimentele cu `details.simulated: true` sunt marcate cu eticheta „Simulated” pe rânduri, în incidente, în tooltip și în panoul de detalii, cu triunghi în cronologie și cu marcaj pătrat pe hartă. (Ascunderea lor există doar în rezerva Streamlit.)
+- Evenimentele cu `details.simulated: true` sunt marcate cu eticheta „Simulated” pe rânduri, în incidente, în tooltip și în panoul de detalii, cu triunghi în cronologie și cu marcaj pătrat pe hartă.
 - Liniile invalide nu opresc aplicația. Apar în „Ignored lines” cu fișierul, linia și motivul.
 - Pe hartă, fiecare sursă a unui loc apare ca punct în jurul cercului locului, colorat după starea ei acolo; o sursă al cărei eveniment are alt loc apare la coordonatele lui. Evenimentele fără lat/lon (de exemplu Galileo global) intră în verdict, dar nu apar pe hartă. Harta de fundal se încarcă de pe internet.
 
@@ -140,8 +134,7 @@ Pagina cere `/api/state` la fiecare 5 s. Watch cere `/api/watch/meta` la 5 s, ia
 - `test_verdict.py`, `test_watch.py`: teste (`cd dashboard && .venv/bin/python -m unittest test_verdict.py test_watch.py`). `test_watch.py` simulează GFW, adsb.lol și NOAA: fără rețea.
 - `watch.py`: pagina Watch pe server: validarea parametrilor, clientul GFW (căutare, evenimente), `adsb/adsb.py` importat prin `sys.path`, seriile cutiei de teren, cache-ul.
 - `web/watch.html`, `web/watch.css`, `web/watch.js`: pagina Watch (aceleași variabile și componente din `style.css`).
-- `run.sh`: pornirea, cu crearea mediului la nevoie; `streamlit` ca prim argument pornește rezerva.
-- `app.py`, `style.css`, `.streamlit/config.toml`: rezerva Streamlit.
+- `run.sh`: pornirea, cu crearea mediului la nevoie.
 - `mock/`: date de probă (motivele valide au și `details.reason_en`).
-- `docs/screenshots/`: `html-*` sunt pagina nouă: drill la sfârșitul exercițiului (1920×1080, 1440×900, 390×844, pagina întreagă, EN și RO), panoul de detalii al unei surse și al incidentului, mock (EN și RO) și live. `watch-*` sunt pagina Watch: nava MSC GRETA III pe date reale GFW (EN, RO, 390×844), portul Constanța cu rază de 150 NM pe ADS-B live și în drill, cutia de teren în drill (1920×1080 EN, 1440×900 RO). `before-*` și `after-*` sunt interfața Streamlit, înainte și după restilizarea ei.
+- `docs/screenshots/`: `html-*` sunt pagina nouă: drill la sfârșitul exercițiului (1920×1080, 1440×900, 390×844, pagina întreagă, EN și RO), panoul de detalii al unei surse și al incidentului, mock (EN și RO) și live. `watch-*` sunt pagina Watch: nava MSC GRETA III pe date reale GFW (EN, RO, 390×844), portul Constanța cu rază de 150 NM pe ADS-B live și în drill, cutia de teren în drill (1920×1080 EN, 1440×900 RO).
 - `PRODUCT.md`, `.impeccable/`: contextul de design (machetele celor trei direcții, direcția aleasă).

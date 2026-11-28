@@ -36,6 +36,8 @@ Nicio problemă nu e un secret în repo: gitleaks dă 0 rezultate (vezi [README]
 | C10 | `galileo/setup.sh:7` | Mică | R8 | OSNMAlib e clonat după tag-ul `v3.2.5`, iar un tag se poate muta. | Verifică SHA-ul commit-ului după clonare (`git -C vendor/OSNMA rev-parse HEAD`). ✅ **Rezolvat:** `galileo/setup.sh` compară `git rev-parse HEAD` cu `OSNMA_COMMIT=25aa61de…` (confirmat cu `git ls-remote` pentru `refs/tags/v3.2.5`) și se oprește dacă diferă. |
 | C11 | `*/requirements.txt` (toate) | Medie | R8 | Toate dependențele sunt `>=`, fără lockfile sau hash-uri. `pip-audit` nu a rulat. | `uv pip compile --generate-hashes`, plus `pip-audit` înainte de demo (`scan.sh` îl rulează dacă e instalat). ✅ **Rezolvat pentru `coleg`:** `requirements.in` e specificația, iar `requirements.txt` e generat cu `uv pip compile --generate-hashes`, pe versiunile deja instalate, în cams, copernicus, dashboard și galileo. Instalarea se face cu `--require-hashes`. `bridge/` (reidu) a rămas nefixat. `pip-audit` nu e instalat, deci nu a rulat. |
 
+> **28 nov. 2026:** interfața Streamlit (`dashboard/app.py`) a fost scoasă. C3 se aplică acum lui `dashboard/server.py`, care ascultă doar pe `127.0.0.1` și respinge cererile cu `Host` străin. C4 se aplică paginii din `dashboard/web/`, unde tot textul din evenimente trece prin `esc()`, cu CSP `script-src 'self'`.
+
 ## Fără proprietar de cod (proces, pentru amândoi)
 
 | # | Ce | Sev. | Propunere |
