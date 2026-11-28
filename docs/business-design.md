@@ -16,10 +16,10 @@ Versiunea în engleză, condensată: [`business-design.en.md`](business-design.e
 | Pas din playbook | Rezultatul pentru TrueSignal |
 | --- | --- |
 | 1. Echipa | 2 oameni față de 3–5 recomandați. Rolurile CEO, CTO, CMO, CDO și CBO sunt acoperite prin cumul; CBO e golul real. |
-| 2. Clientul | **Două use case-uri (28.11, după a doua discuție cu mentorul; detaliul în [`use-cases.md`](use-cases.md)):** (1) **energia**: parcul eolian sau fotovoltaic cu monitorizarea de la distanță bruiată sau falsificată; (2) **marfa sensibilă pe mare** (țiței, cereale, marfă refrigerată). **Portul** e locul unde se întâlnesc (predarea custodiei; terminalele ca locuri fixe). Apărarea vine după un studiu de caz civil. Telecom/timing rămâne în afara primilor 3 ani. |
+| 2. Clientul | **Două use case-uri (28.11, după a doua discuție cu mentorul; detaliul în [`use-cases.md`](use-cases.md)):** (1) **energia**: parcul eolian sau fotovoltaic cu monitorizarea de la distanță bruiată sau falsificată; (2) **furtul de marfă pe mare, de la navă la navă (STS)** (varianta finală, 28.11, seara: un vrachier cu grâu din Constanța, AIS oprit apoi fals, bruiaj GNSS la bord, transbordare cu o navă-macara; calibrat pe cazurile de „grain laundering” din Marea Neagră, 2022–2024). **Portul** e locul de unde pleacă marfa (terminalele ca locuri fixe). Apărarea vine după un studiu de caz civil. Telecom/timing rămâne în afara primilor 3 ani. |
 | 3. Problema | Scorul cel mai mare îl au două probleme legate: „nu știu dacă locul meu e bruiat acum” și „trebuie să dovedesc la NIS2 ce am verificat și când”. **Focusul, la sfatul unui mentor: un singur vector de atac, bruiajul GNSS.** Falsificarea și retransmiterea vin după. |
 | 4. Produsul | **Repoziționat (28.11, seara):** produsul e o **rețea de senzori GNSS la locurile clienților**: un receptor cu autentificare Galileo OSNMA și monitorizare de interferență, plus cutia de teren Kineis unde nu e rețea sau ca a doua cale. Peste ele, stratul nostru de analiză. Clientul află în sub un minut [țintă] că GNSS-ul de la el e bruiat sau falsificat, ce sisteme îi sunt afectate și ce face, cu raportul NIS2 și dovezile atașate. **Datele publice** (ADS-B, OSNMA prin galmon, Copernicus, GFW) sunt nivelul gratuit, contextul regional și dovada de concept de azi. Senzorii **nu există încă**. |
-| 5. Business | **Un produs, două linii de venit:** abonament lunar pe loc (energie, terminale) și plată pe container sau pe voiaj (marfă); plus nivel gratuit pe date publice și integrare. Scor 37/70 la cele 7 întrebări (costurile de schimbare și protecția cresc prin senzori și efectul de rețea; încasarea și costurile scad). Prognoza pe 3 ani ajunge la 14 locuri, 1.000 de container-voiaje și circa 180.000 € pe an în 2029; pragul de rentabilitate e la circa 19–20 de locuri plătite [ipoteză]. |
+| 5. Business | **Un produs, două linii de venit:** abonament lunar pe loc (energie, terminale) și plată pe voiaj sau pe navă (marfă); plus nivel gratuit pe date publice și integrare. Scor 37/70 la cele 7 întrebări (costurile de schimbare și protecția cresc prin senzori și efectul de rețea; încasarea și costurile scad). Prognoza pe 3 ani ajunge la 14 locuri, 60 de voiaje și circa 180.000 € pe an în 2029; pragul de rentabilitate e la circa 19–20 de locuri plătite [ipoteză]. |
 | 6. Pitch | Cele 10 slide-uri ale playbook-ului, construite pe două povești: Mihai, dispecerul parcului eolian, și Ana, proprietara mărfii, fiecare „fără / cu TrueSignal”; cârligul e cazul BSI din 2022; demo-ul e pagina `/story`, construită pe date simulate: noaptea lui Mihai (slide-ul 4) și containerul Anei (slide-ul 5), câte 4 pași, plus incidentul de bruiaj din port. Detaliile sunt în [`pitch-proposal.md`](pitch-proposal.md). |
 | Goluri | Echipa e mică. Nu am vorbit încă cu niciun client. Senzorul nu e construit. Prețul e o valoare de calcul, nu un preț validat. Licențele: GFW și galmon cer acord sau înlocuire ([`licensing.md`](licensing.md)). |
 
@@ -123,26 +123,31 @@ dispecerul, susținătorul e directorul de operațiuni al locului izolat.
 Note de la 1 (slab) la 5 (bun) [scor al echipei]. Numărul de locuri e intervalul din [strategy.md](strategy.md), secțiunea 6, el
 însuși ipoteză.
 
-| Criteriu | S1: energie (parcuri eoliene și fotovoltaice, stații; offshore mai târziu) | S2: logistica maritimă a mărfii sensibile (țiței, cereale, marfă refrigerată) | S3: terminale portuare (Constanța, Dunărea): locul unde se întâlnesc | S4: apărare și uz dublu |
+| Criteriu | S1: energie (parcuri eoliene și fotovoltaice, stații; offshore mai târziu) | S2: furtul de marfă pe mare, de la navă la navă (plătesc proprietarul sau comerciantul mărfii și asigurătorul de marfă; navlositorul influențează; autoritățile ca utilizatori) | S3: terminale portuare (Constanța, Dunărea): locul unde se întâlnesc | S4: apărare și uz dublu |
 | --- | --- | --- | --- | --- |
-| **Valoarea pieței: mărime** | 40–80 de locuri în Dobrogea (parcuri 30–60, stații 10–20) [ipoteză, din strategie] | **necunoscută**: numărul de containere frigorifice și de voiaje cu țiței din Constanța nu l-am găsit. Context: 18,5 Mt de cereale în ian.–oct. 2026 ([Baird Maritime](https://www.bairdmaritime.com/shipping/dry-cargo/bulkers/maritime-attacks-fail-to-slow-double-digit-grain-export-jump-at-romanian-port)) | 20–45 de locuri [ipoteză, din strategie] | necunoscut; puține locuri, cu buget |
-| Creștere | regenerabile noi în Constanța și Tulcea | trafic în creștere în 2026 (+3,5% până în octombrie, aceeași sursă) | idem | cerere nouă după 2022 |
+| **Valoarea pieței: mărime** | 40–80 de locuri în Dobrogea (parcuri 30–60, stații 10–20) [ipoteză, din strategie] | tiparul e documentat: în Marea Neagră, 2022–2024, cereale mutate cu AIS oprit și transbordate pe mare de la navă la navă ([Windward, prin gCaptain](https://gcaptain.com/windward-flags-dark-activity-and-ship-to-ship-transfers-to-launder-ukrainian-grain), [Lloyd's List](https://www.lloydslist.com/LL1141291/Russia-accused-of-shipping-stolen-Ukrainian-grain-via-Crimea)); prin Constanța au trecut 18,5 Mt de cereale în ian.–oct. 2026 ([Baird Maritime](https://www.bairdmaritime.com/shipping/dry-cargo/bulkers/maritime-attacks-fail-to-slow-double-digit-grain-export-jump-at-romanian-port)). Valoarea furturilor și numărul de voiaje expuse: **necunoscute** | 20–45 de locuri [ipoteză, din strategie] | necunoscut; puține locuri, cu buget |
+| Creștere | regenerabile noi în Constanța și Tulcea | exportul de cereale prin Constanța crește (+17,1% în 2026 până în octombrie, aceeași sursă); acuzațiile din 2022–2024 vin mai ales de la Ucraina, fără o hotărâre finală găsită | trafic în creștere în 2026 | cerere nouă după 2022 |
 | Notă valoare | 4 | 3 | 3 | 3 |
-| **Accesul la piață** | NIS2 (anexa I, 1(a)), CER; contractori de mentenanță ca și canal [ipoteză]; precedent oficial (BSI 2022) | trackere de containere existente (concurență puternică pe urmărire, slabă pe autentificare și dovadă); canal prin asigurători [ipoteză] | NIS2 (anexa I, 2(c)); un singur port | achiziții publice lungi; Techcelerator, apoi DIANA |
+| **Accesul la piață** | NIS2 (anexa I, 1(a)), CER; contractori de mentenanță ca și canal [ipoteză]; precedent oficial (BSI 2022) | concurența urmărește navele din afară: Windward, Kpler și Spire analizează AIS-ul și navele fără AIS; diferența noastră e poziția autentificată (OSNMA) și dovada semnată de la bord, nu încă o hartă de nave; asigurătorul de marfă plătește sau recomandă (modelul NorthStandard) [ipoteză]; navlositorul influențează; autoritățile (Poliția de Frontieră, căpitănia) ca utilizatori | NIS2 (anexa I, 2(c)); un singur port | achiziții publice lungi; Techcelerator, apoi DIANA |
 | Notă acces | 4 | 3 | 4 | 2 |
-| **Expertiza noastră** | **demo-ul există** (exercițiul Dobrogea); cutia Kineis | piesele există (mesaj semnat, OSNMA, Sentinel-1 prin GFW); **demo-ul rulează pe date simulate** (`/story?case=cargo`) | demo pe terminalul Constanța (bruiaj) | aceeași platformă; fără contacte de vânzare |
-| Notă expertiză | 4 | 2 | 3 | 2 |
-| **Total (din 15)** | **12** | **8** | **10** | **7** |
+| **Expertiza noastră** | **demo-ul există** (exercițiul Dobrogea); cutia Kineis | **demo-ul STS e construit** (`/story?case=cargo`, loc `cargo-1`, date simulate); cutia semnată rulează pe kitul Kineis real; Sentinel-1 prin GFW (`maritime/`) | demo pe terminalul Constanța (bruiaj) | aceeași platformă; fără contacte de vânzare |
+| Notă expertiză | 4 | 4 | 3 | 2 |
+| **Total (din 15)** | **12** | **10** | **10** | **7** |
 
 **Decizia (28.11, după a doua discuție cu mentorul).** Pitch-ul e construit pe **două use case-uri**: **S1, energia**, primul pe linia de
-venit, fiindcă demo-ul rulează, obligația NIS2 există și precedentul e oficial; **S2, marfa sensibilă**, a doua linie de venit, cu același
-produs montat mobil. **S3, terminalele**, e locul unde se întâlnesc: marfa își schimbă custodia la terminal, iar terminalul e un loc fix,
-cu abonament. **S4** după un studiu de caz civil. Telecom/timing iese din tabel: acolo sunt deja furnizori de timp specializați.
+venit, fiindcă demo-ul rulează, obligația NIS2 există și precedentul e oficial; **S2, furtul de marfă pe mare, de la navă la navă** (varianta finală,
+28.11, seara; [`use-cases.md`](use-cases.md), §3), a doua linie de venit, cu același produs montat pe capacele magaziilor; plătesc
+proprietarul sau comerciantul mărfii și asigurătorul de marfă, navlositorul influențează decizia, iar autoritățile sunt utilizatori. **S3, terminalele**: portul e locul de unde pleacă
+marfa, iar terminalul e un loc fix, cu abonament. **S4** după un studiu de caz civil. Telecom/timing iese din tabel: acolo sunt deja furnizori de timp specializați.
 Versiunea anterioară (terminalele întâi) rămâne o alternativă dacă interviurile arată un acces mai bun în port.
 
-**Fișa D [ipoteză, exemplu]: proprietarul mărfii.** Ana, responsabilă de logistică la un comerciant care trimite din Constanța containere
-frigorifice. Obiective: marfa ajunge intactă; daunele se plătesc repede. Frustrări: trackerul spune -18 °C chiar dacă marfa s-a dezghețat;
-disputa cu asigurătorul și transportatorul durează luni. Influențatori: asigurătorul de marfă, clientul final, armatorul.
+**Fișa D [ipoteză, exemplu]: comerciantul de cereale sau armatorul.** Ana, responsabilă de logistică la un comerciant care exportă grâu
+din Constanța pe un vrachier navlosit (handysize, ~30.000 t). Obiective: marfa ajunge întreagă; dacă lipsește, să știe unde, când și cine.
+Frustrări: AIS-ul poate fi oprit (documentat în cazurile 2022–2024) sau falsificat (documentat la petrol, în afara Mării Negre; la noi e
+o ipoteză); tracker-ul obișnuit doar „pierde semnalul”; fără TrueSignal, o lipsă de ~3.000 t (~10% din încărcătură) [ipoteză] apare abia
+la descărcare și se pune pe seama măsurătorii de pescaj (draft survey); riscul de a fi asociată cu marfă furată sau sub sancțiuni. Influențatori: navlositorul,
+clubul P&I al armatorului, autoritățile (Poliția de Frontieră, căpitănia). Plătesc: proprietarul sau comerciantul mărfii și asigurătorul
+de marfă [ipoteză]. Prețul: pe voiaj sau pe cutie (5.4).
 
 ### 2.3 Temele pentru segmentul ales (playbook, p. 12)
 
@@ -171,6 +176,7 @@ nerezolvată? **Lucrative**: sunt mulți și ar plăti?
 | 5 | Senzorul de pe teren e acoperit sau mutat, deși mesajul e autentic | 3 | 3 | 4 | 2 | **12** | „senzorul a trimis, deci e adevărat” |
 | 6 | Nave fără AIS lângă port | 3 | 3 | 2 | 3 | **11** | Windward, Spire și GFW o fac deja |
 | 7 | O imagine din satelit e modificată pe drum | 2 | 2 | 4 | 2 | **10** | n-am găsit niciun caz documentat cu Copernicus ([incidents.md](research/incidents.md), „Ce nu putem spune”) |
+| 8 | Marfa în vrac e furată pe mare, de la navă la navă, cu AIS oprit sau fals și bruiaj GNSS | 4 | 3 | 4 | 4 | **15** | tiparul documentat în Marea Neagră, 2022–2024 (Windward, Lloyd's List); lipsa pare o eroare de cântărire; urmărirea AIS din afară nu dă o dovadă de la bord (actualizat 28.11, seara) |
 
 **Concluzia.** Problemele 1 și 2 sunt aceeași poveste văzută de doi oameni: dispecerul vrea să știe dacă poate avea încredere în
 date, iar CISO vrea să dovedească asta la audit. Pitch-ul începe cu problema 2 (cârligul) și se închide cu problema 1 (cine
@@ -189,7 +195,7 @@ acoperă același motor, iar două dintre ele sunt scenarii Challenge #1 (monito
 | Cineva cumpără deja | Poliția de Frontieră cere OSNMA în nave noi | [EUSPA](https://www.euspa.europa.eu/newsroom-events/news/eu-patrol-vessels-adopt-galileo-osnma-secure-positioning) |
 | **Asigurătorii plătesc deja** | NorthStandard dă membrilor, din 23.09.2026, 15% reducere la PntGuard, un produs de detecție a bruiajului și falsificării, în programul de prevenire a daunelor | [Maritime Executive](https://maritime-executive.com/corporate/northstandard-partners-with-pntguard-to-help-members-combat-gnss-jamming-and-spoofing) [citit; comunicat al companiei] |
 | **Costul riscului în Marea Neagră** | din 16.09.2026, piața de la Londra listează toată Marea Neagră ca zonă de risc de război; primele adaugă „sute de mii de dolari” pe un voiaj de 7 zile; pe 23.10.2026, nava Khoryv s-a scufundat la circa 13 mile marine de Constanța (cauza: neconfirmată independent) | [gCaptain/Reuters](https://gcaptain.com/londons-marine-insurers-widen-black-sea-high-risk-zone-as-shipping-attacks-surge/), [Insurance Business](https://www.insurancebusinessmag.com/uk/news/marine/its-worse-than-the-second-world-war--but-not-everywhere-596604.aspx) [citite] |
-| **Marfa refrigerată** | la The Swedish Club, containerele frigorifice au dat 30% din daunele pe containere în cinci ani; 7% din toate daunele pe containere vin din monitorizarea slabă a unității frigorifice (date din 2022) | [The Swedish Club, 19.10.2022](https://www.swedishclub.com/news/press-release/container-focus-refrigerated-cargo-analysis/) [citit] |
+| **Furtul de cereale pe mare (STS)** | 2022–2024: cereale mutate cu AIS oprit și transbordate pe mare, uneori cu nave-macara; Lloyd's List: cel puțin 10 vrachiere și nave de marfă, toate cu AIS oprit; acuzațiile vin mai ales de la Ucraina, fără o hotărâre finală găsită | [Windward, prin gCaptain](https://gcaptain.com/windward-flags-dark-activity-and-ship-to-ship-transfers-to-launder-ukrainian-grain), [Lloyd's List](https://www.lloydslist.com/LL1141291/Russia-accused-of-shipping-stolen-Ukrainian-grain-via-Crimea), [WSJ, prin Fox Business](https://foxbusiness.com/markets/ships-linked-russias-biggest-grain-exporter-moved-stolen-ukrainian-cargo), [AP/FRONTLINE, prin PBS](https://www.pbs.org/wgbh/frontline/article/russia-smuggling-ukraine-grain-putin-war) (din [`use-cases.md`](use-cases.md), §3.1) |
 | **Expunere locală** | o dronă navală cu explozibil a fost distrusă lângă platforma Neptun Deep pe 20.08.2026; lucrările au continuat (același eveniment ca în [incidents.md](research/incidents.md), 6.1) | [AGERPRES](https://agerpres.ro/english/2026/08/20/marine-drone-destroyed-in-area-of-neptun-deep-platform---defmin-miruta--1586456) |
 | Industria cere metoda | IMCA IN 1730: mai multe receptoare GNSS nu înseamnă redundanță; verificare cu surse independente | [IMCA](https://www.imca-int.com/resources/technical-library/in-1730-gnss-jamming-and-spoofing-operational-impacts-and-mitigation-for-dynamic-positioning-dp/) |
 | Concurența | receptoare, monitoare de interferență, analiză AIS, monitorizare OT. N-am găsit un produs care combină sursele într-un verdict pe loc („negăsit”, nu „inexistent”) | [market.md](research/market.md), secțiunea 4; [why-not-standard.md](research/why-not-standard.md) |
@@ -375,7 +381,7 @@ Modelul e decis în [strategy.md](strategy.md), secțiunea 6. Inspirația din al
 | **Abonament lunar pe loc, cu senzor** (nucleul) | senzorul (receptor cu OSNMA și monitorizare de interferență, cutia Kineis unde trebuie), verdictul, sistemele afectate, planul, cronologia semnată, raportul NIS2 | monitorizarea OT vândută ca abonament pe active (Nozomi) | venit recurent; prețul crește cu numărul de locuri |
 | **Senzorul** | hardware, vândut sau închiriat | „hardware la cost, serviciul aduce marja” | senzorul face posibil abonamentul și efectul de rețea; nu e sursa de profit |
 | **Integrare** | legătura cu sistemele clientului (SIEM, SCADA, sistemul terminalului) | servicii de integrare | proiect plătit la început; crește costul de schimbare |
-| **Marfă: pe container sau pe voiaj** (a doua linie) | cutia mobilă (GNSS cu OSNMA, Kineis, senzori de temperatură, ușă, șoc), alertele, jurnalul de custodie semnat | trackerele de containere vândute pe voiaj [ipoteză] | aceleași piese; plătește proprietarul mărfii, armatorul sau asigurătorul ([`use-cases.md`](use-cases.md)) |
+| **Marfă: pe voiaj sau pe navă** (a doua linie) | cutiile de pe capacele magaziilor (senzorul GNSS care vede bruiajul, OSNMA, Kineis, senzorul de trapă), alarma semnată la următoarea trecere a satelitului, corelarea „trapă deschisă + bruiaj + AIS fals”, ultima poziție autentificată, cronologia semnată, imaginea Sentinel-1 ca dovadă întârziată | serviciile de monitorizare a navelor vândute pe navă sau pe voiaj [ipoteză] | aceleași piese; plătesc proprietarul sau comerciantul mărfii și asigurătorul de marfă; navlositorul influențează |
 | Servicii | exerciții de criză, adaptarea planului de răspuns | firmele de consultanță în securitate | CER cere exerciții (Directiva 2022/2557, art. 13) |
 | Un client nou = un profil de loc nou | aceleași verificări, alt loc și alte surse | platformele SaaS cu configurare pe client | costul marginal pe loc e mic după pilot [ipoteză] |
 
@@ -406,7 +412,7 @@ Scala 0–10 [scor al echipei].
 | Ian. 2027 | Finanțare | aplicarea la seria de primăvară a CASSINI Business Accelerator (voucher de 75.000 €, cere tracțiune) | aplicație depusă, cu interviurile și scrisorile de interes |
 | T1–T2 2027 | Pilot | un parc eolian sau fotovoltaic (și, dacă se poate, un terminal), 3–6 luni; senzor și cutie Kineis pe loc; conturi și găzduire | alertele reale, ce s-a făcut după ele, dovezi pentru audit |
 | T3–T4 2027 | Primii clienți | studiul de caz; abonament plătit la cel puțin un pilot | primul client plătitor |
-| 2028 | Extindere | alte parcuri și stații din Dobrogea, terminale din Constanța; **pilotul de marfă** cu un proprietar de marfă sau un asigurător (100 de container-voiaje); primii pași în Bulgaria | 6 locuri plătite [ipoteză] |
+| 2028 | Extindere | alte parcuri și stații din Dobrogea, terminale din Constanța; **pilotul de marfă** cu un comerciant de cereale sau un armator, cu un asigurător ca partener (10 voiaje); primii pași în Bulgaria | 6 locuri plătite [ipoteză] |
 | 2028–2029 | Uz dublu | cu studiul de caz civil, următorul apel NATO DIANA („Operational Resilience in Contested Environments”, 100.000 € pe echipă; apelul 2027 s-a închis pe 3 iulie 2026) ([NATO DIANA](https://www.diana.nato.int/connect/nato-diana-unveils-six-new-challenges-to-tackle-evolving-defence-and-security-needs.html)) | aplicație depusă |
 
 **Canalele, în ordine:** (1) vânzare directă la CISO și operațiuni; (2) **asigurătorii, ca și canal, nu ca prim cumpărător**: după un
@@ -422,11 +428,11 @@ cu accesul pus dublu):
 | 1 | **PPC**, Fântânele-Cogealac (600 MW) | 22 | use case 1: senzor și cutie Kineis la o stație; comparația SCADA–cutie | o pagină de propunere către PPC România, cu exercițiul din demo și cazurile 2022 și 2025; întâlnire cu responsabilul OT sau de active |
 | 2 | **OMV Petrom**, Neptun Deep | 22 | cutie și senzor pe un loc izolat ales de ei; mai târziu navele de sprijin (IMCA IN 1730) | înscriere ca furnizor prin cererile de interes pentru Neptun Deep; cerem organizatorilor CASSINI o introducere |
 | 3 | **Oil Terminal**, Constanța | 22 | loc fix în terminal: raportul NIS2 și jurnalul de predare a mărfii | scrisoare către directorat; întrebăm cum cumpără (achiziție sectorială) |
-| 4 | **Constanța South Container Terminal** (DP World) | 21 | use case 2: zece containere frigorifice cu cutie semnată | cerere de întâlnire la conducere; decizia e locală sau la grup? |
+| 4 | **Terminalele de cereale** (Comvex; Canopus Star, adică TTS și Cargill) | 20 | use case 2: cutii semnate pe magaziile unui vrachier navlosit, 10 voiaje | întâlnire cu conducerea terminalului și cu comerciantul; întrebăm cine poartă riscul lipsei la descărcare |
 | 5 | **Hidroelectrica**, Crucea Nord (108 MW) | 20 | use case 1 la un operator de stat | întâlnire cu direcția de securitate; urmărim pe SEAP cum cumpără |
 
-Partener, nu client: **NorthStandard** (după primul pilot de marfă). Rezervă: Comvex sau Canopus Star, cu jurnalul de custodie pentru
-cereale. **Bugetele lor nu sunt publice**; nu le estimăm.
+Partener, nu client: **NorthStandard** (după primul pilot de marfă). Rezervă: Constanța South Container Terminal (DP World), pentru o
+variantă cu containere. **Bugetele lor nu sunt publice**; nu le estimăm.
 
 **Tracțiunea azi: zero clienți, zero interviuri.** Prima tracțiune posibilă e de azi: conversațiile notate în
 [`validation-kit.md`](validation-kit.md).
@@ -450,9 +456,9 @@ cereale. **Bugetele lor nu sunt publice**; nu le estimăm.
 | I11 | Hardware pentru piloți | circa 1.200 € pe pilot, **limită de jos** | receptorul de 1.195 €; antena, montajul, cutia Kineis și conectivitatea: necunoscute |
 | I12 | Nivelul gratuit | 0 € venit; sursa întâlnirilor din pâlnie | „întâlnirile” din tabel includ operatorii veniți din nivelul gratuit. Neconfirmat |
 | I13 | Integrarea | 0 € în prognoză | n-avem un preț. Un plus posibil |
-| C1 | Prețul pe container-voiaj (marfă) | **60 €** [valoare de calcul, fără reper public]; sensibilitate 30 și 100 € | ales doar ca să meargă modelul; de validat cu un proprietar de marfă și un asigurător |
-| C2 | Volumul de marfă | 2028: un client pilot, 100 de container-voiaje; 2029: 2 clienți, 1.000 de container-voiaje | fără sursă; începe după energie: piloții de energie au deja obligația NIS2, iar demo-ul de marfă rulează doar pe date simulate |
-| C3 | Costul unei cutii mobile | 500 € [ipoteză de lucru, fără sursă]; 20 de cutii în 2028, 100 în 2029, refolosite între voiaje | prețurile trackerelor și ale conectivității Kinéis nu sunt publice |
+| C1 | Prețul pe voiaj (marfă pe mare; alternativ, pe cutie) | **1.000 €** pe voiaj [valoare de calcul, fără reper public]; sensibilitate 500 și 2.000 € | **ipoteză**; un voiaj duce ~30.000 t; de validat cu un comerciant, un asigurător de marfă și un navlositor. Valoarea lipsei de ~3.000 t (~0,6–0,7 mil. € la 200–230 €/t) e **de verificat**: nu o folosim în pitch |
+| C2 | Volumul de marfă | 2028: un client pilot, 10 voiaje; 2029: 2 clienți, 60 de voiaje | fără sursă; începe după energie: piloții de energie au deja obligația NIS2 |
+| C3 | Costul unei cutii mobile | 500 € [ipoteză de lucru, fără sursă]; circa 5 cutii pe navă (una pe magazie); 20 de cutii în 2028, 100 în 2029, refolosite între voiaje | prețurile trackerelor și ale conectivității Kinéis nu sunt publice |
 
 **Pâlnia și locurile**
 
@@ -467,8 +473,8 @@ cereale. **Bugetele lor nu sunt publice**; nu le estimăm.
 | | 2027 | 2028 | 2029 |
 | --- | --- | --- | --- |
 | Venit din abonamente (locuri în medie × 12.000 €) | 6.000 | 42.000 | 120.000 |
-| Venit din marfă (container-voiaje × 60 €, C1–C2) | 0 | 6.000 | 60.000 |
-| **Venit total** | **6.000** | **48.000** | **180.000** |
+| Venit din marfă (voiaje × 1.000 €, C1–C2) | 0 | 10.000 | 60.000 |
+| **Venit total** | **6.000** | **52.000** | **180.000** |
 | Sensibilitate la 500 € / lună | 3.000 | 21.000 | 60.000 |
 | Sensibilitate la 2.000 € / lună | 12.000 | 84.000 | 240.000 |
 | Oameni (I9) | 2 → 96.000 | 3 → 144.000 | 4 → 192.000 |
@@ -476,14 +482,14 @@ cereale. **Bugetele lor nu sunt publice**; nu le estimăm.
 | Găzduire, date, deplasări, juridic (I10) | 10.000 | 20.000 | 30.000 |
 | Cutii mobile pentru marfă (C3) | 0 | 10.000 | 50.000 |
 | **Costuri totale** | **108.400** | **181.200** | **284.000** |
-| **Rezultat** | **−102.400** | **−133.200** | **−104.000** |
+| **Rezultat** | **−102.400** | **−129.200** | **−104.000** |
 | Finanțări posibile, **necâștigate** | CASSINI Accelerator 75.000 € (cere tracțiune); premiul local 2.000 € | următorul apel DIANA, 100.000 € | apeluri EUSPA sau Horizon, în consorțiu |
 
 **Indicatorii**
 - **Pragul de rentabilitate:** la costurile din 2029 (circa 23.700 € pe lună, cu cutiile de marfă) și cu marfa la nivelul din 2029
   (circa 5.000 € pe lună), trebuie circa **19 locuri plătite la 1.000 €**; fără marfă și fără cutii, circa 20, sau circa 10 la 2.000 €.
-  Linia de marfă ajută doar când venitul ei depășește costul cutiilor: o cutie de 500 € se plătește după circa 9 voiaje la 60 €,
-  fără conectivitate. Asta e 14–30% din cele 66–141 de locuri estimate în România. Bulgaria nu e numărată.
+  Linia de marfă ajută doar când venitul ei depășește costul cutiilor: cutiile unei nave (circa 5 × 500 €) se plătesc după circa 3 voiaje
+  la 1.000 €, fără conectivitate. Asta e 14–30% din cele 66–141 de locuri estimate în România. Bulgaria nu e numărată.
 - **Cifra pe care o validăm întâi:** prețul (I1). La 500 €, pragul urcă la circa 40 de locuri; modelul trebuie atunci regândit.
 - **A doua cifră:** conversia întâlnire → pilot (I4). Interviurile din decembrie o măsoară direct.
 - **Comparația cu strategia:** scenariul „Prudent” din strategie (30 de locuri, 180.000 € pe an la 500 € pe lună) e după 2029 în

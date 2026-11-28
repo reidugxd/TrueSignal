@@ -12,10 +12,10 @@ value used only to make the model run; the team replaces it. **[team score]** is
 | Playbook step | Result |
 | --- | --- |
 | 1. Team | 2 people instead of the recommended 3–5. CEO, CTO, CMO and CDO are covered by combining roles; CBO is the real gap. |
-| 2. Customer | **Two use cases (28 Nov, after the second mentor conversation; full detail in [`use-cases.md`](use-cases.md)):** (1) **energy**: a wind or solar farm whose remote monitoring is jammed or spoofed; (2) **sensitive cargo at sea** (crude, grain, reefer). The **port** is where they meet (custody handover; terminals as fixed sites). Defence after a civil case study; telecom/timing out of scope. |
+| 2. Customer | **Two use cases (28 Nov, after the second mentor conversation; full detail in [`use-cases.md`](use-cases.md)):** (1) **energy**: a wind or solar farm whose remote monitoring is jammed or spoofed; (2) **cargo stolen at sea, ship to ship (STS)** (final version, 28 Nov, evening: a bulk carrier with wheat from Constanța, AIS off then faked, GNSS jamming on board, transfer to a crane ship; calibrated on the 2022–2024 Black Sea "grain laundering" cases). The **port** is where the cargo leaves from (terminals as fixed sites). Defence after a civil case study; telecom/timing out of scope. |
 | 3. Problem | The highest-scoring problems are linked: "I don't know whether my site is being jammed right now" and "I must prove to NIS2 auditors what I checked and when". **Focus, on a mentor's advice: one attack vector, GNSS jamming.** Spoofing and signal replay come after. |
 | 4. Product | **Repositioned (28 Nov, evening):** the product is a **network of GNSS sensors at customers' sites**: a receiver with Galileo OSNMA authentication and interference monitoring, plus the Kineis field box where there is no network or as a second path. Our analysis layer sits on top. The customer learns in under a minute [target] that *their* GNSS is jammed or spoofed, which systems are affected and what to do, with the NIS2 report and evidence attached. **Public data** (ADS-B, OSNMA via galmon, Copernicus, GFW) is the free tier, the regional context and today's proof of concept. The sensors **do not exist yet**. |
-| 5. Business | **One product, two revenue lines:** a monthly subscription per site (energy, terminals) and a fee per container or voyage (cargo); plus a free tier on public data and integration. 37/70 on the 7 questions. The 3-year forecast reaches 14 sites, 1,000 container-voyages and about €180,000 a year in 2029; break-even is about 19–20 paid sites [assumption]. |
+| 5. Business | **One product, two revenue lines:** a monthly subscription per site (energy, terminals) and a fee per voyage or per vessel (cargo); plus a free tier on public data and integration. 37/70 on the 7 questions. The 3-year forecast reaches 14 sites, 60 voyages and about €180,000 a year in 2029; break-even is about 19–20 paid sites [assumption]. |
 | 6. Pitch | The playbook's 10 slides, told through two characters: Mihai, the wind-farm dispatcher, and Ana, the cargo owner, each "without / with TrueSignal"; hook: the BSI 2022 case; demo: the `/story` page, built on simulated data: Mihai's night (slide 4) and Ana's container (slide 5), four steps each, plus the port jamming incident: [`pitch-proposal.md`](pitch-proposal.md). |
 | Gaps | Small team. No customer interviews yet. The sensor is not built. The price is a calculation value. GFW and galmon need an agreement or a replacement ([`licensing.md`](licensing.md)). |
 
@@ -54,17 +54,25 @@ depends on.
 
 ### Segment selection (1–5, [team score])
 
-| Criterion | S1 Energy (wind and solar farms, substations; offshore later) | S2 Sensitive maritime cargo (crude, grain, reefer) | S3 Port terminals: where they meet | S4 Defence / dual use |
+| Criterion | S1 Energy (wind and solar farms, substations; offshore later) | S2 Cargo stolen at sea, ship to ship (the cargo owner or trader and the cargo insurer pay; the charterer influences; authorities as users) | S3 Port terminals: where they meet | S4 Defence / dual use |
 | --- | --- | --- | --- | --- |
-| Market value | 4: 40–80 sites in Dobrogea [assumption, from strategy] | 3: size **unknown** (reefer and tanker voyages from Constanța not found); 18.5 Mt of grain in Jan–Oct 2026 (Baird Maritime) | 3: 20–45 sites [assumption] | 3: few sites, budget |
-| Market access | 4: NIS2 Annex I 1(a), CER; official precedent (BSI 2022) | 3: container trackers exist (strong on tracking, weak on authentication and evidence); insurers as channel [assumption] | 4: NIS2 Annex I 2(c); one port | 2: long procurement |
-| Our expertise | 4: **the demo runs** (Dobrogea drill), Kineis box | 2: pieces exist; **demo runs on simulated data** (`/story?case=cargo`) | 3: port jamming demo | 2: no sales contacts |
-| **Total /15** | **12** | **8** | **10** | **7** |
+| Market value | 4: 40–80 sites in Dobrogea [assumption, from strategy] | 3: the pattern is documented: in 2022–2024 grain on the Black Sea was moved with AIS off and transferred ship to ship ([Windward via gCaptain](https://gcaptain.com/windward-flags-dark-activity-and-ship-to-ship-transfers-to-launder-ukrainian-grain), [Lloyd's List](https://www.lloydslist.com/LL1141291/Russia-accused-of-shipping-stolen-Ukrainian-grain-via-Crimea)); 18.5 Mt of grain through Constanța in Jan–Oct 2026 (Baird Maritime); value of thefts and exposed voyages **unknown** | 3: 20–45 sites [assumption] | 3: few sites, budget |
+| Market access | 4: NIS2 Annex I 1(a), CER; official precedent (BSI 2022) | 3: competitors watch ships from outside: Windward, Kpler and Spire analyse AIS and dark vessels; our difference is an authenticated position (OSNMA) and signed evidence from on board, not another vessel map; the cargo insurer pays or recommends (NorthStandard model) [assumption]; the charterer influences; authorities (Border Police, harbour master) as users | 4: NIS2 Annex I 2(c); one port | 2: long procurement |
+| Our expertise | 4: **the demo runs** (Dobrogea drill), Kineis box | 4: **the STS demo is built** (`/story?case=cargo`, site `cargo-1`, simulated); signed box on the real Kineis kit; Sentinel-1 via GFW (`maritime/`) | 3: port jamming demo | 2: no sales contacts |
+| **Total /15** | **12** | **10** | **10** | **7** |
 
 **Decision (after the second mentor conversation):** energy is the first revenue line (demo runs, NIS2 obligation, official precedent);
-sensitive cargo the second, with the same product mounted on containers; terminals are where both meet (custody handover; fixed sites with
-a subscription); defence after a civil case study. Telecom/timing is out. Starting with terminals remains an alternative if interviews show
+cargo stolen at sea, ship to ship, the second (final version, 28 Nov, evening; [`use-cases.md`](use-cases.md), §3), with the same product
+mounted on the hatch covers; the cargo owner or trader and the cargo insurer pay, the charterer influences, authorities are users; terminals are where
+the cargo leaves from (fixed sites with a subscription); defence after a civil case study. Telecom/timing is out. Starting with terminals remains an alternative if interviews show
 better access in the port.
+
+**Persona D [hypothetical]: the grain trader or shipowner.** A logistics lead exporting wheat from Constanța on a chartered handysize bulk
+carrier (~30,000 t). Frustration: AIS can be switched off (documented in the 2022–2024 cases) or faked (documented for oil outside the Black Sea; an
+assumption here); an ordinary tracker just "loses signal"; without TrueSignal a shortfall of ~3,000 t (~10%) [assumption] shows up only at
+discharge and is blamed on the draft survey; and the risk of being linked to stolen or sanctioned cargo. Payers: the cargo owner or trader
+and the cargo insurer [assumption]. Influencers: the charterer, the shipowner's P&I club, the authorities (Border Police, harbour master).
+Pricing: per voyage or per box.
 
 ## Step 3: Problem
 
@@ -77,6 +85,7 @@ better access in the port.
 | 5 | Field sensor covered or moved while the message is authentic | 3 | 3 | 4 | 2 | **12** |
 | 6 | Dark vessels near the port | 3 | 3 | 2 | 3 | **11** |
 | 7 | Satellite image altered in transit | 2 | 2 | 4 | 2 | **10** |
+| 8 | Bulk cargo is stolen at sea, ship to ship, with AIS off or faked and GNSS jammed (updated 28 Nov, evening) | 4 | 3 | 4 | 4 | **15** |
 
 I = Important, T = Tangible, U = Unsatisfied, L = Lucrative; 1–5 [team score]. Problems 1 and 2 are one story told by two people: the
 dispatcher wants to know what to trust, the CISO must prove it. The pitch opens with 2 and closes with 1. No documented case of a
@@ -95,8 +104,10 @@ From [`research/buyers.md`](research/buyers.md), pages read: **insurers already 
 thousands of dollars" to a 7-day voyage, and a ship sank about 13 nm off Constanța on 23 Oct 2026, cause not independently confirmed:
 [gCaptain/Reuters](https://gcaptain.com/londons-marine-insurers-widen-black-sea-high-risk-zone-as-shipping-attacks-surge/),
 [Insurance Business](https://www.insurancebusinessmag.com/uk/news/marine/its-worse-than-the-second-world-war--but-not-everywhere-596604.aspx));
-**reefer claims** (at The Swedish Club, reefers were 30% of container claims and 7% of all container claims came from poor reefer
-monitoring, 2022 data: [The Swedish Club](https://www.swedishclub.com/news/press-release/container-focus-refrigerated-cargo-analysis/));
+**grain stolen at sea** (2022–2024: grain moved with AIS off and transferred ship to ship, sometimes with crane vessels; Lloyd's List
+counted at least 10 bulk and cargo ships, all with AIS off; accusations mostly from Ukraine, no final ruling found:
+[Windward via gCaptain](https://gcaptain.com/windward-flags-dark-activity-and-ship-to-ship-transfers-to-launder-ukrainian-grain),
+[Lloyd's List](https://www.lloydslist.com/LL1141291/Russia-accused-of-shipping-stolen-Ukrainian-grain-via-Crimea));
 **local exposure** (a naval drone with explosives destroyed near the Neptun Deep platform on 20 Aug 2026; work continued:
 [AGERPRES](https://agerpres.ro/english/2026/08/20/marine-drone-destroyed-in-area-of-neptun-deep-platform---defmin-miruta--1586456)).
 
@@ -204,8 +215,9 @@ GFW agreement), SIEM/CAP export, Kineis Doppler position.
 
 **Revenue model:** (1) a free or low-cost tier on public data (regional context, the acquisition channel; GFW and galmon excluded
 commercially); (2) the core: a monthly **subscription per site with sensor** (hardware at cost + service: verdict, affected systems, plan,
-signed timeline, NIS2 report); (3) **integration** with the customer's systems (SIEM, SCADA, terminal system); (4) **cargo**: a fee per container or
-per voyage for the mobile box and the chain-of-custody log ([`use-cases.md`](use-cases.md)); plus crisis drills (CER, art. 13). A new customer is a new site profile, not a new product. No public price exists
+signed timeline, NIS2 report); (3) **integration** with the customer's systems (SIEM, SCADA, terminal system); (4) **cargo**: a fee per voyage or per
+vessel for the hatch-cover boxes, the signed alarm at the next satellite pass, the "hatch open + jamming + fake AIS" correlation, the last
+authenticated position, the signed timeline and a Sentinel-1 image as delayed evidence; plus crisis drills (CER, art. 13). A new customer is a new site profile, not a new product. No public price exists
 for per-site GNSS monitoring, so we use the strategy's calculation values of €500, €1,000 and €2,000 per site per month; the
 forecast uses €1,000.
 
@@ -239,10 +251,10 @@ makers as partners [assumption]; public programmes.
 | 1 | PPC, Fântânele-Cogealac (600 MW) | 22 | use case 1 at a substation; SCADA vs box | one-page proposal to PPC Romania; meeting with the OT or asset lead |
 | 2 | OMV Petrom, Neptun Deep | 22 | box and sensor at an isolated site; later support vessels | register via Neptun Deep expressions of interest; ask CASSINI organisers for an introduction |
 | 3 | Oil Terminal, Constanța | 22 | fixed site: NIS2 report + cargo handover log | letter to the board; ask how they buy |
-| 4 | Constanța South Container Terminal (DP World) | 21 | use case 2: ten reefers with signed boxes | meeting with management; local or group decision? |
+| 4 | Grain terminals (Comvex; Canopus Star, i.e. TTS and Cargill) | 20 | use case 2: signed boxes on the holds of one chartered bulk carrier, 10 voyages | meeting with the terminal and the trader; who carries the shortfall risk at discharge? |
 | 5 | Hidroelectrica, Crucea Nord (108 MW) | 20 | use case 1 at a state operator | meeting with the security directorate; watch SEAP |
 
-Partner, not customer: NorthStandard (after the first cargo pilot). Reserve: Comvex or Canopus Star (grain custody log).
+Partner, not customer: NorthStandard (after the first cargo pilot). Reserve: Constanța South Container Terminal (DP World), for a container variant.
 
 **Traction today: zero customers, zero interviews.**
 
@@ -253,9 +265,10 @@ cost (no margin counted); sensor at cost too, with the €1,195 OSNMA receiver k
 monitoring and spectrum may cost more [unverified]; Kineis is paid, no public price); "meetings" include operators coming from the free tier;
 no churn; drills and integration not counted; €4,000/month full cost per person **[working parameter, no source]**;
 hosting, data, travel and legal €10k/€20k/€30k **[working parameter]**; about €1,200 hardware per pilot (the €1,195 receiver).
-**Cargo line:** €60 per container-voyage **[calculation value, no public benchmark]**, sensitivity €30 and €100; 2028: one pilot
-customer, 100 container-voyages; 2029: 2 customers, 1,000 container-voyages; mobile box €500 **[working parameter, no source]**, 20 boxes
-in 2028 and 100 in 2029, reused across voyages.
+**Cargo line:** €1,000 per voyage (or priced per box) **[assumption: calculation value, no public benchmark]**; the value of a ~3,000 t
+shortfall (~€0.6–0.7 m at €200–230/t) is **unverified** and not used in the pitch; sensitivity €500 and €2,000; 2028: one pilot
+customer, 10 voyages; 2029: 2 customers, 60 voyages; mobile box €500 **[working parameter, no source]**, about 5 per vessel (one per
+hold), 20 boxes in 2028 and 100 in 2029, reused across voyages.
 
 | | 2027 | 2028 | 2029 |
 | --- | --- | --- | --- |
@@ -263,18 +276,18 @@ in 2028 and 100 in 2029, reused across voyages.
 | Customers / sites at year end | 1 / 1 | 4 / 6 | 9 / 14 |
 | Share of the 66–141 Romanian sites | 1–2% | 4–9% | 10–21% |
 | Subscription revenue (€) | 6,000 | 42,000 | 120,000 |
-| Cargo revenue (€) | 0 | 6,000 | 60,000 |
-| **Total revenue (€)** | **6,000** | **48,000** | **180,000** |
+| Cargo revenue (€) | 0 | 10,000 | 60,000 |
+| **Total revenue (€)** | **6,000** | **52,000** | **180,000** |
 | Revenue at €500 / €2,000 per month | 3,000 / 12,000 | 21,000 / 84,000 | 60,000 / 240,000 |
 | People | 2 | 3 | 4 |
 | Cargo boxes (€) | 0 | 10,000 | 50,000 |
 | Total costs (€) | 108,400 | 181,200 | 284,000 |
-| Result (€) | −102,400 | −133,200 | −104,000 |
+| Result (€) | −102,400 | −129,200 | −104,000 |
 | Possible funding, **not won** | CASSINI Accelerator €75,000; local prize €2,000 | next DIANA call, €100,000 | EUSPA / Horizon calls, in consortium |
 
 **Break-even:** at 2029 costs with cargo boxes (about €23,700/month) and 2029 cargo revenue (about €5,000/month), about 19 paid sites at
-€1,000; without the cargo line, about 20 sites, or about 10 at €2,000. A €500 box pays back after about 9 voyages at €60, before
-connectivity. Sites needed: 14–30% of the estimated
+€1,000; without the cargo line, about 20 sites, or about 10 at €2,000. One vessel's boxes (about 5 × €500) pay back after about 3
+voyages at €1,000, before connectivity. Sites needed: 14–30% of the estimated
 Romanian sites; Bulgaria not counted. At €500 it rises to about 40 sites, so **price is the first number to validate**, then the
 meeting → pilot conversion. This forecast is more cautious than the strategy's "Prudent" scenario (30 sites), which falls after 2029.
 
