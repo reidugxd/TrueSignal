@@ -12,9 +12,9 @@ HERE = Path(__file__).resolve().parent
 SITE = (44.155, 28.640)
 
 
-def ac(i, lat, lon, nic, nacp, alt=34000, typ="adsb_icao", seen_pos=0.4):
+def ac(i, lat, lon, nic, nacp, alt=34000, typ="adsb_icao", seen_pos=0.4, sil=3, **extra):
     a = {"hex": f"5e0{i:03x}", "type": typ, "flight": f"SIM{i:03d}  ", "alt_baro": alt, "lat": round(lat, 5),
-         "lon": round(lon, 5), "seen_pos": seen_pos, "version": 2}
+         "lon": round(lon, 5), "seen_pos": seen_pos, "version": 2, "sil": sil, "sil_type": "perhour", **extra}
     if nic is not None:
         a["nic"] = nic
     if nacp is not None:
@@ -32,11 +32,14 @@ def make(name, degraded_east: int, kp: float):
     # un avion MLAT, fără integritate proprie
     acs.append(ac(30, SITE[0] + 0.6, SITE[1] - 1.1, None, None, alt=5000, typ="mlat"))
     if name == "normal":
-        # un singur avion cu NIC 0 și NACp bun: izolat, nu ridică zona
-        acs.append(ac(31, SITE[0] - 0.9, SITE[1] - 1.5, 0, 8))
+        # un avion cu NIC 0 și SIL 0 (sursă GNSS necalificată): exclus, nu ridică zona
+        acs.append(ac(31, SITE[0] - 0.9, SITE[1] - 1.5, 0, 8, sil=0))
     for k in range(degraded_east):
         # grup degradat deasupra mării, la est de Constanța
-        acs.append(ac(40 + k, SITE[0] + rnd.uniform(-0.8, 0.8), SITE[1] + rnd.uniform(0.8, 2.2), 0, 0))
+        lat, lon = SITE[0] + rnd.uniform(-0.8, 0.8), SITE[1] + rnd.uniform(0.8, 2.2)
+        # la primele 4, readsb a văzut GPS bun până acum 10 min, cu 0,4° mai la vest (gpsOkBefore/Lat/Lon)
+        gok = {"gpsOkBefore": 1795855729.5 - 600, "gpsOkLat": round(lat, 4), "gpsOkLon": round(lon - 0.4, 4)} if k < 4 else {}
+        acs.append(ac(40 + k, lat, lon, 0, 0, **gok))
     now_ms = 1795855729501
     point = {"ac": acs, "msg": "No error", "now": now_ms, "total": len(acs), "ctime": now_ms, "ptime": 1}
     kp_rows = [{"time_tag": f"2026-11-28T{h:02d}:00:00", "Kp": v, "a_running": 7, "station_count": 8}

@@ -107,6 +107,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         watch.CACHE.clear()
         watch._HIST.clear()
+        watch._SNAP.clear()
         self.tmp = tempfile.TemporaryDirectory(dir=HERE, prefix=".test-watch-")  # sub repo: server.py afiseaza calea relativa
         self.dir = Path(self.tmp.name)
         write_dir(self.dir, EVENTS)
@@ -224,6 +225,65 @@ class Builders(Base):
         self.assertEqual(len(d["aircraft"]), 7)
         self.assertEqual(len(d2["series"]), 1)  # un esantion la ADSB_TTL, nu unul pe cerere
         self.assertEqual(d["errors"], [])
+
+    def test_point_live_characterization_zone_text_and_jump(self):
+        def acs(jump=False):
+            a = [{"hex": f"g{i}", "flight": f"G{i}", "lat": 44.0 + 0.04 * i, "lon": 27.8, "alt_baro": 34000, "nic": 8,
+                  "nac_p": 9, "seen_pos": 1, "degraded": False, "why": "ok"} for i in range(12)]
+            a += [{"hex": f"b{i}", "flight": f"B{i}", "lat": 44.1 + 0.05 * i, "lon": 30.0, "alt_baro": 34000, "nic": 0,
+                   "nac_p": 0, "seen_pos": 1, "degraded": True, "why": "NIC 0"} for i in range(5)]
+            if jump:
+                a[0] = {**a[0], "lat": 46.5}  # ~280 km fata de citirea anterioara, cu NIC 8
+            return a
+        kp = lambda **k: {"time": "2026-11-28T03:00:00Z", "kp": 2.0, "storm": False}
+        q = {"lat": "44.155", "lon": "28.64", "r": "150"}
+        with mock.patch.object(watch.ADSB, "fetch_point", lambda *a, **k: acs()), mock.patch.object(watch.ADSB, "fetch_kp", kp):
+            d = server.build_watch("point", "live", "ro", q)
+        c = d["characterization"]
+        self.assertEqual(d["summary"]["status"], "alert")
+        self.assertEqual(c["zone"]["n_degraded"], 5)
+        self.assertEqual(c["hint"], "jamming")
+        self.assertEqual(c["duration"]["pattern"], "new")
+        self.assertNotIn("snapshot", c)
+        self.assertEqual([x["key"] for x in c["text"]["lines"]], ["zone", "intensity", "counting", "duration", "hint", "kp"])
+        self.assertIn("spot/sweep/barrage", c["text"]["type_note"])
+        self.assertIn("senzor la sol", c["text"]["type_note"])
+        watch.CACHE.clear()  # o citire noua adsb.lol, cu un salt de pozitie
+        with mock.patch.object(watch.ADSB, "fetch_point", lambda *a, **k: acs(jump=True)), \
+                mock.patch.object(watch.ADSB, "fetch_kp", kp), \
+                mock.patch.object(watch, "datetime", wraps=watch.datetime) as fake_dt:
+            later = watch.datetime.now(watch.timezone.utc) + watch.timedelta(minutes=1)
+            fake_dt.now.return_value = later
+            d2 = server.build_watch("point", "live", "en", q)
+        c2 = d2["characterization"]
+        self.assertTrue(c2["spoofing"]["jumps_checked"])
+        self.assertEqual(c2["spoofing"]["position_jumps"][0]["flight"], "G0")
+        self.assertEqual(c2["hint"], "mixed")
+        self.assertEqual(c2["duration"]["pattern"], "continuous")
+        self.assertIn("ground sensor", c2["text"]["type_note"])
+
+    def test_point_offline_has_no_characterization(self):
+        d = server.build_watch("point", "drill", "en", {"lat": "44.155", "lon": "28.64", "r": "20"})
+        self.assertNotIn("characterization", d)
+
+    def test_point_live_marks_sil0_and_gps_lost(self):
+        A = watch.ADSB
+        acs = [A.parse_aircraft({"hex": f"g{i}", "type": "adsb_icao", "lat": 44.0, "lon": 27.8 + 0.05 * i, "alt_baro": 34000,
+                                 "seen_pos": 1, "nic": 8, "nac_p": 9, "sil": 3, "version": 2}) for i in range(10)]
+        acs += [A.parse_aircraft({"hex": "tha", "type": "adsb_icao", "lat": 45.4, "lon": 25.2, "seen_pos": 1, "nic": 0,
+                                  "nac_p": 0, "sil": 0, "version": 2}),
+                A.parse_aircraft({"hex": "thy", "type": "adsb_icao", "lat": 42.4, "lon": 26.9, "seen_pos": 1, "nic": 0,
+                                  "nac_p": 0, "sil": 3, "version": 2, "gpsOkBefore": 1795860328.3, "gpsOkLat": 41.7,
+                                  "gpsOkLon": 28.3})]
+        kp = lambda **k: {"time": "2026-11-28T03:00:00Z", "kp": 2.0, "storm": False}
+        with mock.patch.object(watch.ADSB, "fetch_point", lambda *a, **k: acs), mock.patch.object(watch.ADSB, "fetch_kp", kp):
+            d = server.build_watch("point", "live", "ro", {"lat": "44.155", "lon": "28.64", "r": "150"})
+        self.assertEqual((d["summary"]["n_degraded"], d["summary"]["n_excluded"]), (1, 1))
+        jam = {a["hex"]: a["jam"] for a in d["aircraft"]}
+        self.assertEqual((jam["tha"], jam["thy"]), ("avionics", "gps_lost"))
+        line = next(x for x in d["characterization"]["text"]["lines"] if x["key"] == "counting")["text"]
+        self.assertIn("1 cu GPS bun pierdut", line)
+        self.assertIn("SIL 0", line)
 
     def test_point_live_adsb_down_says_what_is_missing(self):
         def down(*a, **k):
@@ -390,7 +450,8 @@ class Http(Base):
         s = json.loads(body)
         self.assertEqual(s["report_stages"], ["early_warning", "notification", "final"])
         self.assertEqual(s["aircraft"], [{"lat": 44.86, "lon": 29.49, "site": "constanta-terminal", "flight": "SIM<b>40",
-                                          "nic": 0, "nac_p": 0, "time": "2026-11-27T10:28:00Z", "simulated": True}])
+                                          "nic": 0, "nac_p": 0, "time": "2026-11-27T10:28:00Z", "simulated": True,
+                                          "kind": "degraded", "excluded": False, "radius_nm": None, "dist_km": 103}])
         row = next(r for site in s["sites"] if site["id"] == "constanta-terminal" for r in site["sources"]
                    if r["source"] == "adsb")
         self.assertEqual((row["status"], row["natural"], row["plan_key"]), ("alert", True, "gnss-interference"))
@@ -401,6 +462,52 @@ class Http(Base):
         self.assertTrue(corr["natural"])
         self.assertTrue(next(x for x in corr["sources"] if x["source"] == "adsb")["natural"])
         self.assertFalse([r for r in s["rejected"] if r["file"] == "adsb.jsonl"])
+
+    def test_state_adsb_characterization_duration_zone_and_banner_text(self):
+        A = watch.ADSB  # adsb/adsb.py, importat de watch.py
+        acs = [A.parse_aircraft({"hex": f"g{i}", "type": "adsb_icao", "lat": 44.0 + 0.04 * i, "lon": 27.8, "alt_baro": 34000,
+                                 "seen_pos": 1, "nic": 8, "nac_p": 9}) for i in range(14)]
+        acs += [A.parse_aircraft({"hex": f"b{i}", "type": "adsb_icao", "lat": 44.1 + 0.05 * i, "lon": 30.0, "alt_baro": 34000,
+                                  "seen_pos": 1, "nic": 0, "nac_p": 0}) for i in range(6)]
+        ch = A.characterize(acs, kp={"kp": 2.0, "storm": False}, now="2026-11-27T10:28:00Z", center=(44.155, 28.64))
+        rows = [ev(f"2026-11-27T10:{m:02d}:00Z", "adsb", "ok", "constanta-terminal", 44.155, 28.64, simulated=True)
+                for m in (0, 5)]
+        rows += [ev(f"2026-11-27T10:{m:02d}:00Z", "adsb", "alert", "constanta-terminal", 44.155, 28.64, simulated=True,
+                    characterization=ch, degraded_positions=[]) for m in (18, 23, 28)]  # aceeasi citire, repetata pe ceas
+        write_dir(self.dir, EVENTS + rows)
+        st, _, body = self.get("/api/state?mode=drill&lang=ro")
+        s = json.loads(body)
+        row = next(r for site in s["sites"] if site["id"] == "constanta-terminal" for r in site["sources"]
+                   if r["source"] == "adsb")
+        c = row["characterization"]
+        self.assertEqual((c["duration"]["pattern"], c["duration"]["n_readings"]), ("continuous", 3))  # refacut din date
+        self.assertEqual(c["duration"]["since"], "2026-11-27T10:18:00Z")
+        self.assertNotIn("snapshot", c)
+        self.assertIn("continuu din 10:18", c["text"]["brief"])
+        self.assertIn("spot/sweep/barrage", c["text"]["type_note"])
+        self.assertEqual(len(s["zones"]), 1)
+        z = s["zones"][0]
+        self.assertEqual((z["site"], z["status"], z["n"]), ("constanta-terminal", "alert", 6))
+        self.assertGreater(z["radius_km"], 0)
+        for e in s["events"]:  # instantaneul pozitiilor nu ajunge in pagina
+            self.assertNotIn("snapshot", (e["details"].get("characterization") or {}))
+        self.assertIn("spot/sweep/barrage", s["t"]["ch_type_short"])
+        dob = next(r for site in s["sites"] if site["id"] == "dobrogea-wind" for r in site["sources"] if r["source"] == "kineis")
+        self.assertIsNone(dob["characterization"])
+
+    def test_state_aircraft_in_radius_with_distance_and_excluded(self):
+        adsb = ev("2026-11-27T10:28:00Z", "adsb", "warning", "constanta-terminal", 44.155, 28.64, radius_nm=150,
+                  simulated=True, n_excluded=1,
+                  degraded_positions=[{"lat": 42.7, "lon": 25.5, "nic": 0, "nac_p": 0, "flight": "THY5MT", "kind": "gps_lost"}],
+                  excluded_positions=[{"lat": 45.41, "lon": 25.22, "nic": 0, "nac_p": 0, "flight": "THA936", "kind": "avionics"}])
+        write_dir(self.dir, EVENTS + [adsb])
+        s = json.loads(self.get("/api/state?mode=drill&lang=en")[2])
+        a = {x["flight"]: x for x in s["aircraft"]}
+        self.assertEqual((a["THY5MT"]["kind"], a["THY5MT"]["excluded"], a["THY5MT"]["radius_nm"]), ("gps_lost", False, 150))
+        self.assertTrue(290 < a["THY5MT"]["dist_km"] < 310)                 # ~300 km de terminal, nu „la terminal”
+        self.assertEqual((a["THA936"]["kind"], a["THA936"]["excluded"]), ("avionics", True))
+        self.assertIn("{r}", s["t"]["tt_aircraft_where"])
+        self.assertIn("{km}", s["t"]["tt_aircraft_where"])
 
     def test_port_in_use_short_message_exit_1(self):
         import contextlib

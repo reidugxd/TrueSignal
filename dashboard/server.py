@@ -122,11 +122,36 @@ def clean(x):
     return x
 
 
+def _browser_details(details) -> dict:
+    """Detaliile trimise paginii: fara instantaneul pozitiilor din caracterizarea adsb (doar pentru salturi, mare)."""
+    d = details or {}
+    c = d.get("characterization")
+    if isinstance(c, dict) and "snapshot" in c:
+        d = {**d, "characterization": {k: v for k, v in c.items() if k != "snapshot"}}
+    return d
+
+
+def adsb_characterization(df: pd.DataFrame, site: str, ev: dict | None, now: datetime, lang: str) -> dict | None:
+    """Caracterizarea ultimei citiri adsb a locului (adsb.characterize, scrisa de monitor), cu durata si tiparul
+    refacute din TOATE citirile adsb ale locului din date (in exercitiu, aceeasi citire e repetata pe ceas),
+    plus textele „Caracterizare” in limba aleasa (adsb.describe). Fara caracterizare sau fara adsb/: None."""
+    c = ((ev or {}).get("details") or {}).get("characterization")
+    if not isinstance(c, dict) or not hasattr(watch.ADSB, "describe"):
+        return None
+    c = {k: v for k, v in c.items() if k != "snapshot"}
+    sub = df[(df["source"] == "adsb") & (df["site"] == site) & (df["time"] <= now)] if not df.empty else df
+    if not sub.empty:
+        c["duration"] = watch.ADSB.pattern([{"time": t, "status": st} for t, st in zip(sub["time"], sub["status"])],
+                                           now)
+    c["text"] = watch.ADSB.describe(c, norm_lang(lang))
+    return c
+
+
 def _event(ev: dict, lang: str, plans: dict) -> dict:
     return {"time": ev["time"], "source": ev["source"], "site": ev["site"] if isinstance(ev["site"], str) else None,
             "status": ev["status"], "reason": event_reason(ev["reason"], ev["details"], lang),
             "simulated": bool(ev["simulated"]), "lat": ev["lat"], "lon": ev["lon"], "file": ev["file"],
-            "line": ev["line"], "details": ev["details"] or {},
+            "line": ev["line"], "details": _browser_details(ev["details"]),
             "plan_key": plan_key(plans, ev["source"], ev["status"]) if ev["status"] != "ok" else None}
 
 
@@ -165,6 +190,8 @@ def build_state(mode: str, lang: str, window: float) -> dict:
                 "event": _event(top["event"], lang, plans) if top else None,
                 "natural": bool(top and src == "adsb" and sv["status"] in ("warning", "alert")
                                 and natural_cause(top["event"]["details"])),
+                "characterization": adsb_characterization(df, s, top["event"], now, lang)
+                if top and src == "adsb" else None,
             })
         sites.append({"id": s, "lat": info["lat"], "lon": info["lon"], "status": v["status"], "live": v["live"],
                       "total": v["total"], "sources": rows})
@@ -208,20 +235,43 @@ def build_state(mode: str, lang: str, window: float) -> dict:
                 except (KeyError, TypeError, ValueError):
                     continue
 
-    # avioanele cu GNSS degradat din ultima citire adsb a fiecarui loc (nu dintr-una veche: ar arata o zona trecuta)
+    # avioanele cu GNSS degradat din ultima citire adsb a fiecarui loc (nu dintr-una veche: ar arata o zona trecuta).
+    # Sunt in RAZA citirii (radius_nm), nu la loc: pagina spune distanta pana la loc. Cele excluse (SIL 0, ADS-B v0/v1,
+    # mereu degradate) apar separat, cu `excluded: true`.
     aircraft = []
     for site in sites:
         for r in site["sources"]:
             if r["source"] != "adsb" or not r["event"] or r["stale"]:
                 continue
-            for pos in r["event"]["details"].get("degraded_positions") or []:
-                try:
-                    aircraft.append({"lat": float(pos["lat"]), "lon": float(pos["lon"]), "site": site["id"],
-                                     "flight": str(pos.get("flight") or "")[:16], "nic": pos.get("nic"),
-                                     "nac_p": pos.get("nac_p"), "time": r["event"]["time"],
-                                     "simulated": r["event"]["simulated"]})
-                except (KeyError, TypeError, ValueError):
-                    continue
+            d = r["event"]["details"]
+            info = SITE_INFO[site["id"]]
+            for excluded, key in ((False, "degraded_positions"), (True, "excluded_positions")):
+                for pos in d.get(key) or []:
+                    try:
+                        lat, lon = float(pos["lat"]), float(pos["lon"])
+                        aircraft.append({"lat": lat, "lon": lon, "site": site["id"],
+                                         "flight": str(pos.get("flight") or "")[:16], "nic": pos.get("nic"),
+                                         "nac_p": pos.get("nac_p"), "time": r["event"]["time"],
+                                         "simulated": r["event"]["simulated"],
+                                         "kind": str(pos.get("kind") or ("avionics" if excluded else "degraded"))[:16],
+                                         "excluded": excluded, "radius_nm": d.get("radius_nm"),
+                                         "dist_km": round(watch.dist_nm(info["lat"], info["lon"], lat, lon) * 1.852)})
+                    except (KeyError, TypeError, ValueError):
+                        continue
+
+    # zona avioanelor degradate (caracterizarea adsb): doar compacta, din ultima citire a locului, daca nu e veche (ca avioanele)
+    zones = []
+    for site in sites:
+        for r in site["sources"]:
+            z = (r.get("characterization") or {}).get("zone") if r["source"] == "adsb" else None
+            if not z or z.get("compact") is False or r["stale"] or r["status"] not in ("warning", "alert"):
+                continue
+            try:
+                zones.append({"lat": float(z["lat"]), "lon": float(z["lon"]), "radius_km": float(z["radius_km"]),
+                              "site": site["id"], "status": r["status"], "n": z.get("n_degraded"),
+                              "time": r["event"]["time"], "simulated": r["event"]["simulated"]})
+            except (KeyError, TypeError, ValueError):
+                continue
 
     recent = df.iloc[-MAX_EVENTS:] if not df.empty else df
     events = [_event(ev, lang, plans) for ev in reversed(recent.to_dict("records"))]
@@ -235,7 +285,7 @@ def build_state(mode: str, lang: str, window: float) -> dict:
         "sites": sites, "correlations": corrs, "active": [{"site": s, **r} for s, r in active],
         "plans": plans, "plan_groups": list(groups.values()),
         "plan_file": str(plan_file_for(lang).relative_to(REPO)),
-        "events": events, "vessels": vessels, "aircraft": aircraft, "rejected": res.rejected,
+        "events": events, "vessels": vessels, "aircraft": aircraft, "zones": zones, "rejected": res.rejected,
         "plain": load_plain(lang), "report_stages": REPORT_STAGES,
         "evidence_keys": EVIDENCE_KEYS, "limits": LIMITS_RO if norm_lang(lang) == "ro" else LIMITS,
         "t": T[norm_lang(lang)],
@@ -294,6 +344,8 @@ def build_watch(kind: str, mode: str, lang: str, q: dict) -> dict:
     elif kind == "point":
         lat, lon, r = watch.parse_point(q.get("lat"), q.get("lon"), q.get("r"))
         out = watch.build_point(mode, df, now, MODES[mode], lat, lon, r, ev_fn)
+        if out.get("characterization") and hasattr(watch.ADSB, "describe"):
+            out["characterization"]["text"] = watch.ADSB.describe(out["characterization"], norm_lang(lang))
     elif kind == "site":
         site = q.get("site")
         if site not in SITES:

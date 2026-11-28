@@ -72,6 +72,15 @@ function plainHtml(p, natural) {
   if (!rows.length && !nat) return '';
   return `<div class="dr-sec plain"><h3>${esc(t('plain_title'))}</h3>${rows.map(([k, v]) => `<div class="plain-row"><b>${esc(t(k))}</b><p>${esc(v)}</p></div>`).join('')}${nat}</div>`;
 }
+// ADS-B "Characterization" (adsb.characterize + adsb.describe on the server): where, how long, how bad, jamming or
+// spoofing hint. The jamming type is never claimed: ADS-B sees the effect on aircraft, not the signal.
+function charHtml(ch, stale) {
+  const tx = ch?.text;
+  if (!tx?.lines?.length) return '';
+  return `<div class="dr-sec charz"><h3>${esc(t('ch_title'))}</h3>${stale ? `<p class="muted ch-old">${esc(t('ch_stale'))}</p>` : ''}
+    <dl class="dl ch-dl">${tx.lines.map((l) => `<dt>${esc(l.label)}</dt><dd>${esc(l.text)}</dd>`).join('')}</dl>
+    <p class="ch-type">${esc(tx.type_note)}</p></div>`;
+}
 // Replace a region only when its HTML changed: hover, open <details> and the focused row survive a refresh.
 function setHTML(el, html) { if (el._html !== html) { el.innerHTML = html; el._html = html; } }
 const worst = (xs) => xs.reduce((a, b) => (SEV[b] > SEV[a] ? b : a), 'ok');
@@ -179,11 +188,18 @@ function renderSites() {
   setHTML($('#sites'), S.sites.map((site) => {
     const since = siteSince(site);
     const now = (src) => site.sources.find((r) => r.source === src)?.status || 'unknown';
+    const adsbRow = site.sources.find((r) => r.source === 'adsb');
+    const chLine = (c) => { // short characterization under a GNSS incident that includes ADS-B
+      const b = adsbRow?.characterization?.text?.brief;
+      return c.type === 'gnss_interference' && b && c.sources.some((x) => x.source === 'adsb')
+        ? `<div class="incident-ch"><b>${esc(t('ch_banner'))}</b> ${esc(b)}. <span class="ch-type">${esc(t('ch_type_short'))}</span></div>` : '';
+    };
     const incidents = S.correlations.filter((c) => c.site === site.id).map((c) => `
-      <div class="incident s-${worst(c.sources.map((x) => x.status))}" title="${esc(t('corr_explain_' + c.type))}">
+      <div class="incident s-${worst(c.sources.map((x) => x.status))}${chLine(c) ? ' has-ch' : ''}" title="${esc(t('corr_explain_' + c.type))}">
         <div class="incident-t">${esc(t('corr_short_' + c.type))}<div class="incident-k">${esc(t('corr_conf_' + c.confidence))}${c.simulated ? simTag() : ''}${c.natural ? natTag() : ''}</div>${S.plain?.correlations?.[c.type]?.what_happened ? `<div class="incident-p">${esc(S.plain.correlations[c.type].what_happened)}</div>` : ''}</div>
         <div class="chips">${c.sources.map((x) => `<span class="tag c-${now(x.source)}" title="${esc(stL(now(x.source)))}">${lc(now(x.source))}${esc(t('lane_' + x.source))}<span class="num">${x.delayed ? esc((x.pass_time || x.time || '').slice(0, 10)) : x.since && x.since.slice(0, 10) !== S.now.slice(0, 10) ? esc(x.since.slice(0, 16).replace('T', ' ')) : hm(x.since)}</span></span>`).join('')}</div>
         <button type="button" class="btn" data-corr="${esc(c.site)}|${esc(c.type)}">${esc(t('ui_open_plan'))}</button>
+        ${chLine(c)}
       </div>`).join('');
     const rows = site.sources.map((r) => `
       <tr class="pick" tabindex="0" data-sel="source|${site.id}|${r.source}" data-key="${site.id}:${r.source}">
@@ -217,7 +233,8 @@ function proj(lat, lon, z) {
   return [((lon + 180) / 360) * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
 }
 function fitMap() {
-  const pts = [...S.sites.map((s) => [s.lat, s.lon]), ...S.vessels.map((v) => [v.lat, v.lon]), ...S.aircraft.map((a) => [a.lat, a.lon])];
+  const pts = [...S.sites.map((s) => [s.lat, s.lon]), ...S.vessels.map((v) => [v.lat, v.lon]), ...S.aircraft.map((a) => [a.lat, a.lon]),
+    ...(S.zones || []).flatMap((z) => [[z.lat + z.radius_km / 111.32, z.lon], [z.lat - z.radius_km / 111.32, z.lon]])];
   const w = mapEl.clientWidth, h = mapEl.clientHeight;
   if (!w || !h) return;
   for (let z = 12; z >= 3; z--) {
@@ -257,6 +274,7 @@ function drawMarks() {
     const [x, y] = proj(m.lat, m.lon, map.z);
     m.el.style.left = `${x - map.cx + w / 2 + (m.dx || 0)}px`;
     m.el.style.top = `${y - map.cy + h / 2 + (m.dy || 0)}px`;
+    if (m.km) { const d = 2 * Math.abs(proj(m.lat + m.km / 111.32, m.lon, map.z)[1] - y); m.el.style.width = m.el.style.height = `${d.toFixed(1)}px`; }
     if (m.labelEl) { m.labelEl.style.left = m.el.style.left; m.labelEl.style.top = m.el.style.top; }
   }
 }
@@ -276,25 +294,34 @@ function renderMap() {
       if (!ev || ev.lat == null) return;
       const atSite = Math.abs(ev.lat - site.lat) < 0.02 && Math.abs(ev.lon - site.lon) < 0.02;
       const a = ((-90 + (SOURCES.indexOf(r.source) * 360) / SOURCES.length) * Math.PI) / 180;
-      marks.push({ cls: `mk mk-src st-${r.status} c-${r.status}${r.simulated ? ' sim' : ''}`, lat: atSite ? site.lat : ev.lat, lon: atSite ? site.lon : ev.lon,
-        dx: atSite ? 28 * Math.cos(a) : 0, dy: atSite ? 28 * Math.sin(a) : 0, key: `${site.id}:${r.source}`, sel: `source|${site.id}|${r.source}`,
+      // shape = source (marks.js glyph), colour and badge border = state, rounded square = simulated
+      marks.push({ cls: `mk mk-ic st-${r.status} c-${r.status}${r.simulated ? ' sim' : ''}`, icon: tsSvg(r.source), lat: atSite ? site.lat : ev.lat, lon: atSite ? site.lon : ev.lon,
+        dx: atSite ? 36 * Math.cos(a) : 0, dy: atSite ? 36 * Math.sin(a) : 0, key: `${site.id}:${r.source}`, sel: `source|${site.id}|${r.source}`,
         tip: [label(r.source), r.status, `${siteName(site.id)} · ${full(ev.time)} UTC`, r.reason, r.simulated ? t('simulated_tag') : ''] });
     });
   }
   for (const v of S.vessels) {
-    marks.push({ cls: 'mk mk-vessel', lat: v.lat, lon: v.lon, key: `${v.site}:maritime`, sel: `source|${v.site}|maritime`,
+    marks.push({ cls: 'mk mk-plain mk-ship', icon: tsSvg('vessel'), lat: v.lat, lon: v.lon, key: `${v.site}:maritime`, sel: `source|${v.site}|maritime`,
       tip: [t('tt_vessel_title'), null, t('tt_detections', { n: v.n }), `${t('tt_pass', { t: v.pass_time || '–' })} · GFW`, v.simulated ? t('simulated_tag') : ''] });
   }
-  for (const a of S.aircraft) { // degraded aircraft from the site's last ADS-B reading: same mark as on Watch; drawn first, under site labels
-    marks.unshift({ cls: 'mk mk-ac bad', lat: a.lat, lon: a.lon, key: `${a.site}:adsb`, sel: `source|${a.site}|adsb`, color: COLOR.alert,
-      tip: [a.flight || t('tt_aircraft_title'), null, t('tt_aircraft', { nic: a.nic ?? '–', nacp: a.nac_p ?? '–', t: hm(a.time) }), `${t('tt_aircraft_title')} · ${siteName(a.site)}`, a.simulated ? t('simulated_tag') : ''] });
+  for (const a of S.aircraft) { // aircraft from the site's last ADS-B reading: anywhere in the reading's radius, not at the site
+    const where = t('tt_aircraft_where', { r: a.radius_nm ?? '–', site: t('site_gen_' + a.site), km: a.dist_km ?? '–' });
+    marks.unshift({ cls: `mk mk-plain mk-plane${a.excluded ? ' excl' : ' bad'}`, icon: tsSvg('aircraft', a.excluded ? 'hollow' : ''), lat: a.lat, lon: a.lon,
+      key: `${a.site}:adsb`, sel: `source|${a.site}|adsb`, color: a.excluded ? COLOR.unknown : COLOR.alert,
+      tip: [a.flight || t('tt_aircraft_title'), null, `${t(a.excluded ? 'tt_aircraft_excl_title' : 'tt_aircraft_title')} · ${where}`,
+        `${t('tt_aircraft', { nic: a.nic ?? '–', nacp: a.nac_p ?? '–', t: hm(a.time) })}. ${t('kind_' + a.kind)}`, a.simulated ? t('simulated_tag') : ''] });
+  }
+  for (const z of S.zones || []) { // area holding the degraded aircraft: a rough hint of where the effect ends, not the jammer
+    marks.unshift({ cls: `mk mk-zone st-${z.status}`, lat: z.lat, lon: z.lon, km: z.radius_km, key: `${z.site}:adsb`, color: COLOR[z.status],
+      tip: [t('map_zone'), z.status, `~${Math.round(z.radius_km)} km · ${siteName(z.site)}`, '', z.simulated ? t('simulated_tag') : ''] });
   }
   const layer = $('#marks');
   layer.textContent = '';
   for (const m of marks) {
     m.el = document.createElement(m.sel ? 'button' : 'span');
     if (m.sel) { m.el.type = 'button'; m.el.dataset.sel = m.sel; }
-    m.el.className = m.cls; m.el.dataset.key = m.key; m.el.style.color = m.color || (m.cls.includes('mk-vessel') ? '' : COLOR[m.tip[1]] || '');
+    m.el.className = m.cls; m.el.dataset.key = m.key; m.el.style.color = m.color || (m.cls.includes('mk-ship') ? '' : COLOR[m.tip[1]] || '');
+    if (m.icon) m.el.innerHTML = m.icon; // static SVG from marks.js, no event data in it
     m.el.setAttribute('aria-label', m.tip.filter(Boolean).join(', ').replace(/,\s*(ok|warning|alert|unknown),/, (x, s) => `, ${stL(s)},`));
     layer.append(m.el);
     if (m.label) { m.labelEl = document.createElement('span'); m.labelEl.className = 'mk-label'; m.labelEl.textContent = m.label; layer.append(m.labelEl); }
@@ -302,10 +329,13 @@ function renderMap() {
   map.marks = marks;
   redrawMap();
   const states = ['ok', 'warning', 'alert', 'unknown'].map((s) => `<span>${lc(s)}${esc(stL(s))}</span>`).join('');
+  const icons = tsLegend([['site', 'lg_site'], ['aircraft', 'map_aircraft', 'bad'], ['aircraft', 'lg_aircraft_excl', 'excl'], ['vessel', 'map_vessel'],
+    ['galileo', 'lg_galileo'], ['egnos', 'lg_egnos'], ['copernicus', 'lg_copernicus'], ['kineis', 'lg_kineis'], ['cams', 'lg_cams'], ['zone', 'map_zone']], t, esc);
   const north = [...S.sites].sort((a, b) => b.lat - a.lat).map((s) => `<span>${esc(siteName(s.id))} <b class="c-${s.status}">${esc(stL(s.status))}</b></span>`).join('');
   setHTML($('#map-foot'), `<div class="legend"><span class="muted">${esc(t('map_sites'))}</span>${north}</div>
-    <div class="legend">${states}${S.vessels.length ? `<span><span class="mk-vessel" style="position:static;display:inline-block;border-radius:50%"></span>${esc(t('map_vessel'))}</span>` : ''}${S.aircraft.length ? `<span><span class="mk-ac bad" style="position:static;display:inline-block;color:${COLOR.alert}"></span>${esc(t('map_aircraft'))}</span>` : ''}</div>
-    <div>${esc(t('map_caption'))}${S.vessels.length ? ' ' + esc(t('map_caption_vessels')) + ' ' + GFW : ''}${S.aircraft.length ? ' ' + esc(t('map_caption_aircraft')) : ''}</div>
+    <div class="legend lg-icons">${icons}</div>
+    <div class="legend">${states}<span class="muted">${esc(t('lg_title'))}</span></div>
+    <div>${esc(t('map_caption'))}${S.vessels.length ? ' ' + esc(t('map_caption_vessels')) + ' ' + GFW : ''}${S.aircraft.length ? ' ' + esc(t('map_caption_aircraft')) : ''}${(S.zones || []).length ? ' ' + esc(t('map_caption_zone')) : ''}</div>
     <div class="attr">${esc(t('map_basemap_esri'))}</div>`);
 }
 
@@ -340,6 +370,7 @@ function zoom(d) {
   if (z === map.z) return;
   const f = 2 ** (z - map.z); map.cx *= f; map.cy *= f; map.z = z; redrawMap();
 }
+tsMapWheel(mapEl, map, redrawMap, 3, 14); // trackpad pinch (ctrl+wheel, Safari gestures), mouse wheel, two-finger pan
 $('#zoom-in').addEventListener('click', () => zoom(1));
 $('#zoom-out').addEventListener('click', () => zoom(-1));
 mapEl.addEventListener('keydown', (e) => {
@@ -559,6 +590,7 @@ function renderDrawer() {
     const s = S.sites.find((x) => x.id === sel.site), r = s?.sources.find((x) => x.source === sel.source);
     if (!r) return drawerGone();
     ({ source: src, status } = r); site = sel.site; sim = r.simulated; reason = r.reason; ev = r.event; planKey = r.plan_key;
+    if (src === 'adsb') extra = charHtml(r.characterization, r.stale);
     fields = [[t('det_since'), full(r.since)], [t('det_age'), age(r.age_s)], [t('det_scope'), scopeText(r)]];
   } else {
     ev = S.events.find((x) => x.file === sel.file && x.line === sel.line);
@@ -574,12 +606,13 @@ function renderDrawer() {
   d.innerHTML = drawerHead(label(src), `${stateCell(status)}<span>${esc(siteName(site))}</span>${sim ? simTag() : ''}${natural ? natTag() : ''}`)
     + plainHtml(S.plain?.sources?.[src]?.[status], natural)
     + `<div class="dr-sec"><h3>${esc(t('det_reason'))}</h3><p class="dr-reason">${esc(reason || '–')}</p>${natural && !S.plain?.natural_cause ? `<p class="plain-nat">${esc(t('natural_note', { kp: det.kp ?? '–' }))}</p>` : ''}</div>`
+    + extra
     + `<div class="dr-sec"><dl class="dl">${fields.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>`
     + (ev ? (keys.length ? `<div class="dr-sec"><h3>${esc(t('det_key'))}</h3><table class="ev"><tbody>${keys.map((k) => `<tr><td>${esc(k)}</td><td>${esc(val(det[k]))}</td></tr>`).join('')}</tbody></table></div>` : '')
       + `<div class="dr-sec"><details><summary>${esc(t('det_json'))}</summary><pre class="json">${esc(JSON.stringify(det, null, 2))}</pre></details></div>`
       : `<div class="dr-sec muted">${esc(t('det_noevent'))}</div>`)
     + (S.limits[src] ? `<div class="dr-sec"><h3>${esc(t('sh_unknown'))}</h3><p class="limits">${esc(S.limits[src])}</p></div>` : '')
-    + `<div class="dr-sec"><h3>${esc(t('det_steps'))}</h3>${status === 'ok' || !planKey ? `<p class="muted">${esc(t('det_steps_ok'))}</p>` : planHtml(planKey)}</div>` + extra;
+    + `<div class="dr-sec"><h3>${esc(t('det_steps'))}</h3>${status === 'ok' || !planKey ? `<p class="muted">${esc(t('det_steps_ok'))}</p>` : planHtml(planKey)}</div>`;
   d.hidden = false;
 }
 function drawerHead(title, sub) {

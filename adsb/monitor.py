@@ -38,12 +38,14 @@ def thresholds() -> dict:
 
 def build_event(site: str, now: dt.datetime, aircraft: list[dict] | None, kp: dict | None, radius_nm: float,
                 data_source: str, simulated: bool, error: str | None = None, error_en: str | None = None,
-                kp_error: str | None = None) -> dict:
+                kp_error: str | None = None, history: list[dict] | None = None) -> dict:
     loc = adsb.SITES[site]
     if aircraft is None:
         s = {"status": "unknown", "reason": error, "reason_en": error_en, "n_aircraft": 0, "n_with_integrity": 0,
              "n_degraded": 0, "share_degraded": None, "possible_natural_cause": False, "degraded_positions": []}
     else:
+        # GPS pierdut / bun înainte / mereu degradat, din instantaneele citirilor anterioare (README, „Cum numărăm”)
+        adsb.mark_history(aircraft, adsb.snapshots_from(history), now)
         s = adsb.summarize(aircraft, kp)
     details = {
         "n_aircraft": s["n_aircraft"],
@@ -56,11 +58,17 @@ def build_event(site: str, now: dt.datetime, aircraft: list[dict] | None, kp: di
         "storm": bool(kp and kp.get("storm")),
         "possible_natural_cause": s["possible_natural_cause"],
         "degraded_positions": s["degraded_positions"],
+        "n_excluded": s.get("n_excluded", 0),
+        "excluded_positions": s.get("excluded_positions", []),
         "thresholds": thresholds(),
         "data_source": data_source,
         "attribution": [adsb.ATTRIBUTION_ADSB, adsb.ATTRIBUTION_KP],
         "reason_en": s["reason_en"],
     }
+    if aircraft is not None:
+        # zona, intensitatea, durata (din citirile anterioare ale locului), indiciul bruiaj/falsificare; README.md
+        details["characterization"] = adsb.characterize(aircraft, history, kp=kp, now=now,
+                                                        center=(loc["lat"], loc["lon"]))
     if s["possible_natural_cause"]:
         details["note"] = "Kp ≥ 5: cauză posibil naturală (furtună geomagnetică); alerta rămâne"
     if kp_error:
@@ -76,15 +84,42 @@ def load_sample(name: str) -> dict:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
+def load_history(out: Path, site: str, now: dt.datetime, radius_nm: float | None = None,
+                 max_lines: int = 2000) -> list[dict]:
+    """Citirile anterioare ale locului din `out` (adsb.jsonl), din ultimele HISTORY_LOOKBACK_H ore, cele vechi primele.
+    Fereastra din care `characterize` scoate durata și tiparul. Fișier lipsă sau linii stricate: ignorate."""
+    try:
+        lines = out.read_text(encoding="utf-8").splitlines()[-max_lines:]
+    except OSError:
+        return []
+    start = now - dt.timedelta(hours=adsb.HISTORY_LOOKBACK_H)
+    hist = []
+    for line in lines:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(e, dict) or e.get("source") != "adsb" or e.get("site") != site:
+            continue
+        r = (e.get("details") or {}).get("radius_nm")
+        if radius_nm and r and abs(r - radius_nm) > 0.25 * radius_nm:
+            continue  # altă rază: alt cerc de avioane
+        t = adsb._ptime(e.get("time"))
+        if t is not None and start <= t < now:
+            hist.append(e)
+    hist.sort(key=lambda e: e["time"])
+    return hist
+
+
 def run_once(site: str, radius_nm: float, sample: str | None = None, now: dt.datetime | None = None,
-             gpsjam: bool = False) -> dict:
+             gpsjam: bool = False, history: list[dict] | None = None) -> dict:
     now = now or dt.datetime.now(dt.timezone.utc)
     loc = adsb.SITES[site]
     if sample:
         data = load_sample(sample)
         aircraft = adsb.parse_point(data["point"])
         kp = adsb.parse_kp(data["kp"])
-        return build_event(site, now, aircraft, kp, radius_nm, f"sample:{sample}", simulated=True)
+        return build_event(site, now, aircraft, kp, radius_nm, f"sample:{sample}", simulated=True, history=history)
 
     kp, kp_error = None, None
     try:
@@ -100,7 +135,8 @@ def run_once(site: str, radius_nm: float, sample: str | None = None, now: dt.dat
         if e.retry_after:
             ev["details"]["retry_after_s"] = e.retry_after
         return ev
-    ev = build_event(site, now, aircraft, kp, radius_nm, "adsb.lol /v2/point", simulated=False, kp_error=kp_error)
+    ev = build_event(site, now, aircraft, kp, radius_nm, "adsb.lol /v2/point", simulated=False, kp_error=kp_error,
+                     history=history)
     if gpsjam:
         yday = (now - dt.timedelta(days=1)).date()
         ev["details"]["gpsjam"] = adsb.gpsjam_region(yday, loc["lat"], loc["lon"], radius_nm * 1.852)
@@ -135,7 +171,9 @@ def main(argv: list[str] | None = None) -> int:
     while True:
         today = dt.datetime.now(dt.timezone.utc).date()
         want_gj = a.gpsjam and last_gpsjam_day != today  # o dată pe zi, nu la fiecare citire
-        ev = run_once(a.site, a.radius_nm, a.sample, gpsjam=want_gj)
+        now = dt.datetime.now(dt.timezone.utc)
+        hist = load_history(a.out, a.site, now, a.radius_nm)  # fereastra: citirile anterioare din același fișier
+        ev = run_once(a.site, a.radius_nm, a.sample, now=now, gpsjam=want_gj, history=hist)
         if want_gj:
             last_gpsjam_day = today
         write(ev, a.out)
@@ -143,6 +181,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{ev['time']} {ev['site']} {ev['status']}: {ev['reason']} "
               f"[avioane {d['n_aircraft']}, cu integritate {d['n_with_integrity']}, degradate {d['n_degraded']}, "
               f"Kp {d['kp']}]")
+        if ev["status"] in ("warning", "alert") and d.get("characterization"):
+            print("  caracterizare: " + adsb.describe(d["characterization"], "ro")["brief"]
+                  + " (tipul de bruiaj nu se vede din ADS-B)")
         if interval is None:
             return 0
         time.sleep(max(interval, d.get("retry_after_s") or 0))

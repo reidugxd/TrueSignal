@@ -238,8 +238,11 @@ Gently rounded rectangles: panels and cards at 10px, plan rows at 8px, seg contr
 
 ### Map marks
 - **Sites:** 30px circles, 22% tinted fill, border style by state (solid ok, dashed warning, dotted alert, thin dashed hollow unknown).
-- **Sources:** 12px dots filled by state form (solid, partial fill, striped, hollow dashed); simulated sources are rounded squares.
-- **Vessels:** 9px violet dots; near-path vessels get a violet ring. Paths are dashed bone, AIS gaps dashed yellow, search areas dashed violet, radius rings dashed focus blue.
+- **Sources:** 22px badges (`web/marks.js`). **The glyph says what it is** (satellite: Galileo/OSNMA; broadcast arcs: EGNOS; framed picture: Copernicus image; envelope: Kineis message; sun: light sensor vs CAMS; aircraft and ship silhouettes for ADS-B and vessels); **colour and border say the state** (solid ok, dashed warning, dotted alert, thin dashed hollow unknown). Simulated sources are rounded-square badges. A legend lists every glyph.
+- **Aircraft:** filled silhouettes, no badge: red for degraded and counted, green for normal (Watch), grey dashed outline for "degraded, not counted" (SIL 0, ADS-B v0/v1, always 0) and for aircraft without integrity.
+- **Vessels:** violet ship silhouettes; near-path vessels get a violet ring. Paths are dashed bone, AIS gaps dashed yellow, search areas dashed violet, radius rings dashed focus blue.
+- **Jamming area (ADS-B characterization):** a large circle in the state colour, dotted for alert, dashed for warning, 6% tint; drawn only for a compact area. It marks where the effect ends, never the jammer.
+- **Zoom:** +/- buttons, keyboard, mouse wheel, and trackpad pinch centred on the cursor (ctrl+wheel; Safari gesture events); two-finger scroll pans. Only over the map: the page scrolls normally elsewhere.
 - **Lit:** a 2px bone outline when the matching row or lane is hovered.
 
 ### Timeline and strip-chart lanes

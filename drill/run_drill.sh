@@ -129,7 +129,7 @@ run "$PY_EGN" egnos/monitor.py --ems "$WORK/egnos_normal.ems" "$WORK/egnos_lost.
 echo "  ADS-B: adsb/monitor.py pe raspunsurile adsb.lol de proba (simulate, fara retea): normal, apoi bruiaj."
 echo "  O citire la 5 min, ca monitorul cu --interval 300: normal T0..T0+25, bruiaj de la T0+29 pana la final."
 run "$PY_DASH" adsb/monitor.py --site "$SITE_PORT" --sample normal --out "$WORK/adsb_normal.jsonl" | tail -1
-run "$PY_DASH" adsb/monitor.py --site "$SITE_PORT" --sample jammed --out "$WORK/adsb_jammed.jsonl" | tail -1
+run "$PY_DASH" adsb/monitor.py --site "$SITE_PORT" --sample jammed --out "$WORK/adsb_jammed.jsonl" | tail -2
 python3 drill/replay.py adsb "$WORK/adsb_normal.jsonl" "$WORK/adsb.jsonl" --t0 "$START" --from 0 --until 25 --every 5
 python3 drill/replay.py adsb "$WORK/adsb_jammed.jsonl" "$WORK/adsb.jsonl" --t0 "$START" --from 29 --until 69 --every 5
 
@@ -181,6 +181,9 @@ done_step 3; pause
 # ---------------------------------------------------------------- pasul 3b (ADS-B, extra)
 say "Pasul 3b · T0+29 min · $SITE_PORT · ADS-B: 8 din 26 avioane din jurul portului raporteaza GNSS degradat (NIC/NACp 0; simulat)"
 echo "  Masuratoarea e reala ca metoda (integritatea raportata de avioane, adsb.lol); aici raspunsul adsb.lol e de proba."
+echo "  Caracterizarea (adsb.characterize): zona avioanelor degradate (unde se termina efectul, nu unde e sursa),"
+echo "  intensitatea (NIC/NACp 0 = pozitie pierduta), durata din citirile anterioare, indiciul bruiaj/falsificare."
+echo "  Tipul de bruiaj (spot/sweep/barrage) nu se vede din ADS-B: cere un senzor la sol."
 adsb_window 28 30
 verdict "$SITE_PORT=alert,$SITE_PORT.adsb=alert,$SITE_PORT.egnos=alert,$SITE_WIND=ok,$SITE_WIND.adsb=absent"
 

@@ -40,8 +40,14 @@ uv pip install --python .venv/bin/python --require-hashes -r requirements.txt   
 | `fetch_point(lat, lon, radius_nm, timeout=10)` | `list[dict]`, câte unul pe avion: `hex, flight, lat, lon, alt_baro, nic, nac_p, seen_pos, degraded` (bool sau `None`), `why` (text scurt). Ridică `adsb.FetchError` (`.status`, `.retry_after`) |
 | `fetch_kp(timeout=10)` | `{"time": "…Z", "kp": float, "storm": bool}`; `storm` = Kp ≥ 5. Ridică `FetchError` |
 | `summarize(aircraft, kp)` | `n_aircraft, n_with_integrity, n_degraded, share_degraded, status, reason, reason_en`, plus `share_degraded_adj, kp, storm, possible_natural_cause, degraded_positions`. `kp` poate fi `None` |
+| `mark_history(aircraft, snapshots, now=None)`, `snapshots_from(history)`, `counted(a)` | „Cum numărăm”: `jam` din istoric; `counted` = avion degradat care intră în status |
+| `characterize(aircraft, history=None, *, kp=None, now=None, center=None, prev=None)` | caracterizarea efectului: `zone`, `intensity`, `duration`, `spoofing`, `hint`, `natural`, `type_known: false`, `type_note`, `snapshot` (vezi „Caracterizarea”) |
+| `pattern(readings, now=None)` | durata și tiparul din citirile unui loc (`[{time, status}]`); îl folosește și dashboard-ul |
+| `describe(characterization, lang)` | textele „Caracterizare” în `ro`/`en`: `lines` (`zone`, `intensity`, `duration`, `hint`, `kp`), `brief`, `type_note` |
 | `gpsjam_region(date, lat, lon, radius_km)` | rezumatul zilei din GPSJam: `available, n_hexes, n_red, n_yellow, aircraft_good, aircraft_bad, worst_hexes` (max. 10). Nu ridică excepții |
 
+`parse_aircraft` păstrează și `alt_geom` (altitudinea GNSS, pentru indiciul de falsificare), `sil`, `version`,
+`gps_ok_before`/`gps_ok_lat`/`gps_ok_lon` (din `gpsOkBefore`/`gpsOkLat`/`gpsOkLon`) și `jam` (vezi „Cum numărăm”).
 `degraded = None` (fără integritate) pentru: avion fără `nic` și fără `nac_p`, poziție MLAT sau TIS-B (`type`
 care nu e `adsb_*`/`adsr_*`: valorile nu vin de la avion), poziție mai veche de 60 s, avion fără poziție.
 
@@ -77,6 +83,59 @@ GNSS-ul avioanelor; contează mai ales furtunile mari (scintilație ionosferică
 
 Pragurile de zonă sunt alese pe GPSJam și pe 2 citiri reale, nu calibrate pe istoric. Sunt constante, ușor de schimbat.
 
+## Cum numărăm avioanele degradate
+
+NIC 0 / NACp 0 nu înseamnă neapărat bruiaj: unele avioane raportează mereu 0 (avionică veche, sursă GPS
+necalificată). Fiecare avion degradat primește `jam` (în `parse_aircraft`, rafinat de `mark_history`):
+
+| `jam` | Când | Se numără? |
+| --- | --- | --- |
+| `gps_lost` | răspunsul adsb.lol are `gpsOkBefore` (+ `gpsOkLat`/`gpsOkLon`): readsb a văzut GPS bun, apoi l-a pierdut. **Semnalul cel mai bun de bruiaj** | da |
+| `was_good` | același avion (`hex`) avea NIC/NACp bune într-o citire anterioară din ultimele 6 h (instantaneele din `details.characterization.snapshot`) | da, chiar cu SIL 0 |
+| `degraded` | degradat acum, fără alt indiciu | da |
+| `avionics` | **SIL 0** (sursă GNSS fără integritate declarată) sau **ADS-B v0/v1** (alt înțeles pentru NIC/NACp) | **nu** |
+| `always` | degradat la toate citirile anterioare: cel puțin 3, pe cel puțin 45 min și 300 km de traseu, niciodată bun | **nu** |
+
+Avioanele nenumărate ies și din numărător, și din numitor (`n_excluded`, `excluded_positions`); motivul spune câte
+au fost excluse. Pe 28.11.2026 la 10:20 UTC, din 144 de avioane în 250 NM: THY5MT avea `gpsOkBefore` (GPS bun până
+la 10:05 UTC, la 41,72° N 28,32° E), THA936 avea NIC/NACp 0 cu SIL 0 (exclus), KAYI0002 era ADS-B v0 (exclus),
+PGT76HP avea NIC/NACp 0 cu SIL 3 (numărat, `degraded`). `gpsOkBefore` apare rar (1 din 144 atunci): când lipsește,
+contează istoricul. „Mereu degradat” cere istoric: la prima rulare `--once`, avionul rămâne `degraded`.
+Proba `jammed` are 4 avioane cu `gpsOkBefore`; proba `normal` are un avion cu NIC 0 și SIL 0, exclus.
+
+## Caracterizarea: unde, cât durează, cât de grav
+
+`monitor.py` pune în `details.characterization` ieșirea lui `adsb.characterize()`, la fiecare citire cu date
+(nu la `unknown` fără răspuns adsb.lol). Ce **nu** spune, explicit: **tipul de bruiaj (spot/sweep/barrage) cere un
+senzor la sol.** Din ADS-B vedem efectul asupra receptoarelor GNSS din avioane, nu semnalul radio. Zona **nu**
+localizează emițătorul (`type_known: false`, `type_note`).
+
+| Parte | Ce calculează | Euristica |
+| --- | --- | --- |
+| `zone` | centrul ponderat al avioanelor degradate (poziție pierdută = 1, ușor degradat = 0,5), raza care le cuprinde (min. 5 km), aria, distanța și direcția față de loc, câte avioane curate sunt în cerc, cel mai apropiat avion curat din afară | doar de la 2 avioane degradate. `compact: false` când în cerc sunt mai multe curate decât degradate: avioane degradate răzlețe, nu o zonă. Arată **unde se termină efectul**, ca indiciu brut |
+| `intensity` | ponderea, `n_lost` (NACp 0 și NIC 0: poziție pierdută), `n_mild` (ușor degradat), `n_integrity_only` (NIC mic, NACp bun: de obicei avionica), NIC/NACp minime și mediane, benzile de altitudine (< 10k, 10–25k, ≥ 25k ft) | `trend` (`low_more`, `high_more`, `flat`) doar cu cel puțin 2 benzi de câte ≥ 2 avioane; diferență ≥ 25 puncte procentuale |
+| `duration` | `pattern`: `new`, `continuous`, `continuous_gaps`, `intermittent`, `ended`, `stale`, `none`, `no_history`; `since`, `run_since`, numărul de citiri, minutele, pauzele | din citirile locului din ultimele 6 h (`monitor.py` le citește din `--out`, adică `data/events/adsb.jsonl`). O perioadă se încheie doar la un `ok` văzut: o pauză fără citiri (> 20 min) nu e „oprit”, e `continuous_gaps`. `since_is_window_start`: „cel puțin din” |
+| `spoofing`, `hint` | salturi de poziție față de citirea anterioară (≤ 15 min; > 20 km și > 1 300 km/h) și altitudine GNSS diferită de cea barometrică cu peste 3 000 ft, **la avioane cu NIC ≥ 7** | `hint`: `jamming` (NIC/NACp prăbușite la majoritatea avioanelor degradate, ≥ 2), `possible_spoofing` (indicii cu NIC bun), `mixed`, `inconclusive`, `none`. Fără citire anterioară apropiată, salturile nu sunt verificate și textul o spune |
+| `natural` | Kp, `storm`, `possible_natural_cause` | ca până acum: cauză posibil naturală, starea nu scade |
+| `snapshot` | `[[hex, lat, lon, nic], …]` ale avioanelor cu integritate | doar pentru salturile de la citirea următoare (~1–4 KB pe linie); dashboard-ul nu-l trimite în pagină |
+
+Toate pragurile sunt constante în `adsb.py` (`RUN_MAX_GAP_MIN`, `JUMP_SPEED_KMH`, `GEOM_BARO_MAX_FT`…), alese
+din bun-simț și din 4 citiri reale, **necalibrate**. Indiciul jamming/spoofing e o euristică, nu o dovadă: un
+spoofing bine făcut, care mută lent poziția, nu sare și păstrează NIC bun, nu se vede. `alt_geom` nu e trimis de
+toate avioanele. La `--once` fără citiri anterioare în fișier, durata e `new` sau `no_history`.
+
+Cu date reale, pe 28.11.2026 la 10:11 UTC (`--once`, 150 NM): `warning`, 2 din 39 de avioane cu NIC/NACp 0, la
+~350 km unul de altul, cu 28 de avioane curate între ele: `zone.compact: false` (răzlețe), durata `intermittent`
+(4 citiri degradate în fișier, despărțite de o pauză; regula de pauză de mai sus a fost scrisă după asta), `hint:
+jamming` (semnătura NIC/NACp 0, nu o zonă). Proba `jammed`: zonă compactă de ~65 km la 129 km NE de terminal,
+8/26 cu poziția pierdută, `jamming`.
+
+```bash
+.venv/bin/python monitor.py --site constanta-terminal --sample jammed --out /tmp/x.jsonl
+# ... alert: GNSS degradat la 8 din 26 avioane (31%) ...
+#   caracterizare: zona ~65 km la 129 km NE · din 10:07 · 8/26 cu GNSS pierdut · compatibil cu bruiajul (tipul de bruiaj nu se vede din ADS-B)
+```
+
 ## Evenimentul
 
 ```json
@@ -94,11 +153,13 @@ Pragurile de zonă sunt alese pe GPSJam și pe 2 citiri reale, nu calibrate pe i
 | `n_aircraft`, `n_with_integrity`, `n_degraded`, `share_degraded` | avioane în rază, câte au integritate validă, câte sunt degradate, ponderea brută |
 | `radius_nm` | raza cererii (mile marine) |
 | `kp`, `kp_time`, `storm`, `possible_natural_cause`, `note`, `kp_error` | Kp-ul planetar NOAA (ultimul interval de 3 ore, `kp_time` = începutul lui) |
-| `degraded_positions` | `[{lat, lon, nic, nac_p, flight}]` pentru avioanele degradate (pentru hartă) |
+| `degraded_positions` | `[{lat, lon, nic, nac_p, flight, kind}]` pentru avioanele degradate numărate (pentru hartă) |
+| `n_excluded`, `excluded_positions` | avioanele degradate nenumărate (SIL 0, ADS-B v0/v1, mereu degradate), cu `kind` |
 | `thresholds` | pragurile folosite |
 | `data_source`, `attribution` | `adsb.lol /v2/point` sau `sample:<nume>`; textele de atribuire |
 | `retry_after_s` | doar la 429: câte secunde cere adsb.lol |
 | `gpsjam` | doar cu `--gpsjam`: rezumatul GPSJam al zilei precedente pentru raza respectivă (o dată pe zi) |
+| `characterization` | zona, intensitatea, durata, indiciul bruiaj/falsificare, Kp (secțiunea „Caracterizarea”) |
 | `simulated` | `true` doar pe datele de probă |
 | `reason_en` | motivul în engleză |
 
@@ -147,6 +208,8 @@ GPSJam agregă date de la ADS-B Exchange și airplanes.live (noi nu apelăm airp
 - **Spoofing-ul bine făcut nu se vede**: un receptor păcălit poate raporta NIC/NACp bune. Prindem mai ales
   bruiajul și spoofing-ul grosolan.
 - **Kp e global, la 3 ore**; nu spune nimic despre ionosfera locală.
+- **Tipul de bruiaj (spot/sweep/barrage) nu se poate afla din ADS-B**: cere un senzor radio la sol. Zona din
+  caracterizare e unde sunt avioanele afectate, deci unde se termină efectul, nu poziția emițătorului.
 - Datele sunt neautentificate: un emițător ADS-B fals poate injecta avioane (cunoscut pentru ADS-B).
 
 ## Rezultat pe date reale (28.11.2026, 08:53 UTC)

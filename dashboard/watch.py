@@ -514,6 +514,8 @@ def build_vessel(mode: str, df, now: datetime, q: str | None, vid: str | None, d
 
 # ---------- tinta: punct sau zona ----------
 _HIST: dict = {}
+_SNAP: dict = {}
+SNAP_MAX = 60  # instantanee pe punct tinute in memorie (o citire noua la ADSB_TTL, deci ~20 min de pagina deschisa)  # pe punct: instantaneul citirii adsb.lol anterioare (pentru salturile de pozitie din characterize)
 _HIST_LOCK = threading.Lock()
 
 
@@ -521,8 +523,9 @@ def _hist_key(lat, lon, r):
     return (round(lat, 3), round(lon, 3), round(r))
 
 
-def _adsb_monitor_series(lat, lon, r, events_dir: Path) -> list[dict]:
-    """Citirile salvate de adsb/monitor.py (data/.../adsb.jsonl) facute in jurul acestui punct, cu raza apropiata."""
+def _adsb_monitor_series(lat, lon, r, events_dir: Path, snaps: list | None = None) -> list[dict]:
+    """Citirile salvate de adsb/monitor.py (data/.../adsb.jsonl) facute in jurul acestui punct, cu raza apropiata.
+    `snaps`, daca e dat, primeste instantaneele pozitiilor (details.characterization.snapshot), pentru adsb.mark_history."""
     p = events_dir / "adsb.jsonl"
     out = []
     try:
@@ -540,6 +543,9 @@ def _adsb_monitor_series(lat, lon, r, events_dir: Path) -> list[dict]:
             continue
         if dist_nm(lat, lon, la, lo) > 5 or (rr and abs(rr - r) > 0.25 * r):
             continue
+        snap = (d.get("characterization") or {}).get("snapshot") if isinstance(d.get("characterization"), dict) else None
+        if snaps is not None and isinstance(snap, dict):
+            snaps.append(snap)
         out.append({"time": e["time"], "status": e.get("status"), "n_aircraft": d.get("n_aircraft"),
                     "n_with_integrity": d.get("n_with_integrity"), "n_degraded": d.get("n_degraded"),
                     "share": d.get("share_degraded"), "kp": d.get("kp"), "from": "monitor",
@@ -554,6 +560,7 @@ def build_point(mode: str, df, now: datetime, events_dir: Path, lat: float, lon:
             "attribution": [a for a in (getattr(ADSB, "ATTRIBUTION_ADSB", ""), getattr(ADSB, "ATTRIBUTION_KP", "")) if a]}
     if ADSB_STUB:
         base["notes"].append("adsb_stub")
+    mon_series = None
     if mode == "live":
         ac, kp = None, None
         try:
@@ -567,6 +574,13 @@ def build_point(mode: str, df, now: datetime, events_dir: Path, lat: float, lon:
             base["errors"].append({"code": "kp", "detail": str(e)[:200]})
         base["kp"] = kp
         if ac is not None:
+            # GPS pierdut / bun inainte / mereu degradat, din instantaneele monitorului si ale paginii (adsb README)
+            mon_snaps: list = []
+            mon_series = _adsb_monitor_series(lat, lon, r, events_dir, mon_snaps)
+            with _HIST_LOCK:
+                own = list(_SNAP.get(_hist_key(lat, lon, r), {}).get("all", []))
+            if hasattr(ADSB, "mark_history"):
+                ADSB.mark_history(ac, mon_snaps + own)
             s = ADSB.summarize(ac, kp)
             base["summary"] = {k: v for k, v in s.items() if k != "degraded_positions"}
             base["aircraft"] = [a for a in ac if a.get("lat") is not None and a.get("lon") is not None]
@@ -579,12 +593,31 @@ def build_point(mode: str, df, now: datetime, events_dir: Path, lat: float, lon:
                 if not h or (parse_t(sample["time"]) - parse_t(h[-1]["time"])).total_seconds() >= ADSB_TTL - 1:
                     h.append(sample)
                     del h[:-HISTORY_MAX]
+            base["_live"] = (ac, kp, sample, hit)
     else:
         base["offline"] = True
         base["notes"].append("offline_mode")
     with _HIST_LOCK:
         mine = list(_HIST.get(_hist_key(lat, lon, r), [])) if mode == "live" else []
-    base["series"] = sorted(_adsb_monitor_series(lat, lon, r, events_dir) + mine, key=lambda x: x["time"])
+    if mon_series is None:
+        mon_series = _adsb_monitor_series(lat, lon, r, events_dir)
+    base["series"] = sorted(mon_series + mine, key=lambda x: x["time"])
+    live = base.pop("_live", None)
+    if live and hasattr(ADSB, "characterize"):
+        # caracterizarea pe datele live: zona, intensitatea, durata din seria punctului, indiciul bruiaj/falsificare
+        ac, kp, sample, hit = live
+        key = _hist_key(lat, lon, r)
+        with _HIST_LOCK:
+            snaps = _SNAP.setdefault(key, {"cur": None, "prev": None, "all": []})
+            prev = snaps["prev"] if hit else snaps["cur"]
+        hist = [x for x in base["series"] if x is not sample]
+        c = ADSB.characterize(ac, hist, kp=kp, now=parse_t(sample["time"]), center=(lat, lon), prev=prev)
+        with _HIST_LOCK:
+            if not hit:
+                snaps["prev"], snaps["cur"] = snaps["cur"], c["snapshot"]
+                snaps["all"].append(c["snapshot"])
+                del snaps["all"][:-SNAP_MAX]
+        base["characterization"] = {k: v for k, v in c.items() if k != "snapshot"}
 
     # evenimentele oricarei surse cu pozitie in raza (cele globale fara pozitie nu sunt „aici”)
     near = []

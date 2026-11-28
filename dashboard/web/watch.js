@@ -277,6 +277,13 @@ function renderHead() {
     else if (errs.length) h += `<div class="th-fresh warn"><b>${esc(t('w_err_label'))}</b><span>${errs.join(' · ')}</span></div>`;
     else h += `<div class="th-fresh"><b>${esc(t('w_adsb_label'))}</b><span>${esc(M.lang === 'ro' ? s.reason : s.reason_en)}. ${esc(t('w_adsb_live', { kp: kp ? full(kp.time).slice(0, 16) : '–' }))}</span></div>`;
     if (D.adsb_stub) h += `<div class="th-fresh warn"><b>${esc(t('w_err_label'))}</b><span>${esc(t('w_adsb_stub'))}</span></div>`;
+    const ch = D.characterization, tx = ch?.text; // adsb.characterize + adsb.describe on the live reading (server)
+    if (tx?.lines?.length) {
+      const deg = (ch.intensity?.n_degraded || 0) > 0;
+      h += `<details class="th-char"${deg ? ' open' : ''}><summary><b>${esc(t('ch_title'))}</b><span>${esc(tx.brief || tx.lines[0].text)}</span></summary>
+        <dl class="dl ch-dl">${tx.lines.map((l) => `<dt>${esc(l.label)}</dt><dd>${esc(l.text)}</dd>`).join('')}</dl>
+        <p class="ch-type">${esc(tx.type_note)} ${esc(t('ch_live_note'))}</p></details>`;
+    }
     h += `<div class="attr-line">${esc(D.attribution.join(' · '))}${D.dark_passes.some((p) => p.positions.length) ? ' · ' + GFW : ''}</div>`;
   } else {
     st = D.status;
@@ -415,7 +422,7 @@ function drawMarks() {
     if (sh.type === 'line' && sh.pts.length > 1) s += `<polyline class="${sh.cls}" points="${sh.pts.map(([a, b]) => scr(a, b).map((v) => v.toFixed(1)).join(',')).join(' ')}"/>`;
     if (sh.type === 'ring') {
       const [x, y] = scr(sh.lat, sh.lon), [, y2] = scr(sh.lat + sh.nm / 60, sh.lon);
-      s += `<circle class="ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${Math.abs(y - y2).toFixed(1)}"/>`;
+      s += `<circle class="${sh.cls || 'ring'}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${Math.abs(y - y2).toFixed(1)}"/>`;
     }
   }
   $('#ov').innerHTML = s;
@@ -423,7 +430,7 @@ function drawMarks() {
 function redrawMap() { if (D) { drawTiles(); drawMarks(); } }
 function renderMap() {
   const marks = [], shapes = [];
-  const mk = (cls, lat, lon, color, tip, key, sel, label) => { if (lat != null && lon != null) marks.push({ cls, lat, lon, color, tip, key, sel, label }); };
+  const mk = (cls, lat, lon, color, tip, key, sel, label, icon) => { if (lat != null && lon != null) marks.push({ cls, lat, lon, color, tip, key, sel, label, icon }); };
   if (D) {
     const site = (s) => mk(`mk mk-site st-${s.status} c-${s.status}`, s.lat, s.lon, COLOR[s.status], [siteName(s.id), s.status, t('tt_site_verdict'), '', ''], 'site:' + s.id, null, siteName(s.id));
     if (D.kind === 'vessel') {
@@ -441,29 +448,35 @@ function renderMap() {
           [r.title, null, `${day(r.time)} UTC · ${r.where}`, r.detail, ''], r.key, r.i);
       }
       for (const x of D.dark_near || []) {
-        mk(`mk mk-vessel${x.near ? ' near' : ''}`, x.lat, x.lon, null, [t('tt_vessel_title'), null, t('w_dark_tip', { nm: fmt(x.dist_nm, 1), t: day(x.nearest_time), h: fmt(x.dt_h, 1) }),
-          `${t('tt_pass', { t: D.dark_passes[0]?.pass_time || '–' })} · GFW`, D.dark_passes[0]?.simulated ? t('simulated_tag') : ''], 'pass:' + D.dark_passes[0]?.pass_time);
+        mk(`mk mk-plain mk-ship${x.near ? ' near' : ''}`, x.lat, x.lon, null, [t('tt_vessel_title'), null, t('w_dark_tip', { nm: fmt(x.dist_nm, 1), t: day(x.nearest_time), h: fmt(x.dt_h, 1) }),
+          `${t('tt_pass', { t: D.dark_passes[0]?.pass_time || '–' })} · GFW`, D.dark_passes[0]?.simulated ? t('simulated_tag') : ''], 'pass:' + D.dark_passes[0]?.pass_time, null, null, tsSvg('vessel'));
       }
     } else if (D.kind === 'point') {
       shapes.push({ type: 'ring', lat: D.lat, lon: D.lon, nm: D.radius_nm });
+      const z = D.characterization?.zone; // area holding the degraded aircraft: where the effect ends, not the jammer
+      if (z && z.compact !== false && ['warning', 'alert'].includes(D.summary?.status)) shapes.push({ type: 'ring', cls: `zone st-${D.summary.status}`, lat: z.lat, lon: z.lon, nm: z.radius_km / 1.852 });
       mk('mk mk-center', D.lat, D.lon, null, [titleOf(cur), null, `${ll(D.lat, D.lon)} · ${D.radius_nm} NM`, '', ''], 'center');
       M.sites.forEach(site);
-      for (const a of D.aircraft) {
-        const st = a.degraded === true ? 'alert' : a.degraded === false ? 'ok' : 'unknown';
-        mk(`mk mk-ac ${a.degraded === true ? 'bad' : a.degraded == null ? 'none' : ''}`, a.lat, a.lon, COLOR[st],
-          [a.flight || a.hex || '–', st, `NIC ${a.nic ?? '–'} · NACp ${a.nac_p ?? '–'} · ${a.alt_baro ?? '–'} ft`, a.why, ''], 'ac:' + a.hex);
+      for (const a of D.aircraft) { // counted degraded: red plane; not counted (SIL 0, v0/v1, always 0): grey dashed outline
+        const excl = a.degraded === true && ['avionics', 'always'].includes(a.jam);
+        const st = excl ? 'unknown' : a.degraded === true ? 'alert' : a.degraded === false ? 'ok' : 'unknown';
+        const cls = excl ? 'excl' : a.degraded === true ? 'bad' : a.degraded == null ? 'small none' : 'small';
+        const where = t('w_ac_where', { km: fmt(distNm(D.lat, D.lon, a.lat, a.lon) * 1.852), r: D.radius_nm });
+        mk(`mk mk-plain mk-plane ${cls}`, a.lat, a.lon, COLOR[st],
+          [a.flight || a.hex || '–', st, `NIC ${a.nic ?? '–'} · NACp ${a.nac_p ?? '–'} · ${a.alt_baro ?? '–'} ft · ${where}`,
+            a.degraded ? `${a.why}. ${t('kind_' + (a.jam || 'degraded'))}` : a.why, ''], 'ac:' + a.hex, null, null, tsSvg('aircraft', excl || a.degraded == null ? 'hollow' : ''));
       }
-      for (const r of R.filter((x) => x.kind === 'event')) mk(`mk mk-src st-${r.st} c-${r.st}${r.sim ? ' sim' : ''}`, r.lat, r.lon, COLOR[r.st], [r.title, r.st, `${full(r.time)} UTC · ${r.where}`, r.detail, r.sim ? t('simulated_tag') : ''], r.key, r.i);
+      for (const r of R.filter((x) => x.kind === 'event')) mk(`mk mk-ic st-${r.st} c-${r.st}${r.sim ? ' sim' : ''}`, r.lat, r.lon, COLOR[r.st], [r.title, r.st, `${full(r.time)} UTC · ${r.where}`, r.detail, r.sim ? t('simulated_tag') : ''], r.key, r.i, null, tsSvg(r.src));
       const p0 = D.dark_passes.find((p) => p.positions.length);
-      for (const x of p0?.positions || []) mk('mk mk-vessel', x.lat, x.lon, null, [t('tt_vessel_title'), null, t('tt_detections', { n: x.n }), `${t('tt_pass', { t: p0.pass_time })} · ${fmt(x.dist_nm, 1)} NM · GFW`, p0.simulated ? t('simulated_tag') : ''], 'pass:' + p0.pass_time);
+      for (const x of p0?.positions || []) mk('mk mk-plain mk-ship', x.lat, x.lon, null, [t('tt_vessel_title'), null, t('tt_detections', { n: x.n }), `${t('tt_pass', { t: p0.pass_time })} · ${fmt(x.dist_nm, 1)} NM · GFW`, p0.simulated ? t('simulated_tag') : ''], 'pass:' + p0.pass_time);
     } else {
       M.sites.filter((s) => s.id === D.site).forEach(site);
       // the box has no GNSS: its position is DEVICE_LAT/DEVICE_LON from .env, carried by every kineis event
       const k = D.kineis[D.kineis.length - 1];
       if (k && k.lat != null) {
         const r = R.find((x) => x.raw === k);
-        mk(`mk mk-src st-${k.status} c-${k.status}${k.simulated ? ' sim' : ''}`, k.lat, k.lon, COLOR[k.status],
-          [t('w_box'), k.status, `${ll(k.lat, k.lon)} · ${t('w_box_pos')}`, k.reason, k.simulated ? t('simulated_tag') : ''], r?.key, r?.i);
+        mk(`mk mk-ic st-${k.status} c-${k.status}${k.simulated ? ' sim' : ''}`, k.lat, k.lon, COLOR[k.status],
+          [t('w_box'), k.status, `${ll(k.lat, k.lon)} · ${t('w_box_pos')}`, k.reason, k.simulated ? t('simulated_tag') : ''], r?.key, r?.i, null, tsSvg('kineis'));
       }
     }
   }
@@ -474,6 +487,7 @@ function renderMap() {
     if (m.sel != null) { m.el.type = 'button'; m.el.dataset.rec = m.sel; }
     m.el.className = m.cls; m.el.dataset.key = m.key;
     if (m.color) m.el.style.color = m.color;
+    if (m.icon) m.el.innerHTML = m.icon; // static SVG from marks.js
     m.el.setAttribute('aria-label', m.tip.filter(Boolean).map((x) => (SEV[x] != null ? stL(x) : x)).join(', '));
     layer.append(m.el);
     if (m.label) { m.labelEl = document.createElement('span'); m.labelEl.className = 'mk-label'; m.labelEl.textContent = m.label; layer.append(m.labelEl); }
@@ -492,8 +506,13 @@ function renderMapFoot() {
       + `<span><svg width="22" height="8"><line x1="0" x2="22" y1="4" y2="4" stroke="#E4E8EC" stroke-dasharray="5 4"/></svg>${esc(t('w_map_path'))}</span><span>${sw('mk-vessel', 'border-radius:50%')}${esc(t('map_vessel'))}</span>`;
     cap = `${esc(t('w_map_cap_vessel'))} ${GFW}`;
   } else if (D.kind === 'point') {
-    leg = `<span>${sw('mk-ac', 'color:#43C59E;border-radius:50%')}${esc(t('w_ac_ok'))}</span><span>${sw('mk-ac bad', 'color:#FF5A4E')}${esc(t('w_ac_bad'))}</span><span>${sw('mk-ac none', 'color:#8A97A6;border-radius:50%')}${esc(t('w_ac_none'))}</span><span>${sw('mk-vessel', 'border-radius:50%')}${esc(t('map_vessel'))}</span>`;
-    cap = esc(t('w_map_cap_point', { r: D.radius_nm }));
+    leg = tsLegend([['site', 'lg_site'], ['aircraft', 'lg_aircraft_ok', 'ok'], ['aircraft', 'map_aircraft', 'bad'], ['aircraft', 'lg_aircraft_excl', 'excl'],
+      ['aircraft', 'lg_aircraft_none', 'none'], ['vessel', 'map_vessel'], ['galileo', 'lg_galileo'], ['egnos', 'lg_egnos'], ['copernicus', 'lg_copernicus'],
+      ['kineis', 'lg_kineis'], ['cams', 'lg_cams'], ['zone', 'map_zone']], t, esc);
+    cap = `${esc(t('w_map_cap_point', { r: D.radius_nm }))} ${esc(t('lg_title'))}`;
+    if (D.characterization?.zone && D.characterization.zone.compact !== false && ['warning', 'alert'].includes(D.summary?.status)) {
+      cap += ' ' + esc(t('map_caption_zone'));
+    }
   } else {
     leg = ['ok', 'warning', 'alert', 'unknown'].map((s) => `<span>${lc(s)}${esc(stL(s))}</span>`).join('');
     cap = esc(t('w_map_cap_site'));
@@ -523,6 +542,7 @@ mapEl.addEventListener('pointerdown', (e) => { if (e.target.closest('.map-zoom')
 window.addEventListener('pointerup', () => { if (map.drag) { map.drag = null; mapEl.classList.remove('drag'); } });
 mapEl.addEventListener('click', (e) => { if (map.moved) { e.stopPropagation(); map.moved = false; } }, true);
 function zoom(d) { const z = Math.min(14, Math.max(2, map.z + d)); if (z === map.z) return; const f = 2 ** (z - map.z); map.cx *= f; map.cy *= f; map.z = z; redrawMap(); }
+tsMapWheel(mapEl, map, redrawMap, 2, 14); // trackpad pinch (ctrl+wheel, Safari gestures), mouse wheel, two-finger pan
 $('#zoom-in').addEventListener('click', () => zoom(1));
 $('#zoom-out').addEventListener('click', () => zoom(-1));
 $('#zoom-fit').addEventListener('click', () => { map.fitted = false; fitMap(); redrawMap(); });
