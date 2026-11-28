@@ -267,6 +267,15 @@ Gently rounded rectangles: panels and cards at 10px, plan rows at 8px, seg contr
 - **Rail:** graphite-top column grouped by target kind under small uppercase heads; each item shows its current light, name, and a muted sub-line; current item on graphite-raised with an inner hairline; remove button appears on hover or focus.
 - **Add form:** seg control for kind, mono inputs on graphite-ground with a strong rule border, placeholder-grey hints, focus-steel focus ring and caret, red border and message when invalid.
 
+### Satellite globe (Sites)
+- **Place:** a card in the right column under the timeline (`web/globe.js`); the map grows to the height of that column. Collapses like the other cards; full screen puts the globe left and the pass table, legend and replay strip in a side column.
+- **Ground:** NASA Blue Marble drawn in luminance only and dimmed (a shader change), on Map Ground; a faint muted atmosphere. The earth carries no hue.
+- **Satellites:** Kineis are Focus Steel round dots (the field box's link, like the box piece tag); Sentinel-1C/1D are Vessel Violet diamonds, a deliberate extension of violet from "vessels and vessel search areas" to "the radar that finds those vessels". Shape and colour both differ. Short fading trails behind each.
+- **Coverage:** a dashed Focus Steel ring at 10° elevation and a dashed bone uplink line for each Kineis satellite that sees one of our places now. Site marks reuse `.mk-site` (state colour and border).
+- **Text:** the pass table is a light-list table; only names, times and angles are mono (`tn()`). The clock over the globe is the real sky; in Drill and the demo modes it also says the site colours follow the page clock.
+- **Replay strip:** passes as Focus Steel bands, the box's transmit window hatched bone and labelled "reception not confirmed"; a dashed steel cursor, like the timeline's "now".
+- **Motion:** slow auto-rotation that stops on interaction and under reduced motion; rendering stops when the card is closed, off screen or the tab is hidden.
+
 ## Do's and Don'ts
 
 ### Do:

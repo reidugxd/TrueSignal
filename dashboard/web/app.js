@@ -156,6 +156,7 @@ function render() {
   // a refresh that rebuilt the focused row puts keyboard focus back on its replacement
   if (focused && document.activeElement === document.body) $(`#${focusedIn} [data-sel="${CSS.escape(focused)}"]`)?.focus();
   markSel(); relight();
+  window.dispatchEvent(new Event('ts:render')); // globe.js follows the sites and the language
 }
 
 // header clock: date (shown from 1680px) + time; the full stamp stays in the title
@@ -415,7 +416,7 @@ $('#map-full').addEventListener('click', () => {
 document.addEventListener('fullscreenchange', () => {
   (document.fullscreenElement || document.body).append(tip);
   setMax(false); $('#card-map').classList.remove('max');
-  if (document.fullscreenElement) { const b = $('#map-full'); b.innerHTML = ICON.exit; b.dataset.tip = 'ui_exit_fullscreen'; b.title = t(b.dataset.tip); b.setAttribute('aria-label', b.title); }
+  if (document.fullscreenElement === $('#card-map')) { const b = $('#map-full'); b.innerHTML = ICON.exit; b.dataset.tip = 'ui_exit_fullscreen'; b.title = t(b.dataset.tip); b.setAttribute('aria-label', b.title); }
 });
 new ResizeObserver(redrawMap).observe(mapEl);
 

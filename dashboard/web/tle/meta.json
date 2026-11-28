@@ -1,0 +1,43 @@
+{
+ "fetched_utc": "2026-11-28T15:03:53Z",
+ "source": "CelesTrak GP (celestrak.org)",
+ "files": {
+  "kineis.txt": {
+   "url": "https://celestrak.org/NORAD/elements/gp.php?NAME=KINEIS&FORMAT=TLE",
+   "satellites": [
+    "KINEIS-1B",
+    "KINEIS-1C",
+    "KINEIS-1D",
+    "KINEIS-1E",
+    "KINEIS-1A",
+    "KINEIS-3C",
+    "KINEIS-3D",
+    "KINEIS-3E",
+    "KINEIS-3A",
+    "KINEIS-3B",
+    "KINEIS-5C",
+    "KINEIS-5D",
+    "KINEIS-5E",
+    "KINEIS-5A",
+    "KINEIS-5B",
+    "KINEIS-2C",
+    "KINEIS-2D",
+    "KINEIS-2E",
+    "KINEIS-2A",
+    "KINEIS-2B",
+    "KINEIS-4E",
+    "KINEIS-4C",
+    "KINEIS-4D",
+    "KINEIS-4A",
+    "KINEIS-4B"
+   ]
+  },
+  "sentinel1.txt": {
+   "url": "https://celestrak.org/NORAD/elements/gp.php?NAME=SENTINEL-1&FORMAT=TLE",
+   "satellites": [
+    "SENTINEL-1C",
+    "SENTINEL-1D"
+   ]
+  }
+ }
+}

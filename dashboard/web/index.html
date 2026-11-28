@@ -39,6 +39,7 @@
         <div class="map-foot" id="map-foot"></div>
       </div>
     </section>
+    <div class="col-r">
     <section class="card" id="card-timeline" data-panel="timeline">
       <div class="card-head"><h2 data-t="sec_timeline">Timeline</h2><span class="hint" data-t="sec_timeline_hint"></span>
         <span class="grow"></span>
@@ -46,6 +47,25 @@
         <button type="button" class="icon-btn collapse" aria-expanded="true"></button></div>
       <div class="card-body"><div id="timeline" class="timeline"></div><div class="legend" id="tl-legend"></div></div>
     </section>
+    <section class="card" id="card-globe" data-panel="globe">
+      <div class="card-head"><h2 data-t="gl_title">Satellites overhead</h2><span class="hint" data-t="gl_hint"></span>
+        <span class="grow"></span>
+        <div class="seg seg-sm" id="gl-mode" role="group"><button type="button" data-glmode="live" data-t="gl_live">Live</button><button type="button" data-glmode="replay" data-t="gl_replay">Replay 28 Nov</button></div>
+        <button type="button" class="icon-btn" id="gl-full" data-tip="ui_fullscreen"></button>
+        <button type="button" class="icon-btn collapse" aria-expanded="true"></button></div>
+      <div class="card-body gl-body">
+        <div class="gl-stage" id="gl-stage">
+          <div class="gl-canvas" id="gl-canvas" tabindex="0"></div>
+          <div class="gl-tools"><span class="gl-clock num" id="gl-clock"></span><button type="button" class="icon-btn" id="gl-home" data-tip="gl_home"></button></div>
+          <p class="gl-msg" id="gl-msg" data-t="gl_loading_globe">Loading the globe…</p>
+        </div>
+        <div class="gl-legend legend" id="gl-legend"></div>
+        <div class="gl-replay" id="gl-replay" hidden></div>
+        <div class="gl-passes" id="gl-passes"></div>
+        <div class="gl-foot" id="gl-foot"></div>
+      </div>
+    </section>
+    </div>
   </div>
   <section class="sites" id="sites" aria-label="Site verdict"></section>
   <section class="card" id="card-active" data-panel="active">
@@ -65,5 +85,7 @@
 <script src="time.js"></script>
 <script src="marks.js"></script>
 <script src="app.js"></script>
+<script src="vendor/globe.gl/globe.gl.min.js"></script>
+<script type="module" src="globe.js"></script>
 </body>
 </html>

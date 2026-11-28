@@ -68,7 +68,7 @@ Trecerea cu mouse-ul peste un rând aprinde marcajul lui pe hartă și banda lui
 
 **Limba.** Comutatorul EN / RO schimbă toate textele (dicționarul din `i18n.py`, cu aceleași chei în ambele limbi; testele verifică și cheile folosite în `web/app.js`) și fișa verdictului exportată. Motivele evenimentelor: în EN se afișează `details.reason_en` dacă există, altfel `reason`; în RO, `reason`. Pașii de răspuns vin din `docs/response-plan.en.md` în EN și din `docs/response-plan.md` în RO; o secțiune lipsă în engleză cade pe cea în română.
 
-**Securitate.** Tot ce vine din evenimente trece prin `esc()` înainte de DOM. Pagina nu încarcă scripturi din afară (Content-Security-Policy: `script-src 'self'`); din rețea vin doar dalele hărții. Fără rețea, harta rămâne fără fundal, restul merge.
+**Securitate.** Tot ce vine din evenimente trece prin `esc()` înainte de DOM. Pagina nu încarcă scripturi din afară (Content-Security-Policy: `script-src 'self'`); din rețea vin doar dalele hărții. Globul cu sateliții folosește doar fișiere locale (`web/vendor/`, `web/tle/`). Fără rețea, harta rămâne fără fundal, restul merge.
 
 ## Date live, reale
 
@@ -81,6 +81,34 @@ Trecerea cu mouse-ul peste un rând aprinde marcajul lui pe hartă și banda lui
 Scriptul pornește tot ce poate rula pe date reale și repornește singur ce se oprește: Galileo OSNMA pe fluxul live galmon (continuu), ADS-B în jurul terminalului Constanța (la 3 minute, din cauza limitei adsb.lol), navele fără AIS din GFW (la o oră; GFW publică oricum cu 3–5 zile întârziere) și reverificarea celui mai nou produs Sentinel-2 T35TPJ descărcat (la 6 ore). Jurnalele stau în `data/live/`. Nu pornește EGNOS (simulat până la aprobarea EDAS), Kineis și CAMS (cer cutia de teren). Pagina cere starea la 5 secunde, deci ce scriu sursele apare singur. Coloana „Ultimul eveniment” arată cât de vechi e fiecare.
 
 **GFW e doar pentru demonstrație.** Datele Global Fishing Watch sunt CC BY-NC 4.0, deci necomerciale. În prototip le folosim legal, cu atribuire și cu nota „sursă doar pentru demonstrație” peste tot unde apar (cardul terminalului, harta, Watch). În produsul comercial, navele fără AIS vin din detecția noastră pe Sentinel-1 (Copernicus), iar urmărirea navelor cere acord cu GFW sau altă sursă. Vezi `docs/licensing.md`.
+
+## Sateliții deasupra: globul 3D
+
+Pe pagina Locuri, în coloana din dreapta, sub cronologie: un glob 3D cu cei 25 de sateliți **Kineis** (puncte oțel: legătura cutiei de teren) și **Sentinel-1C și 1D** (romburi violet: imaginile radar Copernicus din povestea STS; 1A și 1B sunt retrași). Pozițiile se calculează în browser cu SGP4 (`satellite.js`) din TLE-urile CelesTrak, live, o dată pe secundă. Locurile noastre au aceleași marcaje ca pe hartă (culoarea și conturul = verdictul).
+
+![Globul în exercițiu, 1920×1080](docs/screenshots/globe-drill-1920x1080.png)
+
+- **Sub glob**, pentru fiecare loc: satelitul Kineis vizibil acum (peste 10° elevație), până când, și următoarea trecere Kineis („în 5 min: KINEIS-5A, maximum 30°”). Apoi următoarele două treceri Sentinel-1 peste Constanța (peste 10°; dacă fac imagini depinde de planul de achiziție ESA). Asta leagă direct de alarma Kineis din povestea STS.
+- **Cifrele zilei**, calculate la deschidere din TLE pentru București, următoarele 24 h: 100–103 treceri Kineis de cel puțin 10° (după fereastră), pauza mediană 12 min, cea mai lungă 79 min (28.11, 17:10–17:20). Confirmă cifrele lui `reidu` (~102, 11 min, 79 min).
+- **Ceasul de pe glob** e mereu cerul real. În Drill și în modurile demo scrie și „locurile pe ceasul exercițiului / demonstrației”: culorile locurilor urmează ceasul paginii, sateliții nu.
+- **Pe glob:** o urmă scurtă pe orbită (6 min; 7 în reluare) pentru fiecare satelit; pentru sateliții Kineis care văd un loc acum, cercul de acoperire la 10° elevație (raza ~1.850 km la ~650 km altitudine, punctat) și linia punctată loc–satelit. Hover pe satelit: numele, altitudinea, următoarea trecere peste loc.
+- **Reluare 28 nov.:** evenimentul real, 11:20–12:30 ora României, de 60 de ori mai repede, cu Pornește/Pauză și derulare pe bandă (clic sau tragere). Trecerile peste București sunt calculate din TLE și ies exact ca în jurnal: 3E 11:26–11:34, 3D 11:52–12:01, 3C 12:03–12:12, 3B 12:16–12:25 la 89° (plus 2C, 11:37–11:40, la 12°). Banda „cutia a transmis (+TX=0), recepția neconfirmată” acoperă 11:26–12:25; nu avem ora fiecărui mesaj, deci nu desenăm mesaje individuale.
+- **Interacțiune:** globul se rotește încet (oprit la `prefers-reduced-motion`), se trage și se mărește; se oprește la prima atingere și repornește după 30 s. Butonul cu ținta îl centrează pe Marea Neagră. Panoul se restrânge ca celelalte și are vedere pe tot ecranul (globul în stânga, tabelul în dreapta).
+- **Linkuri directe** (pentru pitch): `/?mode=drill#globe=replay@12:18,full` (reluarea oprită la 12:18, pe tot ecranul), `/?mode=live#globe=live,full`.
+- **Bugetul:** randarea se oprește când tab-ul e ascuns, când panoul e restrâns sau nu e pe ecran. Live: o actualizare pe secundă, urmele refăcute la 5 s; reluarea: 10 pe secundă. Calculul trecerilor (24 h, 25 de sateliți, 4 locuri) durează ~0,2 s, un satelit pe rând, fără să blocheze pagina.
+
+![Reluarea din 28 noiembrie pe tot ecranul, 1920×1080](docs/screenshots/globe-replay-full-1920x1080.png)
+
+**TLE-uri.** Copia locală stă în `web/tle/` (`kineis.txt`, `sentinel1.txt`, `meta.json`) și intră în git, ca pe scenă, fără rețea, să meargă. Reîmprospătarea, o dată pe zi:
+
+```bash
+dashboard/.venv/bin/python dashboard/tle.py          # doar dacă are peste 20 h
+dashboard/.venv/bin/python dashboard/tle.py --force
+```
+
+Scriptul verifică suma de control a fiecărei linii și numărul de sateliți; un răspuns greșit nu suprascrie copia bună. `./scripts/live.sh` nu îl pornește încă (scriptul rula când s-a construit globul și nu l-am modificat). Sub glob se vede când au fost aduse și cât de vechi sunt elementele; peste 3 zile apare un avertisment.
+
+**Fișiere locale, fără CDN.** `web/vendor/`: globe.gl 2.46.2 (cu three.js r185 inclus), satellite.js 7.2.0 și textura NASA Blue Marble (noiembrie 2004, 4096×2048), cu licențele și sursa, versiunea și hash-ul verificat în `web/vendor/README.md`. Pământul e desenat doar în luminanță (fără nuanță), ca fundalul să rămână neutru. Atribuirea (CelesTrak, NASA, ESA/Copernicus) e sub glob. CSP-ul nu s-a schimbat: nu e nevoie de `blob:` sau `worker-src`.
 
 ## Watch: o țintă urmărită în timp
 
@@ -172,6 +200,7 @@ Pagina cere `/api/state` la fiecare 5 s. Watch cere `/api/watch/meta` la 5 s, ia
 
 - `server.py`: serverul (biblioteca standard, plus pandas, deja instalat): pagina din `web/`, `/api/state`, `/api/sheet`, `/api/report` (prin `report/nis2.py`) și textele din `docs/plain-language.json` (recitite când se schimbă fișierul). Doar `127.0.0.1`.
 - `web/index.html`, `web/style.css`, `web/app.js`: pagina, fără framework, fără pas de build, fără biblioteci externe (harta e desenată de `app.js` din dale).
+- `web/globe.js` (modul ES): globul cu sateliții (globe.gl + satellite.js din `web/vendor/`, TLE din `web/tle/`); `tle.py`: reîmprospătarea TLE-urilor de pe CelesTrak.
 - `i18n.py`: textele în engleză și română și `event_reason()` (motivul în limba aleasă).
 - `verdict.py`: verdictul pe loc, locurile (`SITE_INFO`), limitele de vechime implicite, corelarea între surse (`correlate`) și fișa verdictului.
 - `events.py`: citirea și validarea liniilor.
@@ -184,5 +213,6 @@ Pagina cere `/api/state` la fiecare 5 s. Watch cere `/api/watch/meta` la 5 s, ia
 - `run.sh`: pornirea, cu crearea mediului la nevoie.
 - `mock/`: date de probă (motivele valide au și `details.reason_en`). `mock/adsb.jsonl`: o citire `ok` și una `warning` cu Kp 5,67 (furtună), făcute din `contracts/samples/adsb.jsonl`.
 - `docs/screenshots/`: iconițele hărții: `html-drill-map-icons-ro.png`, `watch-point-live-icons-1440x900-ro.png` (date reale, 28.11.2026 10:24 UTC). Caracterizarea ADS-B: `html-drill-adsb-characterization-1440x900.png` (EN) și `-ro.png` (panoul sursei), `html-drill-map-icons-ro.png` (harta cu cercul zonei). `html-drill-adsb-details-1440x900.png` (panoul ADS-B, cu „In plain words” deasupra detaliilor), `html-drill-incident-plain-1440x900-ro.png` (incidentul GNSS cu 4 surse, în română), `html-mock-adsb-natural-1440x900-ro.png` (ADS-B `warning` cu Kp 5,67: cauză posibil naturală); `html-drill-1920x1080.png` și `html-drill-full-1440.png` sunt refăcute cu ADS-B și butoanele NIS2. Celelalte `html-*` sunt pagina nouă: drill la sfârșitul exercițiului (1920×1080, 1440×900, 390×844, pagina întreagă, EN și RO), panoul de detalii al unei surse și al incidentului, mock (EN și RO) și live. `watch-*` sunt pagina Watch: nava MSC GRETA III pe date reale GFW (EN, RO, 390×844), portul Constanța cu rază de 150 NM pe ADS-B live și în drill, cutia de teren în drill (1920×1080 EN, 1440×900 RO).
+- `docs/screenshots/globe-*`: globul cu sateliții: `globe-drill-1920x1080.png` (pagina în exercițiu), `globe-drill-card-1440-ro.png` și `globe-live-card-1440.png` (panoul la 1440), `globe-drill-full-1440x900-ro.png` (pe tot ecranul, cerul live în exercițiu), `globe-replay-full-1920x1080.png` (reluarea din 28.11 la 12:18).
 - `docs/screenshots/story-*`: pagina `/story`, pașii 1–4 pentru ambele cazuri la 1920×1080 (EN), plus `story-wind-step3-1440x900-ro.png` și `story-cargo-step3-1440x900-ro.png`. `html-wind-1440x900.png` și `html-cargo-1440x900.png`: pagina principală în modurile poveștilor (cu eticheta piesei pe fiecare sursă). `watch-site-cargo-1440x900.png`: grâul (`cargo-1`) pe Watch.
 - `PRODUCT.md`, `.impeccable/`: contextul de design (machetele celor trei direcții, direcția aleasă).
