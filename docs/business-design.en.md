@@ -16,7 +16,7 @@ value used only to make the model run; the team replaces it. **[team score]** is
 | 3. Problem | The highest-scoring problems are linked: "I don't know whether my site is being jammed right now" and "I must prove to NIS2 auditors what I checked and when". **Focus, on a mentor's advice: one attack vector, GNSS jamming.** Spoofing and signal replay come after. |
 | 4. Product | **Repositioned (28 Nov, evening):** the product is a **network of GNSS sensors at customers' sites**: a receiver with Galileo OSNMA authentication and interference monitoring, plus the Kineis field box where there is no network or as a second path. Our analysis layer sits on top. The customer learns in under a minute [target] that *their* GNSS is jammed or spoofed, which systems are affected and what to do, with the NIS2 report and evidence attached. **Public data** (ADS-B, OSNMA via galmon, Copernicus, GFW) is the free tier, the regional context and today's proof of concept. The sensors **do not exist yet**. |
 | 5. Business | **One product, two revenue lines:** a monthly subscription per site (energy, terminals) and a fee per container or voyage (cargo); plus a free tier on public data and integration. 37/70 on the 7 questions. The 3-year forecast reaches 14 sites, 1,000 container-voyages and about €180,000 a year in 2029; break-even is about 19–20 paid sites [assumption]. |
-| 6. Pitch | The playbook's 10 slides, told through two characters: Mihai, the wind-farm dispatcher, and Ana, the cargo owner, each "without / with TrueSignal"; hook: the BSI 2022 case; demo: Mihai's night (Dobrogea drill) plus the port jamming incident: [`pitch-proposal.md`](pitch-proposal.md). |
+| 6. Pitch | The playbook's 10 slides, told through two characters: Mihai, the wind-farm dispatcher, and Ana, the cargo owner, each "without / with TrueSignal"; hook: the BSI 2022 case; demo: the `/story` page, built on simulated data: Mihai's night (slide 4) and Ana's container (slide 5), four steps each, plus the port jamming incident: [`pitch-proposal.md`](pitch-proposal.md). |
 | Gaps | Small team. No customer interviews yet. The sensor is not built. The price is a calculation value. GFW and galmon need an agreement or a replacement ([`licensing.md`](licensing.md)). |
 
 ## Step 1: Team
@@ -58,7 +58,7 @@ depends on.
 | --- | --- | --- | --- | --- |
 | Market value | 4: 40–80 sites in Dobrogea [assumption, from strategy] | 3: size **unknown** (reefer and tanker voyages from Constanța not found); 18.5 Mt of grain in Jan–Oct 2026 (Baird Maritime) | 3: 20–45 sites [assumption] | 3: few sites, budget |
 | Market access | 4: NIS2 Annex I 1(a), CER; official precedent (BSI 2022) | 3: container trackers exist (strong on tracking, weak on authentication and evidence); insurers as channel [assumption] | 4: NIS2 Annex I 2(c); one port | 2: long procurement |
-| Our expertise | 4: **the demo runs** (Dobrogea drill), Kineis box | 2: pieces exist, **no demo** | 3: port jamming demo | 2: no sales contacts |
+| Our expertise | 4: **the demo runs** (Dobrogea drill), Kineis box | 2: pieces exist; **demo runs on simulated data** (`/story?case=cargo`) | 3: port jamming demo | 2: no sales contacts |
 | **Total /15** | **12** | **8** | **10** | **7** |
 
 **Decision (after the second mentor conversation):** energy is the first revenue line (demo runs, NIS2 obligation, official precedent);

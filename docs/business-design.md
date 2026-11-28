@@ -20,7 +20,7 @@ Versiunea în engleză, condensată: [`business-design.en.md`](business-design.e
 | 3. Problema | Scorul cel mai mare îl au două probleme legate: „nu știu dacă locul meu e bruiat acum” și „trebuie să dovedesc la NIS2 ce am verificat și când”. **Focusul, la sfatul unui mentor: un singur vector de atac, bruiajul GNSS.** Falsificarea și retransmiterea vin după. |
 | 4. Produsul | **Repoziționat (28.11, seara):** produsul e o **rețea de senzori GNSS la locurile clienților**: un receptor cu autentificare Galileo OSNMA și monitorizare de interferență, plus cutia de teren Kineis unde nu e rețea sau ca a doua cale. Peste ele, stratul nostru de analiză. Clientul află în sub un minut [țintă] că GNSS-ul de la el e bruiat sau falsificat, ce sisteme îi sunt afectate și ce face, cu raportul NIS2 și dovezile atașate. **Datele publice** (ADS-B, OSNMA prin galmon, Copernicus, GFW) sunt nivelul gratuit, contextul regional și dovada de concept de azi. Senzorii **nu există încă**. |
 | 5. Business | **Un produs, două linii de venit:** abonament lunar pe loc (energie, terminale) și plată pe container sau pe voiaj (marfă); plus nivel gratuit pe date publice și integrare. Scor 37/70 la cele 7 întrebări (costurile de schimbare și protecția cresc prin senzori și efectul de rețea; încasarea și costurile scad). Prognoza pe 3 ani ajunge la 14 locuri, 1.000 de container-voiaje și circa 180.000 € pe an în 2029; pragul de rentabilitate e la circa 19–20 de locuri plătite [ipoteză]. |
-| 6. Pitch | Cele 10 slide-uri ale playbook-ului, construite pe două povești: Mihai, dispecerul parcului eolian, și Ana, proprietara mărfii, fiecare „fără / cu TrueSignal”; cârligul e cazul BSI din 2022; demo-ul e noaptea lui Mihai (exercițiul Dobrogea) plus incidentul de bruiaj din port. Detaliile sunt în [`pitch-proposal.md`](pitch-proposal.md). |
+| 6. Pitch | Cele 10 slide-uri ale playbook-ului, construite pe două povești: Mihai, dispecerul parcului eolian, și Ana, proprietara mărfii, fiecare „fără / cu TrueSignal”; cârligul e cazul BSI din 2022; demo-ul e pagina `/story`, construită pe date simulate: noaptea lui Mihai (slide-ul 4) și containerul Anei (slide-ul 5), câte 4 pași, plus incidentul de bruiaj din port. Detaliile sunt în [`pitch-proposal.md`](pitch-proposal.md). |
 | Goluri | Echipa e mică. Nu am vorbit încă cu niciun client. Senzorul nu e construit. Prețul e o valoare de calcul, nu un preț validat. Licențele: GFW și galmon cer acord sau înlocuire ([`licensing.md`](licensing.md)). |
 
 ---
@@ -130,7 +130,7 @@ Note de la 1 (slab) la 5 (bun) [scor al echipei]. Numărul de locuri e intervalu
 | Notă valoare | 4 | 3 | 3 | 3 |
 | **Accesul la piață** | NIS2 (anexa I, 1(a)), CER; contractori de mentenanță ca și canal [ipoteză]; precedent oficial (BSI 2022) | trackere de containere existente (concurență puternică pe urmărire, slabă pe autentificare și dovadă); canal prin asigurători [ipoteză] | NIS2 (anexa I, 2(c)); un singur port | achiziții publice lungi; Techcelerator, apoi DIANA |
 | Notă acces | 4 | 3 | 4 | 2 |
-| **Expertiza noastră** | **demo-ul există** (exercițiul Dobrogea); cutia Kineis | piesele există (mesaj semnat, OSNMA, Sentinel-1 prin GFW); **demo-ul nu** | demo pe terminalul Constanța (bruiaj) | aceeași platformă; fără contacte de vânzare |
+| **Expertiza noastră** | **demo-ul există** (exercițiul Dobrogea); cutia Kineis | piesele există (mesaj semnat, OSNMA, Sentinel-1 prin GFW); **demo-ul rulează pe date simulate** (`/story?case=cargo`) | demo pe terminalul Constanța (bruiaj) | aceeași platformă; fără contacte de vânzare |
 | Notă expertiză | 4 | 2 | 3 | 2 |
 | **Total (din 15)** | **12** | **8** | **10** | **7** |
 
@@ -451,7 +451,7 @@ cereale. **Bugetele lor nu sunt publice**; nu le estimăm.
 | I12 | Nivelul gratuit | 0 € venit; sursa întâlnirilor din pâlnie | „întâlnirile” din tabel includ operatorii veniți din nivelul gratuit. Neconfirmat |
 | I13 | Integrarea | 0 € în prognoză | n-avem un preț. Un plus posibil |
 | C1 | Prețul pe container-voiaj (marfă) | **60 €** [valoare de calcul, fără reper public]; sensibilitate 30 și 100 € | ales doar ca să meargă modelul; de validat cu un proprietar de marfă și un asigurător |
-| C2 | Volumul de marfă | 2028: un client pilot, 100 de container-voiaje; 2029: 2 clienți, 1.000 de container-voiaje | fără sursă; începe după energie, fiindcă demo-ul de marfă nu există |
+| C2 | Volumul de marfă | 2028: un client pilot, 100 de container-voiaje; 2029: 2 clienți, 1.000 de container-voiaje | fără sursă; începe după energie: piloții de energie au deja obligația NIS2, iar demo-ul de marfă rulează doar pe date simulate |
 | C3 | Costul unei cutii mobile | 500 € [ipoteză de lucru, fără sursă]; 20 de cutii în 2028, 100 în 2029, refolosite între voiaje | prețurile trackerelor și ale conectivității Kinéis nu sunt publice |
 
 **Pâlnia și locurile**
