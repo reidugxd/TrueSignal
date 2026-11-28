@@ -45,6 +45,25 @@ python3 bridge/simulate.py demo | python3 bridge/decoder.py stdin --state data/b
 Scrie 4 `ok` și 2 `alert` (unul modificat, unul repetat), marcate `simulated`. Se poate rula de mai multe ori: simulatorul continuă contorul din `bridge-state-sim.json`.
 `simulate.py demo --start 2026-11-28T10:00:00Z` fixează ora primului mesaj, apoi câte un mesaj la 10 minute.
 
+## Citirea automată de pe platformă (Verhaert Connect)
+
+Convertorul ABCL de pe platformă pune toți cei 23 de octeți în valoarea `raw` (tip `hexstring`). `att_source.py` citește valoarea prin API, la fiecare 20 de secunde, și o trimite în decodor. Fiecare mesaj intră o singură dată, chiar după o repornire (`data/bridge-att-seen.json`).
+
+În `.env` (secrete, nu în git sau chat):
+
+```text
+ATT_DEVICE_ID=...   # din adresa paginii dispozitivului: .../device/<ID>
+ATT_TOKEN=...       # DEVICE SETTINGS > Authentication > Device Token
+ATT_API_URL=...     # opțional; implicit https://api.allthingstalk.io
+```
+
+```bash
+python3 bridge/decoder.py att --site dobrogea-wind          # rulează continuu
+python3 bridge/decoder.py att --once --site dobrogea-wind   # o singură citire
+```
+
+Ora evenimentului e ora la care platforma a primit mesajul. Nu e semnată, deci evenimentul are `time_unsigned: true`. Netestat încă pe platforma reală: adresa API pentru spațiul Verhaert poate fi alta decât `api.allthingstalk.io`.
+
 ## Starea și cheia
 
 - Starea (`data/bridge-state.json`) ține ultimul contor acceptat și amprenta cheii, nu cheia.

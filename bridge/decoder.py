@@ -7,6 +7,7 @@ Intrări:
   python bridge/decoder.py hex 0A0B...            un singur mesaj
   python bridge/decoder.py stdin                   câte un mesaj pe linie: hex sau JSON {"raw": "...", "time": "...", "simulated": true}
   python bridge/decoder.py serial /dev/cu.usbserial-XXXX   citește ce tipărește placa pe USB (test fără satelit)
+  python bridge/decoder.py att                     citește singur valoarea `raw` de pe platforma Verhaert (vezi att_source.py)
 
 Opțiuni: --events FIȘIER, --state FIȘIER, --site LOC (implicit DEVICE_SITE din .env), de exemplu dobrogea-wind.
 Mesajele simulate folosesc o stare separată: --state data/bridge-state-sim.json.
@@ -276,11 +277,13 @@ def run_serial(decoder: Decoder, port: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("mode", choices=["hex", "stdin", "serial"])
+    parser.add_argument("mode", choices=["hex", "stdin", "serial", "att"])
     parser.add_argument("value", nargs="?", help="mesajul hex (hex) sau portul (serial)")
     parser.add_argument("--events", type=Path, default=DEFAULT_EVENTS)
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
     parser.add_argument("--site", default=None, help="locul monitorizat (implicit DEVICE_SITE din .env)")
+    parser.add_argument("--interval", type=float, default=20, help="att: secunde între citiri")
+    parser.add_argument("--once", action="store_true", help="att: o singură citire, apoi ieșire")
     args = parser.parse_args(argv)
 
     load_env()
@@ -297,6 +300,21 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("dă mesajul hex")
         event = decoder.handle(args.value)
         return 0 if event is None or event["status"] in ("ok", "warning") else 1
+    if args.mode == "att":
+        import att_source
+        seen = att_source.SeenAt(args.state.with_name("bridge-att-seen.json"))
+        try:
+            att_source.config()
+        except att_source.AttError as exc:
+            sys.exit(f"EROARE: {exc}")
+        print("Citesc de pe platformă. Ctrl+C ca să ieși.", flush=True)
+        try:
+            # Ora vine de la platformă (momentul primirii), nu de la placă: decodorul o marchează nesemnată.
+            att_source.poll(lambda raw, at: decoder.handle(raw, time=att_source.normalize_time(at)),
+                            seen, args.interval, args.once)
+        except KeyboardInterrupt:
+            pass
+        return 0
     if args.mode == "serial":
         if not args.value:
             parser.error("dă portul serial, de exemplu /dev/cu.usbserial-XXXX")

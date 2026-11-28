@@ -222,6 +222,80 @@ class DecoderTest(unittest.TestCase):
         self.assertEqual(decoder.SERIAL_LINE.search(text).group(1), hexpay)
 
 
+class AttSourceTest(unittest.TestCase):
+    """Citirea de pe platformă: un server HTTP fals, local, în locul API-ului AllThingsTalk."""
+
+    def setUp(self):
+        import http.server, threading
+        import att_source
+        self.att = att_source
+        self.tmp = Path(tempfile.mkdtemp())
+        self.state = {"value": None, "at": None, "status": 200, "auth": None}
+        test = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                test.state["auth"] = self.headers.get("Authorization")
+                if test.state["status"] != 200:
+                    self.send_response(test.state["status"]); self.end_headers(); return
+                body = json.dumps([
+                    {"name": "light", "state": {"value": 10, "at": "2026-11-28T10:00:00Z"}},
+                    {"name": "raw", "state": {"value": test.state["value"], "at": test.state["at"]}},
+                ]).encode()
+                self.send_response(200); self.send_header("Content-Type", "application/json")
+                self.end_headers(); self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        self.server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.api = f"http://127.0.0.1:{self.server.server_port}"
+
+    def tearDown(self):
+        self.server.shutdown()
+        shutil.rmtree(self.tmp)
+
+    def fetch(self):
+        return self.att.fetch_raw(self.api, "dev1", "tok-test")
+
+    def test_reads_raw_with_bearer_token(self):
+        self.state.update(value="AB" * 23, at="2026-11-28T10:01:02.345Z")
+        self.assertEqual(self.fetch(), ("AB" * 23, "2026-11-28T10:01:02.345Z"))
+        self.assertEqual(self.state["auth"], "Bearer tok-test")
+
+    def test_no_value_yet(self):
+        self.assertIsNone(self.fetch())
+
+    def test_http_error_is_reported(self):
+        self.state["status"] = 401
+        with self.assertRaises(self.att.AttError):
+            self.fetch()
+
+    def test_same_message_sent_to_decoder_once_even_after_restart(self):
+        dec = decoder.Decoder(KEY, self.tmp / "s.json", self.tmp / "k.jsonl")
+        msg = sample(5).hex().upper()
+        self.state.update(value=msg, at="2026-11-28T10:00:00Z")
+        handled = []
+        seen = self.att.SeenAt(self.tmp / "seen.json")
+        h = lambda raw, at: handled.append(dec.handle(raw, time=self.att.normalize_time(at)))
+        for _ in range(3):
+            self.att.poll(h, seen, once=True, fetch=self.fetch)
+        seen2 = self.att.SeenAt(self.tmp / "seen.json")
+        self.att.poll(h, seen2, once=True, fetch=self.fetch)
+        self.assertEqual(len(handled), 1)
+        self.assertEqual(handled[0]["status"], "ok")
+        self.assertTrue(handled[0]["details"]["time_unsigned"])
+        self.state.update(value=sample(6).hex(), at="2026-11-28T10:05:00Z")
+        self.att.poll(h, seen2, once=True, fetch=self.fetch)
+        self.assertEqual([e["status"] for e in handled], ["ok", "ok"])
+
+    def test_normalize_time(self):
+        self.assertEqual(self.att.normalize_time("2026-11-28T10:01:02.345Z"), "2026-11-28T10:01:02Z")
+        self.assertEqual(self.att.normalize_time("2026-11-28T12:01:02+02:00"), "2026-11-28T10:01:02Z")
+        self.assertEqual(self.att.normalize_time("nu e o dată"), "nu e o dată")
+
+
 @unittest.skipUnless(shutil.which("clang") or shutil.which("cc"), "fără compilator C")
 class FirmwareMatchTest(unittest.TestCase):
     """Codul C de pe placă și Python-ul trebuie să dea exact aceiași octeți."""
