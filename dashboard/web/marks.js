@@ -30,7 +30,7 @@ function tsLegend(items, label, esc) {
     else if (kind === 'site-mobile') sw = '<span class="lg-sw lg-site lg-mobile"></span>';
     else if (kind === 'zone') sw = '<span class="lg-sw lg-zone"></span>';
     else if (kind === 'aircraft' || kind === 'vessel') sw = `<span class="lg-sw lg-plain ${cls || ''}">${tsSvg(kind, cls === 'excl' || cls === 'none' ? 'hollow' : '')}</span>`;
-    else sw = `<span class="lg-sw mk-ic st-ok ${cls || ''}" style="color:#E4E8EC">${tsSvg(kind)}</span>`;
+    else sw = `<span class="lg-sw mk-ic st-ok ${cls || ''}" style="color:var(--text)">${tsSvg(kind)}</span>`;
     return `<span class="lg-it">${sw}${esc(label(key))}</span>`;
   }).join('');
 }

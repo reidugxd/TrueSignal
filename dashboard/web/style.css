@@ -1,21 +1,24 @@
-/* TrueSignal: Light List. Night-bridge ink ground; colour only from navigation lights.
+/* TrueSignal: Light List. Graphite ground, neutral greys with no hue; colour only from navigation lights.
    Each state is written AND drawn: steady bar (ok, F G), long flashes (warning, Fl Y),
    quick flashes (alert, Q R), dashed hollow (unknown, Unlit). Unknown is never green. */
 :root {
-  --bg: #0A121B; --top: #08101A; --panel: #0E1823; --raised: #132131; --hover: #16263A; --rule: #1F2E3F; --rule-2: #2A3C50;
-  --text: #E4E8EC; --muted: #93A2B3; --faint: #6B7B8D;
-  --ok: #43C59E; --alert: #FF5A4E; --warn: #F2C14E; --unk: #8A97A6; --vessel: #B79BE0; --focus: #9CC8F0;
-  --alert-tint: #1D1217; --warn-tint: #1B1912;
+  --bg: #111213; --top: #0C0D0E; --panel: #17181A; --raised: #1F2022; --hover: #242528; --rule: #2A2B2E; --rule-2: #3A3C40;
+  --text: #E8E8E5; --muted: #A4A6A9; --faint: #8A8C90;
+  --ok: #5DBE8A; --alert: #EE5F50; --warn: #E6B94F; --unk: #8F9296; --vessel: #B3A3D6; --focus: #C5CDD5;
+  --alert-tint: #231716; --warn-tint: #211E15;
+  --alert-rule: #5E2B26; --warn-rule: #574C2A; --alert-edge: #3B2525; --warn-edge: #383324; --focus-rule: #3F464E;
+  --map: #141516; --map-tint: #808080; --map-tint-a: 1; --land: #1E1F21; --halo: #0A0A0B; --tip: #0F1011; --placeholder: #8E9094;
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --r: 10px; --gap: 20px; --pad: 28px;
   color-scheme: dark;
 }
+
 html { font-size: 15px; }
 @media (min-width: 1800px) { html { font-size: 18px; } } /* projector: secondary text stays >= ~14px */
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
-::selection { background: #2B4A6B; color: #fff; }
+::selection { background: var(--focus-rule); color: var(--text); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 * { scrollbar-color: var(--rule-2) transparent; scrollbar-width: thin; }
 h1, h2, h3, p, dl, dd, ol, ul { margin: 0; }
@@ -45,16 +48,21 @@ code { font-family: var(--mono); font-size: .9em; background: var(--raised); pad
 .seg-sm button { padding: 3px 10px; font-size: .8rem; }
 .overall { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border: 1px solid var(--rule-2); border-radius: 7px; font-weight: 650; white-space: nowrap; }
 .overall .k { color: var(--muted); font-weight: 400; font-size: .87rem; }
-.overall.alert { border-color: #5A2622; background: var(--alert-tint); }
-.overall.warning { border-color: #574A22; background: var(--warn-tint); }
+.overall.alert { border-color: var(--alert-rule); background: var(--alert-tint); }
+.overall.warning { border-color: var(--warn-rule); background: var(--warn-tint); }
 /* page switch in the top bar (Sites / Watch) */
 .pages { display: flex; gap: 2px; border: 1px solid var(--rule-2); border-radius: 7px; padding: 2px; flex: none; }
 .pages a { color: var(--muted); text-decoration: none; padding: 4px 12px; border-radius: 5px; font-size: .87rem; }
 .pages a:hover { color: var(--text); background: var(--hover); }
 .pages a[aria-current="page"] { color: var(--text); background: var(--raised); box-shadow: inset 0 -2px 0 var(--text); }
-@media (max-width: 1250px) { .meta-data { display: none; } }
-@media (max-width: 1560px) { .meta-data { display: none; } } /* the mode switch has five modes since the use-case stories */
-@media (max-width: 900px) { .top { flex-wrap: wrap; height: auto; padding: 10px 16px; gap: 10px 16px; } .brand-sub { display: none; } }
+/* The bar holds five modes since the use-case stories, so it sheds in steps and the clock always shows whole:
+   the time always, the date from 1680px (the title carries the full stamp); the data folder only on very wide screens. */
+.clock-d { display: none; }
+@media (min-width: 1680px) { .clock-d { display: inline; } }
+@media (max-width: 2199px) { .meta-data { display: none; } }
+@media (max-width: 1679px) { .brand-sub { display: none; } }
+@media (max-width: 1439px) { .top { gap: 16px; padding: 0 20px; } .seg button { padding: 6px 10px; } .pages a { padding: 4px 10px; } .overall .k { display: none; } }
+@media (max-width: 1139px) { .top { flex-wrap: wrap; height: auto; padding: 10px 16px; gap: 10px 16px; } }
 
 /* ---------- notices ---------- */
 .notice { display: flex; gap: 10px; align-items: baseline; padding: 8px var(--pad); border-bottom: 1px solid var(--rule); color: var(--muted); font-size: .87rem; }
@@ -79,14 +87,14 @@ main { padding: var(--gap) var(--pad) 48px; display: flex; flex-direction: colum
   padding: 0 5px; border-radius: 3px; margin-left: 7px; vertical-align: 2px; font-weight: 500; white-space: nowrap; }
 .piece-tag { display: inline-block; font-size: .67rem; letter-spacing: .06em; text-transform: uppercase; color: var(--faint);
   border: 1px solid var(--rule-2); padding: 0 5px; border-radius: 3px; margin-left: 7px; vertical-align: 2px; white-space: nowrap; }
-.piece-tag.p-sensor, .piece-tag.p-box, .piece-tag.p-analysis { color: var(--focus); border-color: #2B4A6B; }
+.piece-tag.p-sensor, .piece-tag.p-box, .piece-tag.p-analysis { color: var(--focus); border-color: var(--focus-rule); }
 .tag { font-size: .8rem; padding: 1px 8px; border: 1px solid var(--rule-2); border-radius: 999px; white-space: nowrap; }
 
 /* ---------- site panels: one shared grid ---------- */
 .sites { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: var(--gap); }
 @media (max-width: 640px) { .sites { grid-template-columns: 1fr; } }
 .site { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column; }
-.site.s-alert { border-color: #3A2026; } .site.s-warning { border-color: #3A3421; }
+.site.s-alert { border-color: var(--alert-edge); } .site.s-warning { border-color: var(--warn-edge); }
 .site-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 18px 20px 14px; border-bottom: 1px solid var(--rule); }
 .site-head h2 { font-size: 1.5rem; font-weight: 650; letter-spacing: -.01em; line-height: 1.2; }
 .site-id { color: var(--muted); font-size: .8rem; margin-top: 4px; }
@@ -95,8 +103,8 @@ main { padding: var(--gap) var(--pad) 48px; display: flex; flex-direction: colum
 .verdict-w { font-size: 2.7rem; line-height: 1; font-weight: 750; letter-spacing: .01em; text-transform: uppercase; }
 .verdict-c { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 7px; color: var(--muted); font-size: .8rem; }
 .incident { margin: 14px 20px 2px; padding: 10px 12px; border: 1px solid var(--rule-2); border-radius: 7px; display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; }
-.incident.s-alert { border-color: #5A2622; background: var(--alert-tint); }
-.incident.s-warning { border-color: #574A22; background: var(--warn-tint); }
+.incident.s-alert { border-color: var(--alert-rule); background: var(--alert-tint); }
+.incident.s-warning { border-color: var(--warn-rule); background: var(--warn-tint); }
 .incident-t { font-weight: 650; }
 .incident-k { color: var(--muted); font-size: .8rem; font-weight: 400; }
 .incident-p { color: var(--muted); font-size: .87rem; font-weight: 400; line-height: 1.4; margin-top: 4px; }
@@ -111,8 +119,8 @@ main { padding: var(--gap) var(--pad) 48px; display: flex; flex-direction: colum
 /* NIS2 report draft (degraded sites only): label + one button per stage; edged in the site's state */
 .rep { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .rep-k { color: var(--muted); }
-.rep-alert .btn { border-color: #5A2622; }
-.rep-warning .btn { border-color: #574A22; }
+.rep-alert .btn { border-color: var(--alert-rule); }
+.rep-warning .btn { border-color: var(--warn-rule); }
 .rep + .btns { margin-left: auto; }
 .btn:hover { background: var(--hover); border-color: var(--faint); }
 .incident .btn { margin-left: auto; }
@@ -151,40 +159,40 @@ tr.pick.sel { background: var(--raised); outline: 1px solid var(--rule-2); outli
 .card.closed .collapse svg { transform: rotate(-90deg); }
 
 /* map */
-.map { position: relative; height: 380px; overflow: hidden; background: #0C1826; cursor: grab; touch-action: none; }
+.map { position: relative; height: 380px; overflow: hidden; background: var(--map); cursor: grab; touch-action: none; }
 .map.drag { cursor: grabbing; }
 :fullscreen .map { height: calc(100vh - 47px - 64px); }
 :fullscreen.card { border-radius: 0; overflow: auto; }
 .card.max { position: fixed; inset: 0; z-index: 45; border-radius: 0; overflow: auto; }
 .card.max .map { height: calc(100vh - 47px - 64px); }
 .tiles, .marks { position: absolute; inset: 0; }
-.tiles { isolation: isolate; }
-.tiles::after { content: ""; position: absolute; inset: 0; background: #12345C; mix-blend-mode: color; opacity: .45; pointer-events: none; } /* grey tiles take the night-bridge hue */
-.tiles img { position: absolute; width: 256px; height: 256px; user-select: none; pointer-events: none; }
+.tiles { isolation: isolate; background: var(--map); } /* the blend needs a backdrop, or an empty map (offline, tiles loading) shows the tint itself */
+.tiles::after { content: ""; position: absolute; inset: 0; background: var(--map-tint); mix-blend-mode: color; opacity: var(--map-tint-a); pointer-events: none; } /* tiles go fully grey: the map carries no hue of its own */
+.tiles img { position: absolute; width: 256px; height: 256px; user-select: none; pointer-events: none; filter: brightness(.85); } /* land stays below the panels in weight */
 .mk { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 0; padding: 0; }
 .mk-site { width: 30px; height: 30px; border: 2px solid currentColor; background: color-mix(in srgb, currentColor 22%, transparent); }
 .mk-site.st-alert { border: 3px dotted currentColor; }
 .mk-site.st-warning { border: 3px dashed currentColor; }
 .mk-site.st-unknown { border: 1.5px dashed currentColor; background: transparent; }
-.mk-src { width: 12px; height: 12px; background: currentColor; box-shadow: 0 0 0 2px #0B0F14; }
-.mk-src.st-alert { background: repeating-linear-gradient(90deg, currentColor 0 2px, #0B0F14 2px 4px); }
-.mk-src.st-warning { background: linear-gradient(90deg, currentColor 0 60%, #0B0F14 60%); }
-.mk-src.st-unknown { background: #0B0F14; box-shadow: 0 0 0 2px #0B0F14; outline: 1.5px dashed currentColor; outline-offset: -1.5px; }
+.mk-src { width: 12px; height: 12px; background: currentColor; box-shadow: 0 0 0 2px var(--halo); }
+.mk-src.st-alert { background: repeating-linear-gradient(90deg, currentColor 0 2px, var(--halo) 2px 4px); }
+.mk-src.st-warning { background: linear-gradient(90deg, currentColor 0 60%, var(--halo) 60%); }
+.mk-src.st-unknown { background: var(--halo); box-shadow: 0 0 0 2px var(--halo); outline: 1.5px dashed currentColor; outline-offset: -1.5px; }
 .mk-src.sim { border-radius: 2px; }
-.mk-vessel { width: 9px; height: 9px; background: var(--vessel); box-shadow: 0 0 0 2px #0B0F14; }
+.mk-vessel { width: 9px; height: 9px; background: var(--vessel); box-shadow: 0 0 0 2px var(--halo); }
 /* aircraft (ADS-B): also used by watch.js; degraded = a small square in the alert light */
-.mk-ac { width: 8px; height: 8px; background: currentColor; box-shadow: 0 0 0 1.5px #0B0F14; }
+.mk-ac { width: 8px; height: 8px; background: currentColor; box-shadow: 0 0 0 1.5px var(--halo); }
 .mk-ac.bad { width: 11px; height: 11px; border-radius: 1px; }
 /* source badges (marks.js): glyph = what, colour + border = state, rounded square = simulated */
-.mk-ic { width: 22px; height: 22px; display: grid; place-items: center; color: inherit; background: color-mix(in srgb, currentColor 16%, #0B0F14);
-  border: 1.5px solid currentColor; box-shadow: 0 0 0 2px #0B0F14; }
+.mk-ic { width: 22px; height: 22px; display: grid; place-items: center; color: inherit; background: color-mix(in srgb, currentColor 16%, var(--halo));
+  border: 1.5px solid currentColor; box-shadow: 0 0 0 2px var(--halo); }
 .mk-ic .gl { width: 14px; height: 14px; }
 .mk-ic.st-warning { border: 2px dashed currentColor; }
 .mk-ic.st-alert { border: 2.5px dotted currentColor; }
-.mk-ic.st-unknown { border: 1.5px dashed currentColor; background: #0B0F14; }
+.mk-ic.st-unknown { border: 1.5px dashed currentColor; background: var(--halo); }
 .mk-ic.sim { border-radius: 5px; }
 .mk-plain { width: 16px; height: 16px; display: grid; place-items: center; background: none; border-radius: 0;
-  filter: drop-shadow(0 0 1px #0B0F14) drop-shadow(0 0 1.5px #0B0F14); }
+  filter: drop-shadow(0 0 1px var(--halo)) drop-shadow(0 0 1.5px var(--halo)); }
 .mk-plain .gl { width: 100%; height: 100%; }
 .mk-plane.bad { width: 18px; height: 18px; }
 .mk-plane.small { width: 12px; height: 12px; }
@@ -202,15 +210,15 @@ tr.pick.sel { background: var(--raised); outline: 1px solid var(--rule-2); outli
 /* area holding the degraded aircraft (ADS-B characterization): border style carries state, like site marks */
 .mk-zone { border: 2px dotted currentColor; background: color-mix(in srgb, currentColor 6%, transparent); border-radius: 50%; }
 .mk-zone.st-warning { border-style: dashed; }
-.mk-ac.none { background: #0B0F14; outline: 1.5px dashed currentColor; outline-offset: -1.5px; }
+.mk-ac.none { background: var(--halo); outline: 1.5px dashed currentColor; outline-offset: -1.5px; }
 .mk-label { position: absolute; transform: translate(20px, -50%); font-size: .8rem; font-weight: 600; white-space: nowrap; pointer-events: none;
   text-shadow: 0 0 3px #000, 0 0 6px #000; }
 .mk.lit { outline: 2px solid var(--text); outline-offset: 3px; z-index: 2; }
 .map-zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 4px; }
-.map-zoom .icon-btn { background: rgba(10, 18, 27, .9); border-color: var(--rule-2); color: var(--text); }
+.map-zoom .icon-btn { background: color-mix(in srgb, var(--bg) 90%, transparent); border-color: var(--rule-2); color: var(--text); }
 .map-foot { padding: 10px 16px 12px; font-size: .8rem; color: var(--muted); display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--rule); }
 .map-foot .attr { color: var(--faint); font-size: .8rem; }
-.tip { position: fixed; z-index: 50; max-width: 340px; background: #0B141E; border: 1px solid var(--rule-2); border-radius: 8px; padding: 10px 12px; font-size: .8rem;
+.tip { position: fixed; z-index: 50; max-width: 340px; background: var(--tip); border: 1px solid var(--rule-2); border-radius: 8px; padding: 10px 12px; font-size: .8rem;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .5); pointer-events: none; }
 .tip-h { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; font-size: .87rem; }
 .tip-r { color: var(--muted); margin-top: 3px; }
@@ -299,7 +307,7 @@ pre.json { margin: 8px 0 0; padding: 10px; background: var(--bg); border: 1px so
   .site-head { flex-direction: column; gap: 4px; } .site-head > div:first-child { display: contents; }
   .site-head h2 { order: 1; } .verdict { order: 2; text-align: left; } .site-id { order: 3; } .site-note { order: 4; }
   .verdict-c { justify-content: flex-start; }
-  .incident { flex-direction: column; align-items: stretch; } .incident .btn { margin-left: 0; align-self: flex-start; }
+  .incident { flex-direction: column; align-items: stretch; flex-wrap: nowrap; } .incident .btn { margin-left: 0; align-self: flex-start; }
   .incident .tag { white-space: normal; }
   .src-rows { table-layout: fixed; } .src-rows td, .src-rows th { overflow-wrap: anywhere; }
   .src-rows th:first-child, .src-rows td.st { width: 92px; } .src-rows th:last-child, .src-rows td.age { width: 100px; white-space: normal; }

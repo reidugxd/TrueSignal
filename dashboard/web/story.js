@@ -5,7 +5,8 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const C = { scada: '#93A2B3', box: '#E4E8EC', bone: '#E4E8EC', ok: '#43C59E', warning: '#F2C14E', alert: '#FF5A4E', unknown: '#8A97A6', faint: '#6B7B8D', focus: '#9CC8F0' };
+const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim(); // colours come from the palette in style.css
+const C = { scada: tok('muted'), box: tok('text'), bone: tok('text'), ok: tok('ok'), warning: tok('warn'), alert: tok('alert'), unknown: tok('unk'), faint: tok('faint'), focus: tok('focus'), panel: tok('panel'), map: tok('map') };
 const DOWN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M3 13.5h10"/></svg>';
 
 const params = new URLSearchParams(location.search);
@@ -140,7 +141,7 @@ function drawWind(fig, st) {
     if (show.has('box')) {
       const bx = S.box.filter((p) => p.t <= now);
       g += `<path d="${path(bx, fx, fy, 'mw')}" fill="none" stroke="${C.box}" stroke-width="1.5" opacity=".6"/>`;
-      for (const p of bx) g += `<circle class="pt" cx="${fx(p.t)}" cy="${fy(p.mw)}" r="5" fill="${C.box}" stroke="#0E1823" stroke-width="2"><title>${hm(p.t)} · ${p.mw} MW · ${esc(t('ch_box'))} #${p.counter}</title></circle>`;
+      for (const p of bx) g += `<circle class="pt" cx="${fx(p.t)}" cy="${fy(p.mw)}" r="5" fill="${C.box}" stroke="${C.panel}" stroke-width="2"><title>${hm(p.t)} · ${p.mw} MW · ${esc(t('ch_box'))} #${p.counter}</title></circle>`;
       const lb = bx.at(-1);
       if (lb) g += `<text class="lbl" x="${fx(lb.t) + 8}" y="${fy(lb.mw) + 4}" style="fill:${C.box}">${lb.mw} MW</text>`;
     }
@@ -156,7 +157,7 @@ function drawWind(fig, st) {
     g += `<path d="${path(tp, fx, fy, 'us')}" fill="none" stroke="${C.bone}" stroke-width="2"/>`;
     for (const p of tp.filter((_, i) => i % 3 === 0 || i === tp.length - 1)) g += `<circle class="hit" cx="${fx(p.t)}" cy="${fy(p.us)}" r="8"><title>${hm(p.t)} · ${p.us} µs · ${p.status}</title></circle>`;
     const l = tp.at(-1);
-    if (l) g += `<circle cx="${fx(l.t)}" cy="${fy(l.us)}" r="5" fill="${C[l.status]}" stroke="#0E1823" stroke-width="2"/><text class="lbl" x="${fx(l.t) + 9}" y="${fy(l.us) + 4}">${Math.abs(l.us) < 1 ? l.us.toFixed(2) : l.us.toFixed(1)} µs</text>`;
+    if (l) g += `<circle cx="${fx(l.t)}" cy="${fy(l.us)}" r="5" fill="${C[l.status]}" stroke="${C.panel}" stroke-width="2"/><text class="lbl" x="${fx(l.t) + 9}" y="${fy(l.us) + 4}">${Math.abs(l.us) < 1 ? l.us.toFixed(2) : l.us.toFixed(1)} µs</text>`;
     return g;
   } });
 }
@@ -199,7 +200,7 @@ function drawCargo(fig, st) {
       g += `<path d="${path(sg, fx, fy, 'temp')}" fill="none" stroke="${C.box}" stroke-width="2"/>`;
       for (const p of sg) g += `<circle class="hit" cx="${fx(p.t)}" cy="${fy(p.temp)}" r="7"><title>${hm(p.t)} · ${p.temp} °C · ${p.door} · OSNMA ${p.osnma}</title></circle>`;
       const l = sg.at(-1);
-      if (l) g += `<circle cx="${fx(l.t)}" cy="${fy(l.temp)}" r="5" fill="${C.box}" stroke="#0E1823" stroke-width="2"/><text class="lbl" x="${fx(l.t) + 9}" y="${fy(l.temp) + 4}" style="fill:${C.box}">${l.temp.toFixed(1)} °C</text>`;
+      if (l) g += `<circle cx="${fx(l.t)}" cy="${fy(l.temp)}" r="5" fill="${C.box}" stroke="${C.panel}" stroke-width="2"/><text class="lbl" x="${fx(l.t) + 9}" y="${fy(l.temp) + 4}" style="fill:${C.box}">${l.temp.toFixed(1)} °C</text>`;
     }
     if (show.has('claimed')) {
       for (const p of S.claimed.filter((x) => x.t <= now)) {
@@ -224,7 +225,7 @@ function drawMap(svg, st, show) {
   const coast = M.coast.filter((p) => p.lat >= b.la0 - 0.3 && p.lat <= b.la1 + 0.3);
   const x0 = Math.max(px(b.lo0), 0);
   let g = `<clipPath id="mapclip"><rect x="${x0}" y="${py(b.la1)}" width="${px(b.lo1) - x0}" height="${py(b.la0) - py(b.la1)}" rx="6"/></clipPath>`
-    + `<rect x="${x0}" y="${py(b.la1)}" width="${px(b.lo1) - x0}" height="${py(b.la0) - py(b.la1)}" rx="6" fill="#0C1826"/>`
+    + `<rect x="${x0}" y="${py(b.la1)}" width="${px(b.lo1) - x0}" height="${py(b.la0) - py(b.la1)}" rx="6" fill="${C.map}"/>`
     + `<path class="land" clip-path="url(#mapclip)" d="M${x0},${py(b.la1 + 1)} ${coast.map((p) => `L${px(p.lon)},${py(p.lat)}`).join(' ')} L${x0},${py(b.la0 - 1)}Z"/>`;
   g += `<text class="land-t" x="${px(27.95)}" y="${py(44.3)}">${esc(t('map_land'))}</text><text class="sea-t" x="${px(29.25)}" y="${py(43.5)}">${esc(t('map_sea'))}</text>`;
   for (const [n, la, lo] of [['Constanța', 44.17, 28.63], ['Eforie', 44.06, 28.63], ['Mangalia', 43.81, 28.58], ['Varna', 43.21, 27.92]]) {
@@ -249,7 +250,7 @@ function drawMap(svg, st, show) {
   const trusted = pos.filter((p) => p.trusted);
   const lt = trusted.at(-1);
   if (lt) {
-    g += `<circle cx="${px(lt.lon)}" cy="${py(lt.lat)}" r="7" fill="${C.box}" stroke="#0E1823" stroke-width="2"/>`;
+    g += `<circle cx="${px(lt.lon)}" cy="${py(lt.lat)}" r="7" fill="${C.box}" stroke="${C.panel}" stroke-width="2"/>`;
     const right = px(lt.lon) > w * 0.6; // near the right edge the label goes on the left of the mark
     if (show.has('trusted')) g += `<text class="lbl" x="${px(lt.lon) + (right ? 0 : 12)}" y="${py(lt.lat) + (right ? 24 : 4)}" text-anchor="${right ? 'middle' : 'start'}" style="fill:${C.box}">${esc(t('ch_trusted_at', { t: hm(lt.t) }))}</text>`;
   }

@@ -9,7 +9,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const SOURCES = ['galileo', 'copernicus', 'kineis', 'cams', 'egnos', 'maritime'];
 const SEV = { ok: 0, unknown: 1, warning: 2, alert: 3 };
 const CHAR = { ok: 'F G', warning: 'Fl Y', alert: 'Q R', unknown: 'Unlit' };
-const COLOR = { ok: '#43C59E', warning: '#F2C14E', alert: '#FF5A4E', unknown: '#8A97A6', vessel: '#B79BE0', text: '#E4E8EC', muted: '#93A2B3' };
+const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim(); // colours come from the palette in style.css
+const COLOR = { ok: tok('ok'), warning: tok('warn'), alert: tok('alert'), unknown: tok('unk'), vessel: tok('vessel'), text: tok('text'), muted: tok('muted') };
 // GFW: attribution + the non-commercial note, in the chosen language at render time (an object, so ${GFW} still works)
 const GFW = { toString: () => 'Powered by <a href="https://globalfishingwatch.org" target="_blank" rel="noopener">Global Fishing Watch</a>. <span class="muted">' + esc(t('gfw_noncommercial')) + '</span>' };
 const REFRESH = { site: 5000, point: 30000, vessel: 120000 };
@@ -185,9 +186,15 @@ function render() {
   $('#zoom-fit').setAttribute('aria-label', t('w_zoom_fit')); $('#zoom-fit').title = t('w_zoom_fit');
   renderTop(); renderNotices(); renderRail(); renderAdd(); renderHead(); renderCands(); buildModel(); renderMap(); renderStrip(); renderHist(); renderDrawer();
 }
+// header clock: date (shown from 1680px) + time; the full stamp stays in the title
+function renderClock(iso) {
+  const el = $('#clock'), f = full(iso);
+  el.replaceChildren(Object.assign(document.createElement('span'), { className: 'clock-d', textContent: f.slice(0, 11) }), f.slice(11) + ' UTC');
+  el.title = f + ' UTC';
+}
 function renderTop() {
   $('#clock-label').textContent = t('clock_' + M.clock);
-  $('#clock').textContent = full(M.now) + ' UTC';
+  renderClock(M.now);
   setHTML($('#data'), `<span class="num">${esc(M.events_dir)}</span> · ${esc(t('w_data_val', { events: M.n_events_total }))}`);
   for (const b of $$('#mode button')) { b.textContent = t('mode_' + b.dataset.mode); b.setAttribute('aria-pressed', b.dataset.mode === M.mode); }
   for (const b of $$('#lang button')) b.setAttribute('aria-pressed', b.dataset.lang === M.lang);
@@ -507,8 +514,8 @@ function renderMapFoot() {
   const sw = (cls, style = '') => `<span class="${cls}" style="position:static;display:inline-block;transform:none;${style}"></span>`;
   let leg = '', cap = '';
   if (D.kind === 'vessel') {
-    leg = `<span>${sw('mk-ev port', 'color:#93A2B3')}${esc(t('w_ev_port_visit'))}</span><span>${sw('mk-ev gap', 'color:#F2C14E')}${esc(t('w_ev_gap'))}</span><span>${sw('mk-ev', 'color:#93A2B3;width:9px;height:9px;border-radius:50%')}${esc(t('w_ev_loitering'))}</span>`
-      + `<span><svg width="22" height="8"><line x1="0" x2="22" y1="4" y2="4" stroke="#E4E8EC" stroke-dasharray="5 4"/></svg>${esc(t('w_map_path'))}</span><span>${sw('mk-vessel', 'border-radius:50%')}${esc(t('map_vessel'))}</span>`;
+    leg = `<span>${sw('mk-ev port', 'color:var(--muted)')}${esc(t('w_ev_port_visit'))}</span><span>${sw('mk-ev gap', 'color:var(--warn)')}${esc(t('w_ev_gap'))}</span><span>${sw('mk-ev', 'color:var(--muted);width:9px;height:9px;border-radius:50%')}${esc(t('w_ev_loitering'))}</span>`
+      + `<span><svg width="22" height="8"><line x1="0" x2="22" y1="4" y2="4" stroke="${COLOR.text}" stroke-dasharray="5 4"/></svg>${esc(t('w_map_path'))}</span><span>${sw('mk-vessel', 'border-radius:50%')}${esc(t('map_vessel'))}</span>`;
     cap = `${esc(t('w_map_cap_vessel'))} ${GFW}`;
   } else if (D.kind === 'point') {
     leg = tsLegend([['site', 'lg_site'], ['aircraft', 'lg_aircraft_ok', 'ok'], ['aircraft', 'map_aircraft', 'bad'], ['aircraft', 'lg_aircraft_excl', 'excl'],
@@ -722,10 +729,10 @@ function renderStrip() {
   SV = { d0, d1, LW, RW, W, geo, x };
   if (hoverT != null) moveCursor(hoverT);
   const leg = ['ok', 'warning', 'alert', 'unknown'].map((s) => `<span>${lc(s)}${esc(stL(s))} <span class="num">${CHAR[s]}</span></span>`).join('')
-    + `<span><svg width="10" height="10"><line x1="5" x2="5" y1="1" y2="9" stroke="#93A2B3"/></svg>${esc(t('tl_real'))}</span>`
-    + `<span><svg width="10" height="10"><path d="M5 2l3.5 6h-7z" fill="#93A2B3"/></svg>${esc(t('tl_simulated'))}</span>`
-    + (k === 'site' ? `<span><svg width="10" height="10"><circle cx="5" cy="5" r="3.2" fill="none" stroke="#FF5A4E" stroke-width="1.6"/></svg>${esc(t('w_leg_rejected'))}</span>` : '')
-    + (k === 'vessel' ? `<span><svg width="22" height="10"><rect x="1" y="1" width="20" height="8" fill="none" stroke="#8A97A6" stroke-dasharray="3 3"/></svg>${esc(t('w_unpub'))}</span>` : '')
+    + `<span><svg width="10" height="10"><line x1="5" x2="5" y1="1" y2="9" stroke="${COLOR.muted}"/></svg>${esc(t('tl_real'))}</span>`
+    + `<span><svg width="10" height="10"><path d="M5 2l3.5 6h-7z" fill="${COLOR.muted}"/></svg>${esc(t('tl_simulated'))}</span>`
+    + (k === 'site' ? `<span><svg width="10" height="10"><circle cx="5" cy="5" r="3.2" fill="none" stroke="${COLOR.alert}" stroke-width="1.6"/></svg>${esc(t('w_leg_rejected'))}</span>` : '')
+    + (k === 'vessel' ? `<span><svg width="22" height="10"><rect x="1" y="1" width="20" height="8" fill="none" stroke="${COLOR.unknown}" stroke-dasharray="3 3"/></svg>${esc(t('w_unpub'))}</span>` : '')
     + `<span style="color:var(--focus)">┆ ${esc(t('tl_now'))}</span>`;
   setHTML($('#strip-legend'), leg);
   $('#strip-hint').textContent = t('w_strip_hint');

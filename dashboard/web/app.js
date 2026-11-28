@@ -9,7 +9,8 @@ const SOURCES = ['galileo', 'copernicus', 'kineis', 'cams', 'egnos', 'maritime',
 const MODES = ['live', 'drill', 'mock', 'wind', 'cargo'];
 const SEV = { ok: 0, unknown: 1, warning: 2, alert: 3 };
 const CHAR = { ok: 'F G', warning: 'Fl Y', alert: 'Q R', unknown: 'Unlit' }; // IALA light characteristics
-const COLOR = { ok: '#43C59E', warning: '#F2C14E', alert: '#FF5A4E', unknown: '#8A97A6' };
+const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim(); // colours come from the palette in style.css
+const COLOR = { ok: tok('ok'), warning: tok('warn'), alert: tok('alert'), unknown: tok('unk'), muted: tok('muted') };
 const REFRESH_MS = 5000;
 const ROWS = 200;
 // GFW: attribution + the non-commercial note, in the chosen language at render time (an object, so ${GFW} still works)
@@ -154,9 +155,15 @@ function render() {
   markSel(); relight();
 }
 
+// header clock: date (shown from 1680px) + time; the full stamp stays in the title
+function renderClock(iso) {
+  const el = $('#clock'), f = full(iso);
+  el.replaceChildren(Object.assign(document.createElement('span'), { className: 'clock-d', textContent: f.slice(0, 11) }), f.slice(11) + ' UTC');
+  el.title = f + ' UTC';
+}
 function renderTop() {
   $('#clock-label').textContent = t('clock_' + S.clock);
-  $('#clock').textContent = full(S.now) + ' UTC';
+  renderClock(S.now);
   setHTML($('#data'), `<span class="num">${esc(S.events_dir)}</span> · ${esc(t('data_val', { events: S.n_events, files: S.n_files }))}`);
   for (const b of $$('#mode button')) { b.textContent = t('mode_' + b.dataset.mode); b.setAttribute('aria-pressed', b.dataset.mode === S.mode); }
   for (const b of $$('#lang button')) b.setAttribute('aria-pressed', b.dataset.lang === S.lang);
@@ -482,8 +489,8 @@ function renderTimeline() {
   const hidden = evs.length - evs.filter((e) => ms(e.time) >= d0).length;
   $('#tl-legend').className = 'legend tl-legend';
   setHTML($('#tl-legend'), ['ok', 'warning', 'alert', 'unknown'].map((s) => `<span>${lc(s)}${esc(stL(s))} <span class="num">${CHAR[s]}</span></span>`).join('')
-    + `<span><svg width="10" height="10"><line x1="5" x2="5" y1="2" y2="9" stroke="#93A2B3"/></svg>${esc(t('tl_real'))}</span>`
-    + `<span><svg width="10" height="10"><path d="M5 2l3.5 6h-7z" fill="#93A2B3"/></svg>${esc(t('tl_simulated'))}</span>`
+    + `<span><svg width="10" height="10"><line x1="5" x2="5" y1="2" y2="9" stroke="${COLOR.muted}"/></svg>${esc(t('tl_real'))}</span>`
+    + `<span><svg width="10" height="10"><path d="M5 2l3.5 6h-7z" fill="${COLOR.muted}"/></svg>${esc(t('tl_simulated'))}</span>`
     + `<span style="color:var(--focus)">┆ ${esc(t('tl_now'))}</span>` + (hidden ? `<span>${esc(t('tl_hidden', { n: hidden }))}</span>` : ''));
 }
 function nearestEvent(src, clientX) {

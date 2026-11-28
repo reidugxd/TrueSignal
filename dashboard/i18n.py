@@ -300,7 +300,7 @@ T: dict[str, dict[str, str]] = {
     "ro": {
         "brand_sub": "Monitor de integritate",
         "clock_wall": "UTC",
-        "clock_drill": "Ceasul exercițiului",
+        "clock_drill": "Ceas exercițiu",
         "clock_demo": "Ceas demo",
         "clock_wall_sheet": "ceasul real",
         "clock_drill_sheet": "ceasul exercițiului",
