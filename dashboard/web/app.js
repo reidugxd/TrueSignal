@@ -355,7 +355,8 @@ mapEl.addEventListener('pointermove', (e) => {
   if (map.drag) {
     map.cx -= e.clientX - map.drag.x; map.cy -= e.clientY - map.drag.y; map.drag = { x: e.clientX, y: e.clientY }; map.moved = true; redrawMap(); return;
   }
-  const m = map.marks.find((k) => k.el === e.target);
+  const hit = e.target.closest?.('.mk'); // the icon's inner SVG is the target, not the marker itself
+  const m = hit && map.marks.find((k) => k.el === hit);
   m ? showTip(tipHtml(m.tip), e.clientX, e.clientY) : hideTip();
 });
 mapEl.addEventListener('pointerleave', hideTip);
