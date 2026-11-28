@@ -30,7 +30,24 @@ SITE_INFO = {
         "sources": ["galileo", "copernicus", "kineis", "cams"],
         "note": "Wind farm with the Kineis field kit (light sensor checked against CAMS).",
     },
+    # Loc mobil (propus lui reidu): un container frigorific. lat/lon de aici sunt doar punctul de plecare (terminalul);
+    # pozitia vine pe fiecare eveniment. Apare doar cand are evenimente (visible_sites).
+    "reefer-1": {
+        "name": "Reefer container (Constanța → Istanbul)",
+        "lat": 44.155, "lon": 28.640,
+        "sources": ["kineis", "cargo"],
+        "mobile": True,
+        "note": "Frozen cargo at -18 °C with the signed field box (temperature, door light sensor, OSNMA flag).",
+    },
 }
+
+
+def visible_sites(df: pd.DataFrame, only_with_events: bool = False) -> list[str]:
+    """Locurile de aratat: cele fixe mereu (sau doar cele cu evenimente), cele mobile doar cand au evenimente.
+    Un container fara date nu trebuie sa faca verdictul general `unknown`."""
+    from events import MOBILE_SITES, SITES  # noqa: PLC0415
+    present = set(df["site"].dropna()) if df is not None and not df.empty else set()
+    return [s for s in SITES if s in present or (not only_with_events and s not in MOBILE_SITES)]
 
 # Ce stim ca NU acopera fiecare sursa (spus in fisa, ca sa nu para mai mult decat e).
 LIMITS = {
@@ -58,6 +75,13 @@ LIMITS = {
             "Well-made spoofing that keeps NIC/NACp good is not seen; old avionics can report low integrity "
             "permanently. ADS-B is unauthenticated. Kp is global, per 3 hours. 500 requests/day/IP without a key. "
             "ADS-B data: adsb.lol, ODbL 1.0; Kp: NOAA SWPC.",
+    "scada": "We see only whether the SCADA link reports and what it says, not why it stops: an ordinary outage and "
+             "jamming look the same here. Silence alone is `unknown`, never `alert`. In the demo the SCADA feed is "
+             "SIMULATED; a real one needs a read-only tap at the operator.",
+    "cargo": "Checks the signed box messages only (rejected messages are not used). Temperature is the air at the "
+             "box, not the product core. The door is inferred from the light sensor. The position in the 23-byte v1 "
+             "message is not signed (only the OSNMA flag is); the coastline used for 'on land' is coarse (~2 km). "
+             "Thresholds: -18 °C with brief rises of at most 3 °C in transport (Directive 89/108/EEC).",
 }
 
 LIMITS_RO = {
@@ -86,13 +110,22 @@ LIMITS_RO = {
             "care păstrează NIC/NACp bune, nu se vede; avionica veche poate raporta mereu integritate mică. ADS-B nu "
             "e autentificat. Kp e global, pe 3 ore. 500 de cereri/zi/IP fără cheie. Date ADS-B: adsb.lol, ODbL 1.0; "
             "Kp: NOAA SWPC.",
+    "scada": "Vedem doar dacă legătura SCADA raportează și ce spune, nu de ce se oprește: o pană obișnuită și "
+             "bruiajul arată la fel aici. Tăcerea singură e `unknown`, niciodată `alert`. În demo, fluxul SCADA e "
+             "SIMULAT; unul real cere o copie doar-citire la operator.",
+    "cargo": "Verifică doar mesajele semnate ale cutiei (cele respinse nu se folosesc). Temperatura e a aerului de la "
+             "cutie, nu din miezul mărfii. Ușa se deduce din senzorul de lumină. Poziția din mesajul v1 de 23 de octeți "
+             "nu e semnată (doar indicatorul OSNMA e); linia de coastă pentru „pe uscat” e grosieră (~2 km). "
+             "Pragurile: -18 °C, cu creșteri scurte de cel mult 3 °C în transport (Directiva 89/108/CEE).",
 }
 
 # Vechimea maxima implicita a ultimului eveniment, pe sursa, in minute (C1). Peste ea, sursa e `unknown`.
 # maritime: GFW publica trecerile Sentinel-1 cu ~3-5 zile intarziere, deci limita e 7 zile.
 # adsb: adsb/monitor.py citeste la cel putin 180 s (implicit 300 s in README); 15 min = 3-5 citiri pierdute.
+# scada: SCADA raporteaza la cel mult un minut; 5 min de tacere = legatura pierduta. cargo: urmeaza mesajele cutiei
+# (la 15 min pe mare), deci 30 min = doua mesaje pierdute.
 STALE_DEFAULT_MIN = {"galileo": 2, "kineis": 15, "cams": 15, "copernicus": 24 * 60, "egnos": 5,
-                     "maritime": 7 * 24 * 60, "adsb": 15}
+                     "maritime": 7 * 24 * 60, "adsb": 15, "scada": 5, "cargo": 30}
 
 
 def worst(statuses) -> str:
@@ -122,12 +155,16 @@ def _stream_state(group: pd.DataFrame, limit_min: float, now: datetime) -> dict:
             "since": since, "age_s": age_s, "count": len(group), "limit_min": limit_min}
 
 
-def site_verdict(df: pd.DataFrame, site: str, now: datetime, stale_min: dict[str, float]) -> dict:
-    """Verdictul unui loc. Intoarce {'status', 'sources': {src: {...}}, 'live', 'monitored'}."""
+def site_verdict(df: pd.DataFrame, site: str, now: datetime, stale_min: dict[str, float],
+                 present_only: bool = False) -> dict:
+    """Verdictul unui loc. Intoarce {'status', 'sources': {src: {...}}, 'live', 'monitored'}.
+
+    `present_only`: doar sursele cu evenimente (povestile simulate joaca o parte din surse; o sursa care nu face
+    parte din poveste nu trebuie sa apara ca „tacuta”)."""
     info = SITE_INFO[site]
     scope = df[(df["site"] == site) | df["site"].isna()] if not df.empty else df
     present = set(scope["source"]) if not scope.empty else set()
-    srcs = [s for s in SOURCES if s in info["sources"] or s in present]
+    srcs = [s for s in SOURCES if (s in info["sources"] and not present_only) or s in present]
     out = {}
     for s in srcs:
         streams = {}
@@ -195,6 +232,9 @@ CORRELATION_RULES = {
                           "plan": "gnss-interference"},
     "field_compromise": {"sources": ["kineis", "cams"], "unknown_after_ok": False, "plan": "kineis"},
 }
+# „Operator blind, site alive” (propus lui reidu): SCADA a tacut (sau e degradata) in fereastra, iar cutia de teren
+# trimite in continuare mesaje semnate (`kineis` ok, nevechi). Locul e viu; doar operatorul nu-l mai vede (BSI 2022).
+BLIND_RULE = {"type": "monitoring_blind", "plan": "unknown"}
 
 
 def _onset(sub: pd.DataFrame, start: datetime, now: datetime, unknown_after_ok: bool) -> dict | None:
@@ -275,17 +315,53 @@ def correlate(events: pd.DataFrame, site: str, now: datetime, window_min: float 
             "simulated": any(x["simulated"] for x in involved),
             "possible_natural_cause": any(natural_cause(x["details"]) for x in involved),
         })
+    blind = _monitoring_blind(scope, site, now, start, stale_min)
+    if blind:
+        out.append(blind)
     return out
+
+
+def _monitoring_blind(scope: pd.DataFrame, site: str, now: datetime, start: datetime, stale_min: dict) -> dict | None:
+    """SCADA tace (ultimul ok mai vechi decat limita, dar in fereastra) sau e degradata, cutia raspunde semnat."""
+    sc = scope[(scope["source"] == "scada") & (scope["site"] == site) & (scope["time"] <= now)]
+    kn = scope[(scope["source"] == "kineis") & (scope["site"] == site) & (scope["time"] <= now)]
+    if sc.empty or kn.empty:
+        return None
+    last_sc, last_kn = sc.iloc[-1], kn.iloc[-1]
+    lim_sc = stale_min.get("scada", STALE_DEFAULT_MIN["scada"]) or STALE_DEFAULT_MIN["scada"]
+    lim_kn = stale_min.get("kineis", STALE_DEFAULT_MIN["kineis"]) or STALE_DEFAULT_MIN["kineis"]
+    silent_since = last_sc["time"] + pd.Timedelta(minutes=lim_sc)
+    silent = silent_since <= now
+    degraded = last_sc["status"] in ("alert", "warning", "unknown")
+    if not (silent or degraded) or (silent and last_sc["time"] < start - pd.Timedelta(hours=6)):
+        return None
+    if last_kn["status"] != "ok" or (now - last_kn["time"].to_pydatetime()).total_seconds() > lim_kn * 60:
+        return None
+    since = silent_since if silent else last_sc["time"]
+    involved = [
+        {"source": "scada", "status": "unknown" if silent else last_sc["status"], "time": since, "since": since,
+         "reason": last_sc["reason"] or "", "details": last_sc["details"] or {}, "scope": "site", "delayed": False,
+         "simulated": bool(last_sc["simulated"])},
+        {"source": "kineis", "status": "ok", "time": last_kn["time"], "since": last_kn["time"],
+         "reason": last_kn["reason"] or "", "details": last_kn["details"] or {}, "scope": "site", "delayed": False,
+         "simulated": bool(last_kn["simulated"])},
+    ]
+    return {"type": BLIND_RULE["type"], "site": site, "sources": involved, "confidence": "medium",
+            "window_min": (now - start).total_seconds() / 60, "first": since, "last": last_kn["time"],
+            "plan_key": BLIND_RULE["plan"],
+            "title": {lg: tr(lg, "corr_monitoring_blind", site=tr(lg, f"site_{site}")) for lg in ("en", "ro")},
+            "simulated": any(x["simulated"] for x in involved), "possible_natural_cause": False}
 
 
 # ---------------------------------------------------------------- fisa verdictului
 
 EVIDENCE_KEYS = {
     "galileo": ["sats_failed", "sats_authenticated", "tags_ok", "tags_failed", "tesla_keys_failed", "pkid",
-                "gst", "recording", "feed", "tampered_svid", "recorded_time"],
+                "gst", "recording", "feed", "tampered_svid", "recorded_time",
+                "check", "gps_minus_galileo_us", "warn_us", "alert_us", "station_clock"],
     "copernicus": ["product", "files_changed", "files_missing", "checks", "metadata_source", "files_checked",
                    "product_footprint"],
-    "kineis": ["counter", "verified", "light", "raw", "time_unsigned", "osnma"],
+    "kineis": ["counter", "verified", "light", "raw", "time_unsigned", "osnma", "temperature", "export_mw"],
     "cams": ["light", "ghi_clear_wm2", "ghi_allsky_wm2", "sun_elevation_deg", "ref_source", "kineis_counter",
              "kineis_time", "note"],
     "maritime": ["detections", "with_ais", "without_ais", "pass_time", "pass_time_resolution",
@@ -294,6 +370,9 @@ EVIDENCE_KEYS = {
     "egnos": ["geo_status", "geos", "data_source", "input", "location_source", "scenario", "window_s"],
     "adsb": ["n_aircraft", "n_with_integrity", "n_degraded", "share_degraded", "radius_nm", "kp", "kp_time", "storm",
              "possible_natural_cause", "degraded_positions", "data_source", "attribution"],
+    "scada": ["link", "turbines_reporting", "turbines_total", "export_mw", "box_export_mw", "difference_pct"],
+    "cargo": ["temperature", "setpoint", "limit", "door", "light", "position_check", "speed_kn", "on_land",
+              "reported_position", "trusted_position", "osnma", "kineis_counter", "custody"],
 }
 
 

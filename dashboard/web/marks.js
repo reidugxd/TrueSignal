@@ -12,6 +12,9 @@ const TS_GLYPH = {
   egnos: '<circle cx="8" cy="12" r="1.4" fill="currentColor"/><path d="M5.2 9.3a4 4 0 0 1 5.6 0M2.8 6.8a7.4 7.4 0 0 1 10.4 0M8 10.5V7"/>',
   copernicus: '<rect x="2" y="3" width="12" height="10" rx="1"/><path d="M2.6 11.6l3.5-4 2.8 2.8 1.9-1.9 2.6 3"/><circle cx="11" cy="6" r="1"/>',
   kineis: '<rect x="2" y="4" width="12" height="8.5" rx="1"/><path d="M2.6 4.6L8 9l5.4-4.4"/>',
+  // SCADA link: a monitor screen; cargo check: a container with corrugations
+  scada: '<rect x="2" y="2.5" width="12" height="8.5" rx="1"/><path d="M5.5 14h5M8 11v3M4.5 8.5l2.2-2.4 2 1.6 2.8-3"/>',
+  cargo: '<rect x="1.5" y="4" width="13" height="8.5" rx=".8"/><path d="M4.5 4v8.5M7 4v8.5M9.5 4v8.5M12 4v8.5"/>',
   cams: '<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>',
 };
 TS_GLYPH.maritime = TS_GLYPH.vessel;
@@ -24,6 +27,7 @@ function tsLegend(items, label, esc) {
   return items.map(([kind, key, cls]) => {
     let sw;
     if (kind === 'site') sw = '<span class="lg-sw lg-site"></span>';
+    else if (kind === 'site-mobile') sw = '<span class="lg-sw lg-site lg-mobile"></span>';
     else if (kind === 'zone') sw = '<span class="lg-sw lg-zone"></span>';
     else if (kind === 'aircraft' || kind === 'vessel') sw = `<span class="lg-sw lg-plain ${cls || ''}">${tsSvg(kind, cls === 'excl' || cls === 'none' ? 'hollow' : '')}</span>`;
     else sw = `<span class="lg-sw mk-ic st-ok ${cls || ''}" style="color:#E4E8EC">${tsSvg(kind)}</span>`;

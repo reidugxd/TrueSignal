@@ -770,3 +770,52 @@ WATCH: dict[str, dict[str, str]] = {
 }
 for _lang in LANGS:
     T[_lang].update(WATCH[_lang])
+
+
+# ---------- povestile use case-urilor (drill/run_stories.sh, web/story.html) si sursele propuse (scada, cargo) ----------
+STORY_T: dict[str, dict[str, str]] = {
+    "en": {
+        "src_galileo_time": "GNSS sensor: GPS time vs Galileo OSNMA",
+        "src_scada": "SCADA monitoring link", "lane_scada": "SCADA", "lg_scada": "SCADA link",
+        "src_cargo": "Cargo check (temperature, door, position)", "lane_cargo": "Cargo", "lg_cargo": "Cargo check",
+        "lg_container": "Container (last trusted position)",
+        "site_reefer-1": "Reefer container", "site_gen_reefer-1": "reefer container",
+        "note_reefer-1": "Mobile: frozen cargo at -18 °C, Constanța → Istanbul, signed field box (temperature, door, OSNMA flag).",
+        "corr_monitoring_blind": "Operator blind, site alive at {site}",
+        "corr_short_monitoring_blind": "Operator blind, site alive",
+        "corr_explain_monitoring_blind": "The SCADA link went silent, but the signed field box keeps reporting on its own satellite path. "
+                                         "The site is alive; only the operator can no longer see it.",
+        "mode_wind": "Wind", "mode_cargo": "Cargo",
+        "notice_story_label": "Use-case story",
+        "notice_story": "Simulated scenario for the pitch (<code>drill/run_stories.sh</code>). Every event is marked simulated; "
+                        "the decoder, the checks and the verdict are the real code.",
+        "nav_story": "Story",
+        "piece_sensor": "GNSS sensor", "piece_box": "Field box", "piece_analysis": "Analysis", "piece_public": "Public data",
+        "piece_ops": "Operator system",
+        "btn_custody_md": "Custody log (MD)", "btn_custody_json": "Custody log (JSON)",
+        "w_lane_cargo_sub": "temperature, door, position", "w_lane_door": "Door (light inside)", "w_lane_door_sub": "dark = closed",
+    },
+    "ro": {
+        "src_galileo_time": "Senzor GNSS: timpul GPS față de Galileo OSNMA",
+        "src_scada": "Legătura de monitorizare SCADA", "lane_scada": "SCADA", "lg_scada": "Legătura SCADA",
+        "src_cargo": "Verificarea mărfii (temperatură, ușă, poziție)", "lane_cargo": "Marfă", "lg_cargo": "Verificarea mărfii",
+        "lg_container": "Container (ultima poziție de încredere)",
+        "site_reefer-1": "Container frigorific", "site_gen_reefer-1": "containerului frigorific",
+        "note_reefer-1": "Mobil: marfă congelată la -18 °C, Constanța → Istanbul, cutie de teren semnată (temperatură, ușă, OSNMA).",
+        "corr_monitoring_blind": "Operator orb, loc viu la {site}",
+        "corr_short_monitoring_blind": "Operator orb, loc viu",
+        "corr_explain_monitoring_blind": "Legătura SCADA a tăcut, dar cutia de teren semnată raportează în continuare, pe calea ei prin satelit. "
+                                         "Locul e viu; doar operatorul nu-l mai vede.",
+        "mode_wind": "Eolian", "mode_cargo": "Marfă",
+        "notice_story_label": "Povestea unui use case",
+        "notice_story": "Scenariu simulat pentru pitch (<code>drill/run_stories.sh</code>). Fiecare eveniment e marcat simulat; "
+                        "decodorul, verificările și verdictul sunt codul real.",
+        "nav_story": "Poveste",
+        "piece_sensor": "Senzor GNSS", "piece_box": "Cutie de teren", "piece_analysis": "Analiză", "piece_public": "Date publice",
+        "piece_ops": "Sistemul operatorului",
+        "btn_custody_md": "Jurnal de custodie (MD)", "btn_custody_json": "Jurnal de custodie (JSON)",
+        "w_lane_cargo_sub": "temperatură, ușă, poziție", "w_lane_door": "Ușa (lumina din interior)", "w_lane_door_sub": "întuneric = închisă",
+    },
+}
+for _lang in LANGS:
+    T[_lang].update(STORY_T[_lang])

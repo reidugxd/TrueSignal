@@ -30,7 +30,7 @@ Diferă doar **montajul** (loc fix sau mobil) și **ieșirea** (raport NIS2 sau 
 | **Cine plătește** | operatorul parcului (OT, securitate, operațiuni); asigurătorul influențează | proprietarul sau comerciantul mărfii; armatorul sau operatorul de containere frigorifice; asigurătorul de marfă |
 | **Modelul de preț** | abonament lunar pe loc | pe container sau pe voiaj |
 | **Montaj** | fix | mobil |
-| **Demo azi** | **da**: exercițiul de pe parcul din Dobrogea (date simulate, marcate) | **nu**: propunere în secțiunea 3.5 |
+| **Demo azi** | **da**: exercițiul de pe parcul din Dobrogea și povestea „noaptea lui Mihai” (`/story?case=wind`; date simulate, marcate) | **da, construit** (28.11): povestea Anei (`/story?case=cargo`; date simulate, marcate), secțiunea 3.5 |
 
 **Portul e locul unde se întâlnesc:** marfa trece prin terminal (predarea custodiei), iar terminalul e la rândul lui un loc fix cu GNSS
 și NIS2.
@@ -87,7 +87,8 @@ continuat ([CERT Polska](https://cert.pl/en/posts/2026/01/incident-report-energy
 - Componentele există pe piață: receptoare cu OSNMA (un kit de dezvoltare costă 1.195 €, [Septentrio](https://shop.septentrio.com/en/shop/mosaic-t-gnss-timing-module-receiver-development-kit-gnss-antenna)), modulul Kineis (pe care îl avem în kit). Noi aducem integrarea și analiza.
 - **În demo, partea asta e deja exercițiul de la parcul din Dobrogea** (`drill/`): un mesaj Kineis modificat și unul repetat sunt respinse;
   apoi un mesaj autentic cu senzorul acoperit dă `alert` față de CAMS; corelarea „possible field compromise”. Date simulate, marcate.
-- **Ce lipsește din demo:** comparația SCADA–cutie (nu avem SCADA; o putem simula), senzorul de timp, vântul. Senzorul din demo e de lumină (comparat cu CAMS), nu de vânt.
+- **Povestea „noaptea lui Mihai” (construită 28.11, date simulate):** `drill/run_stories.sh` și pagina `/story?case=wind`, în patru pași. SCADA tace la 03:00, iar cutia semnată trimite în continuare ~12 MW pe calea Kineis: corelarea „Operator blind, site alive”. De la 03:03, ceasul GPS al stației e tras cu ~1 µs/min față de timpul Galileo autentificat prin OSNMA (avertizare peste 1 µs, alertă peste 10 µs, până la ~30 µs). Răspunsul: ceasul pe rezervă și ciorna NIS2. SCADA și senzorul de timp sunt simulate. Valorile sunt în `drill/README.md`.
+- **Ce lipsește încă:** SCADA reală, senzorul de timp fizic, vântul. Senzorul din exercițiul de drill e de lumină (comparat cu CAMS), nu de vânt.
 
 ### 3. Use case 2: marfa sensibilă pe mare (țiței, cereale, marfă refrigerată)
 
@@ -135,9 +136,9 @@ congelată, la -18 °C.
 - Dispozitivele de urmărire pentru containere există. **Noul e autentificarea și dovada.**
 - Ce avem deja: formatul de mesaj semnat și decodorul (`bridge/`), verificarea OSNMA, navele fără AIS din Sentinel-1 prin GFW (`maritime/`),
   pagina Watch pentru o navă reală (`watch-vessel-live-1440x900.png`, date GFW).
-- **Demo-ul pentru marfă nu există încă.**
+- **Demo-ul pentru marfă e construit** (28.11, date simulate): secțiunea 3.5.
 
-#### 3.5 Demo propus, pe date simulate (neconstruit)
+#### 3.5 Demo-ul, pe date simulate (construit 28.11)
 
 1. Un container simulat pleacă din Constanța; cutia trimite la 15 minute poziția, temperatura și ușa, semnate (`bridge/simulate.py`, alt payload).
 2. La ora X: ușa se deschide, temperatura urcă. Alertă.
@@ -145,7 +146,15 @@ congelată, la -18 °C.
 4. Pagina Watch arată containerul ca țintă, cu benzile temperatură, ușă, semnătură, poziție.
 5. Export: jurnalul de custodie (Markdown sau JSON), cu fiecare mesaj, semnătura, contorul și ce nu știm.
 
-Efort estimat de noi: mediu (2–6 ore), cu piesele existente.
+**Ce s-a construit** (`drill/run_stories.sh`, pagina `/story?case=cargo`, valorile în `drill/README.md`):
+
+1. Containerul [exemplu] stă în curtea frigorifică din Constanța la -18 °C. Cutia trimite semnat la 15 minute, în formatul real v1 prin decodorul real: temperatura, lumina din container (ușa) și indicatorul OSNMA.
+2. 02:40–02:52: ușa se deschide 12 minute în terminal, neplanificat, cât terminalul are custodia.
+3. Pe mare, la 07:00, alimentarea unității cade (~1 °C/h). Între 07:20 și 08:20 sosesc mesaje false „-18 °C”: trei cu semnătura greșită și unul repetat, toate respinse. La 08:00, poziția sare pe uscat și apoi se învârte în cerc, iar OSNMA eșuează (tiparul Spire).
+4. Avertizare de tendință la 07:45; Ana sună nava la 08:05; la 08:40 unitatea e reconectată. Temperatura nu trece de -15 °C; fără noi, ~-6 °C la sosire.
+5. Watch: containerul ca țintă „cutia de teren”, cu benzile semnătură, marfă, temperatură, ușă și contor. Export: jurnalul de custodie (MD și JSON), cu lanț de hash-uri SHA-256, încă nesemnat cu o cheie a noastră.
+
+Diferențe față de propunere: poziția nu e semnată în mesajul v1 (doar indicatorul OSNMA); un format v2 pentru marfă ar trebui să o includă. Nu am folosit detecțiile radar Sentinel-1 în această poveste.
 
 ---
 
@@ -173,7 +182,7 @@ The mentor said that the model, the idea and the pitch matter now; simulated dat
 | **Who pays** | farm operator (OT, security, operations); insurer influences | cargo owner or trader; shipowner or reefer operator; cargo insurer |
 | **Pricing** | monthly per site | per container or per voyage |
 | **Mounting** | fixed | mobile |
-| **Demo today** | **yes**: the Dobrogea wind-farm drill (simulated, labelled) | **no**: proposed below |
+| **Demo today** | **yes**: the Dobrogea wind-farm drill and the story "Mihai's night" (`/story?case=wind`; simulated, labelled) | **yes, built** (28 Nov): Ana's story (`/story?case=cargo`; simulated, labelled) |
 
 The port is where they meet: cargo changes custody at the terminal, and the terminal is itself a fixed site with GNSS and NIS2.
 
@@ -193,7 +202,7 @@ The port is where they meet: cargo changes custody at the terminal, and the term
   a signed timeline that becomes the 24-hour NIS2 draft.
 - **Buyer:** farm operator; insurer influences. **Avoids:** lost production, damage, NIS2 fines.
 - **Feasibility:** components are on the market; we add integration and analysis. The Dobrogea drill already shows it (forged and replayed
-  messages rejected, covered sensor vs CAMS). Missing: SCADA comparison, time sensor, wind (the demo sensor measures light).
+  messages rejected, covered sensor vs CAMS). Built on 28 Nov (simulated): "Mihai's night" on `/story?case=wind`. SCADA goes silent while the signed box keeps reporting (~12 MW): "Operator blind, site alive". The station's GPS time is pulled ~1 µs/min away from OSNMA-authenticated Galileo time (warning above 1 µs, alert above 10 µs, up to ~30 µs). Response: clock on holdover, NIS2 draft. Still missing: real SCADA, the physical time sensor, wind (the drill sensor measures light).
 
 ### Use case 2: sensitive cargo at sea (crude, grain, reefer)
 
@@ -207,6 +216,6 @@ The port is where they meet: cargo changes custody at the terminal, and the term
 - **Without / with [example]:** the tracker says -18 °C → the signed log shows -6 °C and a 12-minute door opening at 02:40; the claim starts
   from the log instead of a months-long dispute.
 - **Buyers:** cargo owners and traders, shipowners and reefer operators, cargo insurers. **Pricing:** per container or per voyage.
-- **Feasibility:** trackers exist; authentication and evidence are new. **No cargo demo exists yet.** Proposed simulated demo: a container
-  leaving Constanța, door and temperature alerts, a position that stops authenticating, a replayed message rejected, the Watch page and the
-  custody-log export. Our estimate: 2–6 hours with existing pieces.
+- **Feasibility:** trackers exist; authentication and evidence are new. **Cargo demo built** (28 Nov, simulated): `/story?case=cargo`. Door opened 12 minutes in the
+  terminal; reefer power lost at sea; fake "-18 °C" messages rejected (3 bad signatures, 1 replay); the position jumps onto land and circles, OSNMA
+  fails; a rising-temperature warning leads Ana to call the vessel and the cargo never goes above -15 °C. Watch page and hash-chained custody log (MD, JSON).

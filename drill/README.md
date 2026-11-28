@@ -73,3 +73,49 @@ Ce schimbă `replay.py` în ieșirea modulelor, și nimic altceva: `time` (ora o
 - Modul cu Enter și `--pause` nu au fost rulate (doar `--fast` și `--stop-after`).
 - Fără rețea, `cop_verify.py` folosește metadatele din cache și dă cel mult `warning`, iar CAMS trece pe pvlib. Scriptul s-ar opri atunci cu `VERIFICARE ESUATA` la pasul 0.
 - Un `--start` noaptea face CAMS să nu dea `alert` la pasul 4 (pe întuneric, un senzor întunecat e normal).
+
+## Poveștile celor două use case-uri (`run_stories.sh`)
+
+Pentru pitch: două scenarii **simulate**, fiecare în patru pași (normal → atac → detecție → răspuns), afișate de pagina `/story` a dashboard-ului. Nu sunt rulate pe scenă: datele se generează dinainte, în ~2 s, fără rețea.
+
+```bash
+drill/run_stories.sh            # ambele: data/events-wind/ și data/events-cargo/ (șterse și refăcute)
+drill/run_stories.sh wind       # doar una
+./dashboard/run.sh              # apoi http://127.0.0.1:8501/story?case=wind  și  /story?case=cargo
+```
+
+Mesajele cutiei se construiesc în formatul real v1 (`bridge/ts_payload.py`) și trec prin decodorul real (`bridge/decoder.py`, doar importat), cu o cheie HMAC generată la fiecare rulare (ca la drill). La fiecare pas, scriptul verifică verdictul cu `dashboard/verdict.py`, la ora pasului (`replay.py verdict --at`). Dacă diferă, scrie `VERIFICARE ESUATA`. Totul are `details.simulated: true`.
+
+| Fișier | Ce face |
+| --- | --- |
+| `story_common.py` | ceasul, scrierea, decodorul real cu stare proprie în `.work/` |
+| `story_wind.py` | „noaptea lui Mihai”: `scada`, `kineis`, `galileo` (verificarea timpului) la `dobrogea-wind` |
+| `story_cargo.py` | containerul Anei: `kineis` și `cargo` la `reefer-1` (loc mobil) |
+| `cargo_check.py` | regulile mărfii (temperatură, ușă, poziție), testate în `test_cargo_check.py` |
+
+### Povestea 1: noaptea lui Mihai (`data/events-wind/`, T0 implicit ieri, 02:00 UTC)
+
+| Pas | Ora | Ce se întâmplă | Verdict verificat |
+| --- | --- | --- | --- |
+| normal | 02:55 | SCADA raportează la fiecare minut 12/12 turbine, ~12 MW; cutia trimite semnat la 10 min ~12 MW; timpul GPS e la câteva sutimi de µs de timpul Galileo autentificat | `ok` (scada, kineis, galileo) |
+| atac | 03:03 | SCADA tace de la 03:00; de la 03:03 ceasul GPS al stației e tras cu ~1 µs/min | încă `ok`: tăcerea are sub 5 min, decalajul e sub 1 µs |
+| detecție | 03:15 | SCADA `unknown` (tace > 5 min), cutia `ok`, timpul la 12 µs → `alert` | `alert`; corelarea `monitoring_blind` (scada + kineis) |
+| răspuns | 03:33 | ceasul stației pe rezervă (holdover) de la 03:20; decalajul ajunge la 30 µs | `alert`; exportul NIS2 merge pe `mode=wind` |
+
+**Calibrare.** BSI 2022: ~5.800 de turbine au pierdut mentenanța de la distanță și au mers singure; deci turbinele produc în continuare, iar operatorul e doar orb. Parcul [exemplu]: 12 × 2,5 MW = 30 MW, vânt de noapte ~40 %. Timpul: avertizare peste 1 µs (precizia PTP din IEC 61850-9-3), alertă peste 10 µs; 30 µs ≈ 1 % TVE la 50 Hz (calculul nostru: 0,01 rad / (2π·50 Hz) ≈ 32 µs). Rata de ~1 µs/min e ipoteza noastră. Tragerea lentă a ceasului unui PMU e arătată de Shepard, Humphreys și Fansler (2012), dar cifra lor n-am citit-o. În formatul v1 de 23 de octeți, câmpul „potențiometru” ține locul puterii exportate (`details.stands_for`).
+
+### Povestea 2: containerul Anei (`data/events-cargo/`, T0 implicit acum două zile, 22:00 UTC)
+
+| Pas | Ora | Ce se întâmplă | Verdict verificat |
+| --- | --- | --- | --- |
+| normal | 02:30 | container în curtea frigorifică din Constanța, -18 °C, ușa închisă, poziția autentificată (dezghețarea de la 00:00, până la ~-16 °C, rămâne `ok`) | `ok` |
+| atac | 08:10 | 02:40–02:52 ușa deschisă neplanificat în terminal; 07:00 alimentarea cade (~1 °C/h); 07:20–08:20 mesaje „-18 °C” false (3 cu HMAC greșit, 1 repetat); 08:00 poziția sare pe uscat, apoi în cerc, iar OSNMA eșuează | `alert` (kineis `warning`: OSNMA raportat de cutie; cargo `alert`) |
+| detecție | 08:20 | mesajele false sunt respinse; tendința +0,9 °C/h dă avertizare de la 07:45; salt de ~150 de noduri pe uscat → poziție neîncrezătoare | `alert` (kineis `alert`, cargo `alert`) |
+| răspuns | 10:15 | Ana sună nava la 08:05; unitatea e reconectată la 08:40; maxim -16,5 °C, niciodată peste -15 °C; fără noi, ~-6 °C la sosire | `warning` (sigiliul de verificat la destinație) |
+
+**Calibrare.** -18 °C cu creșteri scurte de cel mult 3 °C în transport (Directiva 89/108/CEE), deci alertă peste -15 °C la două mesaje la rând. Pragul de -12 °C (FSAI) nu l-am folosit: nu l-am găsit în textul Regulamentului 853/2004. Ratele de ~1 °C/h la încălzire și ~3 °C/h la răcire sunt ipoteze. Tiparul poziției („pe uscat, apoi în cerc”) e cel descris de Spire pentru primăvara 2025, la est de Constanța; raza cercului (1,5 km) e ipoteza noastră. Poziția din mesajul v1 nu e semnată, doar indicatorul OSNMA. Un format v2 pentru marfă ar trebui să o semneze.
+
+### Ce nu e testat
+
+- Pagina `/story` a fost verificată în browserul intern și în Chrome headless (capturile din `dashboard/docs/screenshots/story-*`), nu pe un proiector.
+- Linia de coastă pentru „pe uscat” e grosieră (~2 km) și acoperă doar 42,5–45,2° N.

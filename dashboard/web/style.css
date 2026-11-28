@@ -52,6 +52,7 @@ code { font-family: var(--mono); font-size: .9em; background: var(--raised); pad
 .pages a:hover { color: var(--text); background: var(--hover); }
 .pages a[aria-current="page"] { color: var(--text); background: var(--raised); box-shadow: inset 0 -2px 0 var(--text); }
 @media (max-width: 1250px) { .meta-data { display: none; } }
+@media (max-width: 1560px) { .meta-data { display: none; } } /* the mode switch has five modes since the use-case stories */
 @media (max-width: 900px) { .top { flex-wrap: wrap; height: auto; padding: 10px 16px; gap: 10px 16px; } .brand-sub { display: none; } }
 
 /* ---------- notices ---------- */
@@ -75,6 +76,9 @@ main { padding: var(--gap) var(--pad) 48px; display: flex; flex-direction: colum
 .state small { display: block; font: 400 .8rem var(--mono); color: var(--muted); }
 .sim { display: inline-block; font-size: .67rem; letter-spacing: .08em; text-transform: uppercase; border: 1px dashed var(--muted); color: var(--muted);
   padding: 0 5px; border-radius: 3px; margin-left: 7px; vertical-align: 2px; font-weight: 500; white-space: nowrap; }
+.piece-tag { display: inline-block; font-size: .67rem; letter-spacing: .06em; text-transform: uppercase; color: var(--faint);
+  border: 1px solid var(--rule-2); padding: 0 5px; border-radius: 3px; margin-left: 7px; vertical-align: 2px; white-space: nowrap; }
+.piece-tag.p-sensor, .piece-tag.p-box, .piece-tag.p-analysis { color: var(--focus); border-color: #2B4A6B; }
 .tag { font-size: .8rem; padding: 1px 8px; border: 1px solid var(--rule-2); border-radius: 999px; white-space: nowrap; }
 
 /* ---------- site panels: one shared grid ---------- */
@@ -303,3 +307,6 @@ pre.json { margin: 8px 0 0; padding: 10px; background: var(--bg); border: 1px so
   .incident { margin: 12px 10px 2px; }
   .row2 { grid-template-columns: minmax(0, 1fr); }
 }
+/* mobile site (a container): rounded square instead of a circle, same state borders */
+.mk-site.mk-mobile { border-radius: 6px; }
+.lg-site.lg-mobile { border-radius: 3px; }

@@ -12,7 +12,7 @@ Subcomenzi:
   maritime  IN OUT --t0 T --at MIN [--lag-days 3] [--last-only]   trecerile GFW, cu intarzierea lor
   adsb      IN OUT --t0 T --from MIN --until MIN [--every 5]   citirea adsb/monitor.py --sample, repetata pe ceas
   cams      IN KINEIS OUT    copiaza liniile noi din IN, cu `site` luat din mesajul kineis verificat
-  verdict   DIR [--json]     verdictul pe loc, cu acelasi cod ca dashboard-ul (ruleaza cu dashboard/.venv)
+  verdict   DIR [--json] [--at T]   verdictul pe loc, cu acelasi cod ca dashboard-ul (ruleaza cu dashboard/.venv)
   plan      DIR              pasii de raspuns pentru sursele in alerta (docs/response-plan.md)
   correlate DIR [--expect SITE=TIP:INCREDERE[:SURSA+SURSA...],...]   corelarile (dashboard/verdict.py, correlate)
 """
@@ -215,18 +215,27 @@ def cmd_cams(a) -> int:
     return 0
 
 
-def _verdicts(directory: Path):
+def _verdicts(directory: Path, at: str | None = None):
+    """Verdictele pe locurile vizibile. Cu `at`, doar evenimentele pana la acel moment, cu „acum” = `at`
+    (pasii unei povesti). Intr-un folder de poveste (story.json), doar sursele care au evenimente."""
     sys.path.insert(0, str(REPO / "dashboard"))
-    from events import SITES, load_events  # noqa: PLC0415
-    from verdict import STALE_DEFAULT_MIN as STALE, site_verdict  # noqa: PLC0415
+    from events import load_events  # noqa: PLC0415
+    from verdict import STALE_DEFAULT_MIN as STALE, site_verdict, visible_sites  # noqa: PLC0415
 
     res = load_events(directory)
-    now = res.events["time"].max().to_pydatetime() if not res.events.empty else datetime.now(timezone.utc)
-    return now, {s: site_verdict(res.events, s, now, STALE) for s in SITES}, res
+    story = (directory / "story.json").exists()
+    if at:
+        cut = parse_t(at)
+        res.events = res.events[res.events["time"] <= cut].reset_index(drop=True)
+        now = cut
+    else:
+        now = res.events["time"].max().to_pydatetime() if not res.events.empty else datetime.now(timezone.utc)
+    sites = visible_sites(res.events, only_with_events=story)
+    return now, {s: site_verdict(res.events, s, now, STALE, present_only=story) for s in sites}, res
 
 
 def cmd_verdict(a) -> int:
-    now, vs, res = _verdicts(Path(a.dir))
+    now, vs, res = _verdicts(Path(a.dir), a.at)
     if a.json:
         print(json.dumps({s: {"status": v["status"], "sources": {k: x["status"] for k, x in v["sources"].items()}}
                           for s, v in vs.items()}))
@@ -242,7 +251,10 @@ def cmd_verdict(a) -> int:
     for item in filter(None, (a.expect or "").split(",")):
         key, _, want = item.partition("=")
         site, _, src = key.partition(".")
-        got = vs[site]["status"] if not src else vs[site]["sources"].get(src, {}).get("status", "absent")
+        if site not in vs:
+            got = "absent"
+        else:
+            got = vs[site]["status"] if not src else vs[site]["sources"].get(src, {}).get("status", "absent")
         if got != want:
             bad.append(f"{key}: astept {want}, este {got}")
     if bad:
@@ -257,7 +269,7 @@ def cmd_plan(a) -> int:
     sys.path.insert(0, str(REPO / "dashboard"))
     from plan import load_plans, plan_key  # noqa: PLC0415
 
-    _, vs, _ = _verdicts(Path(a.dir))
+    _, vs, _ = _verdicts(Path(a.dir), getattr(a, "at", None))
     plans = load_plans()
     shown = set()
     for s, v in vs.items():
@@ -280,7 +292,7 @@ def cmd_correlate(a) -> int:
     sys.path.insert(0, str(REPO / "dashboard"))
     from verdict import correlate  # noqa: PLC0415
 
-    now, vs, res = _verdicts(Path(a.dir))
+    now, vs, res = _verdicts(Path(a.dir), a.at)
     found = {}
     for s in vs:
         for c in correlate(res.events, s, now, a.window):
@@ -354,10 +366,12 @@ def main() -> int:
     v.add_argument("dir")
     v.add_argument("--json", action="store_true")
     v.add_argument("--expect", default="", help="de exemplu constanta-terminal=alert,dobrogea-wind.kineis=ok")
+    v.add_argument("--at", default=None, help="verdictul la acest moment (UTC, 2026-11-27T03:15:00Z)")
     co = sub.add_parser("correlate")
     co.add_argument("dir")
     co.add_argument("--window", type=float, default=30.0, help="fereastra de corelare, in minute")
     co.add_argument("--expect", default="", help="de exemplu constanta-terminal=gnss_interference:high")
+    co.add_argument("--at", default=None, help="corelarile la acest moment (UTC)")
     p = sub.add_parser("plan")
     p.add_argument("dir")
     a = ap.parse_args()

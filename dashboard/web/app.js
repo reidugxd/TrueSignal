@@ -5,7 +5,8 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const SOURCES = ['galileo', 'copernicus', 'kineis', 'cams', 'egnos', 'maritime', 'adsb'];
+const SOURCES = ['galileo', 'copernicus', 'kineis', 'cams', 'egnos', 'maritime', 'adsb', 'scada', 'cargo'];
+const MODES = ['live', 'drill', 'mock', 'wind', 'cargo'];
 const SEV = { ok: 0, unknown: 1, warning: 2, alert: 3 };
 const CHAR = { ok: 'F G', warning: 'Fl Y', alert: 'Q R', unknown: 'Unlit' }; // IALA light characteristics
 const COLOR = { ok: '#43C59E', warning: '#F2C14E', alert: '#FF5A4E', unknown: '#8A97A6' };
@@ -27,7 +28,7 @@ const ICON = {
 // ---------- UI state (mode and language in the URL, so they survive a reload) ----------
 const params = new URLSearchParams(location.search);
 const ui = {
-  mode: ['live', 'drill', 'mock'].includes(params.get('mode')) ? params.get('mode') : null, // null: server default
+  mode: MODES.includes(params.get('mode')) ? params.get('mode') : null, // null: server default
   lang: params.get('lang') === 'ro' ? 'ro' : 'en',
   win: Number(localStorage.getItem('ts.win') ?? 6),
   rec: 'alerts', recAll: false,
@@ -65,6 +66,11 @@ const lc = (st) => `<span class="lc ${st}" aria-hidden="true"></span>`;
 const stCap = (st) => (st === 'ok' ? 'OK' : stL(st).charAt(0).toUpperCase() + stL(st).slice(1));
 const stateCell = (st) => `<div class="state c-${st}">${lc(st)}<div>${esc(stCap(st))}<small>${CHAR[st]}</small></div></div>`;
 const simTag = () => `<span class="sim">${esc(t('simulated_tag'))}</span>`;
+// Which piece of the product a source belongs to (docs/use-cases.md): the GNSS sensor at the site, the signed field box,
+// our analysis, the operator's own system, or free public data. A Galileo stream at the site is the sensor; the global feed is public.
+const PIECE = { kineis: 'box', cargo: 'analysis', scada: 'ops', copernicus: 'public', cams: 'public', egnos: 'public', maritime: 'public', adsb: 'public' };
+const pieceOf = (r) => (r.source === 'galileo' ? (r.decided_by === 'site' ? 'sensor' : 'public') : PIECE[r.source] || 'public');
+const pieceTag = (r) => `<span class="piece-tag p-${pieceOf(r)}">${esc(t('piece_' + pieceOf(r)))}</span>`;
 const natTag = () => `<span class="sim nat">${esc(t('natural_tag'))}</span>`; // Kp storm on a degraded ADS-B reading
 // "In plain words" (docs/plain-language.json, loaded by server.py): only the texts that exist, never a made-up one
 function plainHtml(p, natural) {
@@ -156,6 +162,7 @@ function renderTop() {
   for (const b of $$('#lang button')) b.setAttribute('aria-pressed', b.dataset.lang === S.lang);
   for (const b of $$('#win button')) b.setAttribute('aria-pressed', Number(b.dataset.win) === ui.win);
   $('#nav-watch').href = `/watch?mode=${S.mode}&lang=${S.lang}`; // Watch: one target followed in time (watch.js)
+  $('#nav-story').href = `/story?case=${S.story || 'wind'}&lang=${S.lang}`; // the two use cases in four steps (story.js)
   const o = $('#overall');
   o.className = 'overall ' + S.overall;
   o.innerHTML = `${lc(S.overall)}<span class="k">${esc(t('overall'))}</span><span class="c-${S.overall}">${esc(stL(S.overall).toUpperCase())}</span>`;
@@ -167,6 +174,7 @@ function renderNotices() {
   // i18n.py strings may carry <code>: they are repo text, not event data
   if (lostAt) n.push(`<div class="notice warn"><b>${esc(t('ui_conn_lost_label'))}</b><span>${esc(t('ui_conn_lost', { t: lostAt.toISOString().slice(11, 19) + ' UTC' }))}</span></div>`);
   if (S.mode === 'drill') n.push(`<div class="notice"><b>${esc(t('notice_drill_label'))}</b><span>${t('notice_drill')}</span></div>`);
+  if (S.story) n.push(`<div class="notice"><b>${esc(t('notice_story_label'))}</b><span>${t('notice_story')} <a href="/story?case=${S.story}&lang=${S.lang}">${esc(t('nav_story'))} →</a></span></div>`);
   if (!S.dir_exists) n.push(`<div class="notice warn"><b>${esc(t('notice_nodata_label'))}</b><span>${t('notice_nodata', { dir: esc(S.events_dir) })}</span></div>`);
   if (!Object.keys(S.plans).length) n.push(`<div class="notice warn"><b>${esc(t('notice_noplan_label'))}</b><span>${t('notice_noplan', { file: esc(S.plan_file) })}</span></div>`);
   setHTML($('#notices'), n.join(''));
@@ -184,6 +192,9 @@ const reportUrl = (site, stage, fmt) => `/api/report?${new URLSearchParams({ mod
 // NIS2/CER report draft (report/nis2.py), only for a degraded site: an ok verdict does not call for a report
 const reportBtns = (site) => (!S.report_stages?.length || !['alert', 'warning'].includes(site.status) ? ''
   : `<span class="rep rep-${site.status}" role="group" aria-label="${esc(t('rep_label'))}"><span class="rep-k">${esc(t('rep_label'))}</span>${S.report_stages.map((st) => `<a class="btn" href="${reportUrl(site.id, st, 'md')}" download title="${esc(t('rep_tip_' + st))}" aria-label="${esc(t('rep_label') + ' · ' + t('rep_tip_' + st))}">${ICON.down}${esc(t('rep_' + st))}</a>`).join('')}</span>`);
+
+const custodyUrl = (site, fmt) => `/api/custody?${new URLSearchParams({ mode: S.mode, lang: S.lang, site, fmt })}`;
+const custodyBtns = (site) => `<span class="rep"><a class="btn" href="${custodyUrl(site.id, 'md')}" download>${ICON.down}${esc(t('btn_custody_md'))}</a><a class="btn" href="${custodyUrl(site.id, 'json')}" download>${ICON.down}${esc(t('btn_custody_json'))}</a></span>`;
 
 function renderSites() {
   setHTML($('#sites'), S.sites.map((site) => {
@@ -205,7 +216,7 @@ function renderSites() {
     const rows = site.sources.map((r) => `
       <tr class="pick" tabindex="0" data-sel="source|${site.id}|${r.source}" data-key="${site.id}:${r.source}">
         <td class="st">${stateCell(r.status)}</td>
-        <td><span class="src-name">${esc(label(r.source))}</span>${r.simulated ? simTag() : ''}${r.natural ? natTag() : ''}<div class="reason" title="${esc(r.reason)}">${esc(r.reason || '–')}</div></td>
+        <td><span class="src-name">${esc(label(r.source))}</span>${pieceTag(r)}${r.simulated ? simTag() : ''}${r.natural ? natTag() : ''}<div class="reason" title="${esc(r.reason)}">${esc(r.reason || '–')}</div></td>
         <td class="age num"><b>${age(r.age_s)}</b>${r.since ? esc(t('since', { t: sinceStr(r.since) })) : ''}<div class="scope">${esc(scopeText(r))}</div></td>
       </tr>`).join('');
     const gfw = site.sources.some((r) => r.source === 'maritime') ? `<span>${esc(t('gfw_card'))} ${GFW}</span>` : '';
@@ -219,7 +230,7 @@ function renderSites() {
       </div>
       ${incidents}
       <table class="src-rows"><thead><tr><th>${esc(t('th_status'))}</th><th>${esc(t('th_source_reason'))}</th><th style="text-align:right">${esc(t('th_last_event'))}</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="site-foot">${gfw}${reportBtns(site)}<span class="btns">
+      <div class="site-foot">${gfw}${site.mobile ? custodyBtns(site) : reportBtns(site)}<span class="btns">
         <a class="btn" href="${sheetUrl(site.id, 'md')}" download>${ICON.down}${esc(t('btn_sheet_md'))}</a>
         <a class="btn" href="${sheetUrl(site.id, 'json')}" download>${ICON.down}${esc(t('btn_sheet_json'))}</a></span></div>
     </article>`;
@@ -287,7 +298,7 @@ function renderMap() {
   for (const site of S.sites) {
     const issues = site.sources.filter((r) => r.status !== 'ok').sort((a, b) => SEV[b.status] - SEV[a.status]).slice(0, 4)
       .map((r) => `${stL(r.status)}: ${label(r.source)}`).join(' · ');
-    marks.push({ cls: `mk mk-site st-${site.status} c-${site.status}`, lat: site.lat, lon: site.lon, key: `site:${site.id}`, label: siteName(site.id),
+    marks.push({ cls: `mk mk-site${site.mobile ? ' mk-mobile' : ''} st-${site.status} c-${site.status}`, lat: site.lat, lon: site.lon, key: `site:${site.id}`, label: siteName(site.id),
       tip: [siteName(site.id), site.status, `${t('tt_site_verdict')} · ${t('tt_sources_live', { live: site.live, total: site.total })}`, issues, ''] });
     // each source orbits its site marker at a fixed angle, so the sources at one place stay readable
     site.sources.forEach((r) => {
@@ -331,7 +342,9 @@ function renderMap() {
   redrawMap();
   const states = ['ok', 'warning', 'alert', 'unknown'].map((s) => `<span>${lc(s)}${esc(stL(s))}</span>`).join('');
   const icons = tsLegend([['site', 'lg_site'], ['aircraft', 'map_aircraft', 'bad'], ['aircraft', 'lg_aircraft_excl', 'excl'], ['vessel', 'map_vessel'],
-    ['galileo', 'lg_galileo'], ['egnos', 'lg_egnos'], ['copernicus', 'lg_copernicus'], ['kineis', 'lg_kineis'], ['cams', 'lg_cams'], ['zone', 'map_zone']], t, esc);
+    ['galileo', 'lg_galileo'], ['egnos', 'lg_egnos'], ['copernicus', 'lg_copernicus'], ['kineis', 'lg_kineis'], ['cams', 'lg_cams'], ['zone', 'map_zone'],
+    ...(S.sites.some((x) => x.sources.some((r) => r.source === 'scada')) ? [['scada', 'lg_scada']] : []),
+    ...(S.sites.some((x) => x.mobile) ? [['cargo', 'lg_cargo'], ['site-mobile', 'lg_container']] : [])], t, esc);
   const north = [...S.sites].sort((a, b) => b.lat - a.lat).map((s) => `<span>${esc(siteName(s.id))} <b class="c-${s.status}">${esc(stL(s.status))}</b></span>`).join('');
   setHTML($('#map-foot'), `<div class="legend"><span class="muted">${esc(t('map_sites'))}</span>${north}</div>
     <div class="legend lg-icons">${icons}</div>
@@ -606,7 +619,7 @@ function renderDrawer() {
   const val = (v) => (typeof v === 'object' ? JSON.stringify(v) : String(v)).slice(0, 400);
   const natural = src === 'adsb' && ['warning', 'alert'].includes(status) && (det.possible_natural_cause === true || det.storm === true);
   d.innerHTML = drawerHead(label(src), `${stateCell(status)}<span>${esc(siteName(site))}</span>${sim ? simTag() : ''}${natural ? natTag() : ''}`)
-    + plainHtml(S.plain?.sources?.[src]?.[status], natural)
+    + plainHtml(S.plain?.sources?.[src === 'galileo' && det.check === 'time' ? 'galileo_time' : src]?.[status], natural)
     + `<div class="dr-sec"><h3>${esc(t('det_reason'))}</h3><p class="dr-reason">${esc(reason || '–')}</p>${natural && !S.plain?.natural_cause ? `<p class="plain-nat">${esc(t('natural_note', { kp: det.kp ?? '–' }))}</p>` : ''}</div>`
     + extra
     + `<div class="dr-sec"><dl class="dl">${fields.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>`

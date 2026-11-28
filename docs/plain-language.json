@@ -378,6 +378,169 @@
         "ro": "Furtună solară în desfășurare: poate fi o cauză naturală, dar starea nu e redusă.",
         "en": "Solar storm in progress: it may be a natural cause, but the status is not lowered."
       }
+    },
+    "scada": {
+      "ok": {
+        "plan": null, "scenario": [],
+        "ro": {
+          "what_happened": "Legătura SCADA raportează, iar valorile ei se potrivesc cu cutia de teren semnată.",
+          "why_it_matters": "Ce vedeți pe ecran e confirmat de un al doilea martor, pe o cale separată.",
+          "first_action": "Nimic de făcut."
+        },
+        "en": {
+          "what_happened": "The SCADA link is reporting, and its values match the signed field box.",
+          "why_it_matters": "What you see on screen is confirmed by a second witness on a separate path.",
+          "first_action": "Nothing to do."
+        }
+      },
+      "warning": {
+        "plan": "warning", "scenario": [],
+        "ro": {
+          "what_happened": "Legătura SCADA raportează cu probleme sau parțial.",
+          "why_it_matters": "O parte din parc poate să nu se mai vadă corect.",
+          "first_action": "Comparați cu cutia de teren. Dacă durează, verificați legătura."
+        },
+        "en": {
+          "what_happened": "The SCADA link reports with problems or only partly.",
+          "why_it_matters": "Part of the farm may no longer be seen correctly.",
+          "first_action": "Compare with the field box. If it lasts, check the link."
+        }
+      },
+      "alert": {
+        "plan": "unknown", "scenario": [],
+        "ro": {
+          "what_happened": "SCADA spune altceva decât cutia de teren semnată (de exemplu, altă putere).",
+          "why_it_matters": "Unul dintre ei minte. Cutia e semnată și merge pe o cale separată, deci datele SCADA pot fi falsificate.",
+          "first_action": "Nu vă bazați pe ecranul SCADA. Trimiteți echipa de teren și izolați legătura."
+        },
+        "en": {
+          "what_happened": "SCADA says something different from the signed field box (for example, a different power).",
+          "why_it_matters": "One of them is wrong. The box is signed and travels on a separate path, so the SCADA data may be forged.",
+          "first_action": "Do not rely on the SCADA screen. Send the field team and isolate the link."
+        }
+      },
+      "unknown": {
+        "plan": "unknown", "scenario": [],
+        "ro": {
+          "what_happened": "Legătura SCADA nu mai trimite nimic.",
+          "why_it_matters": "Poate fi o pană obișnuită sau o legătură bruiată ori tăiată. Nu înseamnă că parcul s-a oprit: verificați cutia de teren.",
+          "first_action": "Dacă cutia semnată trimite în continuare, parcul merge; reparați legătura și trimiteți echipa dacă durează."
+        },
+        "en": {
+          "what_happened": "The SCADA link has stopped sending.",
+          "why_it_matters": "It may be an ordinary outage, or a jammed or cut link. It does not mean the farm stopped: check the field box.",
+          "first_action": "If the signed box keeps sending, the farm is running; fix the link and send the team if it lasts."
+        }
+      }
+    },
+    "cargo": {
+      "ok": {
+        "plan": null, "scenario": [],
+        "ro": {
+          "what_happened": "Marfa e în regulă: temperatura sub limită, ușa închisă, poziția autentificată.",
+          "why_it_matters": "Valorile vin din mesaje semnate, nu din ce spune trackerul.",
+          "first_action": "Nimic de făcut."
+        },
+        "en": {
+          "what_happened": "The cargo is fine: temperature within the limit, door closed, position authenticated.",
+          "why_it_matters": "The values come from signed messages, not from what the tracker says.",
+          "first_action": "Nothing to do."
+        }
+      },
+      "warning": {
+        "plan": "warning", "scenario": [],
+        "ro": {
+          "what_happened": "Ceva cere atenție: temperatura urcă, a depășit o dată -15 °C, sau ușa a fost deschisă neplanificat mai devreme.",
+          "why_it_matters": "Marfa poate fi încă bună, dar fără o reacție se poate strica sau custodia e pusă la îndoială.",
+          "first_action": "Sunați transportatorul să verifice unitatea frigorifică. La sosire, verificați sigiliul."
+        },
+        "en": {
+          "what_happened": "Something needs attention: the temperature is rising, went above -15 °C once, or the door was opened earlier without a plan.",
+          "why_it_matters": "The cargo may still be fine, but without action it can spoil, or the custody can be challenged.",
+          "first_action": "Call the carrier to check the reefer unit. On arrival, check the seal."
+        }
+      },
+      "alert": {
+        "plan": "unknown", "scenario": [],
+        "ro": {
+          "what_happened": "Marfa e în pericol: temperatura peste -15 °C de două ori la rând, ușa deschisă acum, sau poziția nu e de încredere (OSNMA eșuat, salt pe uscat).",
+          "why_it_matters": "Marfa se poate strica sau poate fi furată, iar poziția raportată poate fi falsificată.",
+          "first_action": "Sunați imediat nava sau transportatorul. Păstrați jurnalul de custodie pentru asigurător."
+        },
+        "en": {
+          "what_happened": "The cargo is at risk: temperature above -15 °C twice in a row, the door open now, or the position not trustworthy (OSNMA failed, a jump onto land).",
+          "why_it_matters": "The cargo may spoil or be stolen, and the reported position may be spoofed.",
+          "first_action": "Call the vessel or the carrier now. Keep the custody log for the insurer."
+        }
+      },
+      "unknown": {
+        "plan": "unknown", "scenario": [],
+        "ro": {
+          "what_happened": "Nu au mai venit mesaje semnate de la container.",
+          "why_it_matters": "Poate fi o pauză între trecerile satelitului sau cutia nu mai trimite.",
+          "first_action": "Verificați orarul trecerilor. Dacă au fost treceri și nu a venit nimic, sunați transportatorul."
+        },
+        "en": {
+          "what_happened": "No signed messages have come from the container.",
+          "why_it_matters": "It may be a gap between satellite passes, or the box stopped sending.",
+          "first_action": "Check the pass schedule. If passes happened and nothing arrived, call the carrier."
+        }
+      }
+    },
+    "galileo_time": {
+      "note": {"ro": "Variantă pentru verificarea de timp a senzorului GNSS (details.check = time).", "en": "Variant for the GNSS sensor's time check (details.check = time)."},
+      "ok": {
+        "plan": null, "scenario": [],
+        "ro": {
+          "what_happened": "Timpul GPS al stației se potrivește cu timpul Galileo autentificat.",
+          "why_it_matters": "Jurnalele și protecțiile au ora corectă.",
+          "first_action": "Nimic de făcut."
+        },
+        "en": {
+          "what_happened": "The station's GPS time matches the authenticated Galileo time.",
+          "why_it_matters": "Logs and protection have the right time.",
+          "first_action": "Nothing to do."
+        }
+      },
+      "warning": {
+        "plan": "warning", "scenario": [],
+        "ro": {
+          "what_happened": "Timpul GPS al stației a început să se depărteze de timpul Galileo autentificat (peste 1 µs).",
+          "why_it_matters": "Poate fi începutul unei falsificări a timpului, care nu dă nicio eroare singură.",
+          "first_action": "Urmăriți diferența. Pregătiți trecerea ceasului stației pe rezervă."
+        },
+        "en": {
+          "what_happened": "The station's GPS time has started to drift from the authenticated Galileo time (over 1 µs).",
+          "why_it_matters": "It may be the start of time spoofing, which raises no error by itself.",
+          "first_action": "Watch the difference. Get ready to switch the station clock to holdover."
+        }
+      },
+      "alert": {
+        "plan": "galileo", "scenario": [],
+        "ro": {
+          "what_happened": "Timpul GPS al stației e departe de timpul Galileo autentificat (peste 10 µs).",
+          "why_it_matters": "Timpul e falsificat: jurnalele, protecțiile și ordinea evenimentelor pot fi greșite.",
+          "first_action": "Treceți ceasul stației pe rezervă (holdover), trimiteți echipa și păstrați cronologia pentru raportul NIS2."
+        },
+        "en": {
+          "what_happened": "The station's GPS time is far from the authenticated Galileo time (over 10 µs).",
+          "why_it_matters": "The time is being spoofed: logs, protection and the order of events can be wrong.",
+          "first_action": "Switch the station clock to holdover, send the team and keep the timeline for the NIS2 report."
+        }
+      },
+      "unknown": {
+        "plan": "unknown", "scenario": [],
+        "ro": {
+          "what_happened": "Senzorul nu poate compara timpul: Galileo nu se autentifică sau lipsește.",
+          "why_it_matters": "Fără referința autentificată nu știm dacă timpul GPS e corect.",
+          "first_action": "Verificați antena și dacă e bruiaj în zonă."
+        },
+        "en": {
+          "what_happened": "The sensor cannot compare the time: Galileo is missing or does not authenticate.",
+          "why_it_matters": "Without the authenticated reference we cannot tell whether GPS time is right.",
+          "first_action": "Check the antenna and whether there is jamming in the area."
+        }
+      }
     }
   },
   "correlations": {
@@ -405,6 +568,19 @@
         "what_happened": "At the same site, a field message was rejected and the sensor no longer matches the sky.",
         "why_it_matters": "The field box may have been tampered with: someone is sending false messages or covered the sensor.",
         "first_action": "Ignore the site's data and send the field team to check the box, its seal and the sensor."
+      }
+    },
+    "monitoring_blind": {
+      "plan": "unknown", "scenario": [],
+      "ro": {
+        "what_happened": "Legătura SCADA a tăcut, dar cutia de teren semnată trimite în continuare, pe calea ei prin satelit.",
+        "why_it_matters": "Locul e viu, doar operatorul nu-l mai vede. Așa au rămas ~5.800 de turbine fără mentenanță de la distanță în 2022 (BSI).",
+        "first_action": "Nu trimiteți echipa în panică: urmăriți cutia, reparați legătura și verificați dacă a fost bruiată."
+      },
+      "en": {
+        "what_happened": "The SCADA link went silent, but the signed field box keeps sending on its own satellite path.",
+        "why_it_matters": "The site is alive; only the operator can no longer see it. This is how ~5,800 turbines lost remote maintenance in 2022 (BSI).",
+        "first_action": "Do not panic the field team: follow the box, fix the link and check whether it was jammed."
       }
     }
   }

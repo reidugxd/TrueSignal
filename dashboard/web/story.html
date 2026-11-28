@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrueSignal · Story</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="story.css">
+</head>
+<body class="story-page">
+<header class="top">
+  <div class="brand"><span class="brand-name">TrueSignal</span><span class="brand-sub" id="brand-sub">Use-case story</span></div>
+  <nav class="pages" aria-label="Pages"><a id="nav-sites" href="/">Sites</a><a id="nav-watch" href="/watch">Watch</a><a id="nav-story" href="/story" aria-current="page">Story</a></nav>
+  <div class="seg" id="case" role="group" aria-label="Story">
+    <button type="button" data-case="wind">Mihai</button><button type="button" data-case="cargo">Ana</button>
+  </div>
+  <div class="grow"></div>
+  <span class="sim-badge" id="sim-badge">SIMULATED</span>
+  <div class="seg" id="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="en">EN</button><button type="button" data-lang="ro">RO</button>
+  </div>
+</header>
+<main class="story" id="story" aria-live="polite">
+  <div class="st-head">
+    <div><h1 id="st-title">–</h1><p class="st-sub" id="st-sub"></p></div>
+    <ol class="stepper" id="stepper" aria-label="Steps"></ol>
+  </div>
+  <section class="st-body">
+    <div class="st-text">
+      <p class="st-kicker" id="st-kicker"></p>
+      <h2 class="st-headline" id="st-headline"></h2>
+      <ul class="st-beats" id="st-beats"></ul>
+      <div class="st-without" id="st-without" hidden></div>
+      <p class="st-note" id="st-note" hidden></p>
+      <div class="st-exports" id="st-exports"></div>
+    </div>
+    <figure class="st-fig" id="st-fig"></figure>
+  </section>
+  <section class="st-foot">
+    <div class="pieces" id="pieces"></div>
+    <div class="st-verdict" id="st-verdict"></div>
+    <div class="st-nav">
+      <button type="button" class="btn" id="prev"></button>
+      <span class="num st-count" id="st-count"></span>
+      <button type="button" class="btn btn-primary" id="next"></button>
+    </div>
+  </section>
+  <p class="st-small" id="st-small"></p>
+</main>
+<script src="story.js"></script>
+</body>
+</html>

@@ -9,9 +9,13 @@ from pathlib import Path
 
 import pandas as pd
 
-SOURCES = ["galileo", "copernicus", "kineis", "cams", "egnos", "maritime", "adsb"]
+SOURCES = ["galileo", "copernicus", "kineis", "cams", "egnos", "maritime", "adsb", "scada", "cargo"]
+# `scada` (legatura de monitorizare a parcului) si `cargo` (verificarea marfii) sunt propuse lui reidu pentru contract
+# (docs/use-cases.md); pana atunci le scriu doar povestile simulate din drill/run_stories.sh.
 # Locurile monitorizate (contracts/README.md, „Locuri”). Un eveniment fara `site` e global.
-SITES = ["constanta-terminal", "dobrogea-wind"]
+SITES = ["constanta-terminal", "dobrogea-wind", "reefer-1"]
+# Locurile mobile (un container) au lat/lon pe fiecare eveniment si apar doar cand au evenimente (propus lui reidu).
+MOBILE_SITES = {"reefer-1"}
 STATUSES = ["ok", "warning", "alert", "unknown"]
 # Ordinea de gravitate, pentru starea generala: alert > warning > unknown > ok.
 SEVERITY = {"ok": 0, "unknown": 1, "warning": 2, "alert": 3}

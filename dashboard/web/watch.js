@@ -34,7 +34,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window: the list lives for this tab */ } },
 };
 const ui = {
-  mode: ['live', 'drill', 'mock'].includes(params.get('mode')) ? params.get('mode') : null,
+  mode: ['live', 'drill', 'mock', 'wind', 'cargo'].includes(params.get('mode')) ? params.get('mode') : null,
   lang: params.get('lang') === 'ro' ? 'ro' : 'en',
   win: store.get('ts.wwin', {}), // per kind: hours (0 = all) or, for vessels, days
   closed: new Set(store.get('ts.wclosed', [])),
@@ -86,7 +86,7 @@ function distNm(a, b, c, d) {
 const MMSI = /^\d{9}$/, IMO = /^(?:imo\s*)?(\d{7})$/i, NAME = /^[A-Za-z0-9][A-Za-z0-9 .'&/-]{2,39}$/, GFWID = /^[0-9a-f]{9}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function validTarget(x) {
   if (!x || typeof x !== 'object') return null;
-  if (x.kind === 'site') return ['dobrogea-wind'].includes(x.site) ? { kind: 'site', site: x.site } : null;
+  if (x.kind === 'site') return ['dobrogea-wind', 'reefer-1'].includes(x.site) ? { kind: 'site', site: x.site } : null;
   if (x.kind === 'point') {
     const lat = Number(x.lat), lon = Number(x.lon), r = x.r == null || x.r === '' ? 150 : Number(x.r);
     if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && r >= 1 && r <= (M?.radius_max || 250))) return null;
@@ -203,7 +203,7 @@ function renderNotices() {
   if (!M) return;
   const n = [];
   if (lostAt) n.push(`<div class="notice warn"><b>${esc(t('ui_conn_lost_label'))}</b><span>${esc(t('ui_conn_lost', { t: lostAt.toISOString().slice(11, 19) + ' UTC' }))}</span></div>`);
-  if (M.mode !== 'live') n.push(`<div class="notice"><b>${esc(t(M.mode === 'drill' ? 'notice_drill_label' : 'mode_mock'))}</b><span>${esc(t('w_offline_notice'))}</span></div>`);
+  if (M.mode !== 'live') n.push(`<div class="notice"><b>${esc(t(M.mode === 'drill' ? 'notice_drill_label' : M.mode === 'mock' ? 'mode_mock' : 'notice_story_label'))}</b><span>${esc(t('w_offline_notice'))}</span></div>`);
   if (!M.dir_exists) n.push(`<div class="notice warn"><b>${esc(t('notice_nodata_label'))}</b><span>${t('notice_nodata', { dir: esc(M.events_dir) })}</span></div>`);
   setHTML($('#notices'), n.join(''));
 }
@@ -239,7 +239,7 @@ function renderAdd() {
   for (const b of $$('#add-kind button')) b.setAttribute('aria-pressed', b.dataset.kind === ui.addKind);
   for (const f of $$('.add-f')) f.hidden = f.dataset.for !== ui.addKind;
   const sel = $('#f-site');
-  if (sel.options[0].textContent === 'dobrogea-wind') sel.options[0].textContent = siteName('dobrogea-wind');
+  for (const o of sel.options) if (o.textContent === o.value) o.textContent = siteName(o.value);
   $('#f-r').placeholder = String(M.radius_default);
 }
 
@@ -349,6 +349,10 @@ function buildModel() {
       const vals = t('w_kin_detail', { light: fmt(k.light), c: fmt(k.counter), temp: fmt(k.temperature, 1), hum: fmt(k.humidity), p: fmt(k.pressure) });
       push({ t: ms(k.time), time: k.time, kind: 'kineis', src: 'kineis', st: k.status, title: k.reject ? t('w_rej_' + k.reject) : label('kineis'), sim: k.simulated,
         where: k.global ? t('global') : siteName(D.site), detail: `${k.reason} · ${vals}`, key: `e:${k.file}:${k.line}`, raw: k, file: k.file, line: k.line, reject: k.reject });
+    }
+    for (const c of D.cargo || []) {
+      push({ t: ms(c.time), time: c.time, kind: 'cargo', src: 'cargo', st: c.status, title: label('cargo'), sim: c.simulated, where: siteName(D.site),
+        detail: `${c.reason} · ${fmt(c.temperature, 1)} °C · ${c.door || '–'}`, key: `e:${c.file}:${c.line}`, raw: c, file: c.file, line: c.line });
     }
     for (const c of D.cams) {
       push({ t: ms(c.time), time: c.time, kind: 'cams', src: 'cams', st: c.status, title: label('cams'), sim: c.simulated, where: c.global ? t('global') : siteName(D.site),
@@ -583,9 +587,16 @@ function lanes() {
     for (const src of SOURCES.filter((s) => evs.some((r) => r.src === s))) L.push({ id: 'src:' + src, label: t('lane_' + src), sub: t('w_lane_in_radius'), type: 'ticks', pts: evs.filter((r) => r.src === src) });
     L.push({ id: 'pass', label: t('w_lane_pass'), sub: t('w_lane_pass_pt_sub'), type: 'ticks', color: COLOR.vessel, pts: recs((r) => r.kind === 'pass') });
   } else {
-    const k = recs((r) => r.kind === 'kineis'), c = recs((r) => r.kind === 'cams');
+    const k = recs((r) => r.kind === 'kineis'), c = recs((r) => r.kind === 'cams'), cg = recs((r) => r.kind === 'cargo');
     const line = (id, lbl, sub, f, d, o = {}) => ({ id, label: lbl, sub, type: 'line', d, pts: k.map((r) => ({ t: r.t, v: r.raw[f], i: r.i, key: r.key, st: r.reject ? 'alert' : null })), ...o });
     L.push({ id: 'hmac', label: t('w_lane_hmac'), sub: t('w_lane_hmac_sub'), type: 'band', limit: D.stale_min.kineis, pts: k });
+    if (D.mobile) { // the container: signature, cargo check, temperature, door light, counter
+      L.push({ id: 'cargo', label: t('lane_cargo'), sub: t('w_lane_cargo_sub'), type: 'band', limit: D.stale_min.cargo, pts: cg });
+      L.push(line('temperature', t('w_lane_temp'), '°C · -18 / -15', 'temperature', 1, { thr: -15, thrLabel: '-15 °C', max: -14 }));
+      L.push(line('light', t('w_lane_door'), t('w_lane_door_sub'), 'light', 0, { min0: true, max: 255 }));
+      L.push(line('counter', t('w_lane_counter'), t('w_lane_counter_sub'), 'counter', 0));
+      return L;
+    }
     L.push(line('light', t('w_lane_light'), '0–255', 'light', 0, { min0: true, max: 255 }));
     L.push({ id: 'camsst', label: t('w_lane_cams'), sub: t('w_lane_cams_sub'), type: 'band', limit: D.stale_min.cams, pts: c });
     L.push({ id: 'ratio', label: t('w_lane_ratio'), sub: t('w_lane_ratio_sub'), type: 'line', d: 2, min0: true, pts: c.map((r) => ({ t: r.t, v: r.raw.ratio, i: r.i, key: r.key })) });

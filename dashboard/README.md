@@ -16,6 +16,8 @@ Din rădăcina repo-ului:
 ./dashboard/run.sh mock       # date de probă, dashboard/mock/
 ```
 
+Poveștile celor două use case-uri (pentru pitch) au modurile `wind` și `cargo` (`data/events-wind/`, `data/events-cargo/`, scrise de `drill/run_stories.sh`) și pagina **`/story`**, mai jos.
+
 Deschide <http://127.0.0.1:8501>. Serverul ascultă doar pe `127.0.0.1`, deci nu se vede din rețea (Wi-Fi-ul hackathonului), și răspunde doar cererilor cu `Host` local. La prima rulare scriptul creează `dashboard/.venv` (Python 3.12, `uv`) și instalează `requirements.txt`. Portul se schimbă cu `TRUESIGNAL_PORT=8600 ./dashboard/run.sh`.
 
 ## Aspect
@@ -110,15 +112,33 @@ Limite spuse pe pagină:
 
 Securitate: apelurile externe (GFW, adsb.lol, NOAA) se fac doar pe server, în `watch.py`, cu timeout și cache scurt (GFW 10 min, ADS-B 20 s, Kp 10 min, erorile 30 s). Browserul vede doar `/api/watch/*`, iar CSP-ul rămâne `connect-src 'self'`. Tokenul GFW se citește din mediu sau din `.env`. Nu apare în răspunsuri și nici în erori, unde e înlocuit cu `***`. Parametrii se validează strict înainte de orice apel. Un parametru greșit dă `400 {"error":"bad_param","code":…}`, iar pagina arată mesajul în limba aleasă.
 
+## Story: cele două use case-uri în patru pași
+
+`/story?case=wind` (noaptea lui Mihai, parcul eolian) și `/story?case=cargo` (containerul Anei): pagina pentru pitch, citibilă pe proiector. Fiecare caz are patru pași: **normal → atac → detecție → răspuns**. Pasul e în URL (`#1`…`#4`). Navigarea merge cu butoanele, cu ←/→, PageUp/PageDown (telecomanda de prezentare), Home și End. Pagina se deschide în engleză și are comutator RO.
+
+Pe fiecare pas: o frază mare și 3–4 rânduri scurte, cu cifrele luate din date; un singur grafic (MW de la SCADA și de la cutie, apoi decalajul de timp în µs, cu pragurile de 1 și 10 µs; respectiv harta traseului și temperatura semnată față de „-18 °C” fals, cu limita de -15 °C și linia punctată „fără TrueSignal”); cele trei piese ale produsului (senzor GNSS, cutie de teren, analiză), aprinse când acționează; verdictul calculat cu `verdict.py` la ora pasului; eticheta SIMULATED. La pasul „atac”, în locul verdictului apare „Without TrueSignal: No alarm”. La „răspuns”: ciorna NIS2 (vânt) sau jurnalul de custodie MD și JSON (marfă).
+
+![Povestea eoliană, pasul 3 (detecția), 1920×1080](docs/screenshots/story-wind-step3-1920x1080.png)
+
+Poveștile sunt simulate (`drill/README.md`, „Poveștile celor două use case-uri”); codul de verificare și verdictul sunt cele reale.
+
+**Surse și loc noi (propuse lui `reidu` pentru contract):** `scada` (legătura de monitorizare a parcului: `ok` cât raportează, `unknown` după 5 min de tăcere, `alert` dacă puterea raportată diferă cu peste 20 % de cutia semnată), `cargo` (verificarea mărfii pe fiecare mesaj semnat: temperatură, ușă, poziție; limită de vechime 30 min) și locul mobil `reefer-1` (lat/lon pe fiecare eveniment; pe hartă e un pătrat rotunjit la ultima poziție de încredere; apare doar când are evenimente). Corelarea nouă **„Operator blind, site alive”** (`monitoring_blind`): SCADA tace sau e degradată, iar cutia trimite semnat și recent. Senzorul GNSS de la stație folosește sursa `galileo` cu `details.check: "time"` și `gps_minus_galileo_us`, cu varianta proprie de „În cuvinte simple” (`galileo_time`). În modurile `wind` și `cargo`, verdictul folosește doar sursele care au evenimente (`present_only`): o sursă care nu e în poveste nu apare ca tăcută.
+
+**Jurnalul de custodie** (`custody.py`, `/api/custody`): fiecare mesaj al cutiei de pe container, acceptat sau respins, cu contorul, temperatura (doar cea semnată; cea pretinsă de un mesaj respins e tăiată), ușa, poziția și starea ei, custodia și verificarea. Intrările sunt legate într-un lanț SHA-256 (`prev` și `hash`), deci o modificare ulterioară se vede. Jurnalul nu e încă semnat cu o cheie a noastră, iar exportul spune asta.
+
+**Eticheta piesei.** Pe pagina principală, fiecare sursă are o etichetă mică: GNSS sensor (`galileo` la loc), Field box (`kineis`), Analysis (`cargo`), Operator system (`scada`) sau Public data (restul și fluxul Galileo global).
+
 ## API
 
-- `GET /api/state?mode=live|drill|mock&lang=en|ro&window=30`: tot ce desenează pagina (locurile cu sursele, corelările, alertele active, planurile pe cheie, ultimele 2000 de evenimente, navele, avioanele degradate, liniile ignorate, textele i18n, textele „În cuvinte simple” în limba aleasă și etapele raportului NIS2).
+- `GET /api/state?mode=live|drill|mock|wind|cargo&lang=en|ro&window=30`: tot ce desenează pagina (locurile cu sursele, corelările, alertele active, planurile pe cheie, ultimele 2000 de evenimente, navele, avioanele degradate, liniile ignorate, textele i18n, textele „În cuvinte simple” în limba aleasă și etapele raportului NIS2).
 - `GET /api/sheet?mode=…&lang=…&site=constanta-terminal&fmt=md|json`: fișa verdictului, ca fișier.
 - `GET /api/report?mode=…&lang=…&site=…&stage=early_warning|notification|final&fmt=md|json`: ciorna raportului de incident NIS2/CER (`report/nis2.py`, importat prin `sys.path`), ca fișier, cu antetul „DRAFT: to be verified by the operator before submission” (și antetul de date simulate, dacă e cazul). Aceleași date și același „acum” ca fișa. Loc sau etapă necunoscute: 404. Nu e formularul oficial DNSC; vezi `report/README.md`.
 - `GET /api/watch/meta?mode=…&lang=…`: ceasul, textele, verdictele locurilor (pentru bara de sus a paginii Watch).
 - `GET /api/watch/vessel?mode=live&lang=…&q=636021356&id=<id GFW>&days=7|30|90`: nava (doar `live` face apeluri GFW).
 - `GET /api/watch/point?mode=…&lang=…&lat=44.155&lon=28.64&r=150`: punctul (`r` între 1 și 250 NM, implicit 150).
-- `GET /api/watch/site?mode=…&lang=…&site=dobrogea-wind`: cutia de teren.
+- `GET /api/watch/site?mode=…&lang=…&site=dobrogea-wind|reefer-1`: cutia de teren. Pentru container are și seria `cargo`, iar Watch arată benzile semnătură, marfă, temperatură (cu -15 °C), ușă și contor.
+- `GET /api/story?case=wind|cargo&lang=…`: povestea: pașii cu verdictul la ora fiecăruia, textele, seriile pentru grafice. Fără date: `ready: false`.
+- `GET /api/custody?mode=cargo&lang=…&site=reefer-1&fmt=md|json`: jurnalul de custodie, ca fișier. Doar pentru locurile mobile.
 
 Pagina cere `/api/state` la fiecare 5 s. Watch cere `/api/watch/meta` la 5 s, iar ținta la 5 s (cutia de teren), 30 s (punct) sau 2 min (navă). Dacă serverul nu răspunde, păstrează ultima stare și spune de când.
 
@@ -156,10 +176,13 @@ Pagina cere `/api/state` la fiecare 5 s. Watch cere `/api/watch/meta` la 5 s, ia
 - `verdict.py`: verdictul pe loc, locurile (`SITE_INFO`), limitele de vechime implicite, corelarea între surse (`correlate`) și fișa verdictului.
 - `events.py`: citirea și validarea liniilor.
 - `plan.py`: pașii din `docs/response-plan.md` (RO) și `docs/response-plan.en.md` (EN), cu fallback pe română.
-- `test_verdict.py`, `test_watch.py`: teste (`cd dashboard && .venv/bin/python -m unittest test_verdict.py test_watch.py`). `test_watch.py` simulează GFW, adsb.lol și NOAA: fără rețea.
+- `test_verdict.py`, `test_watch.py`, `test_story.py`: teste (`cd dashboard && .venv/bin/python -m unittest test_verdict test_watch test_story`). `test_story.py` acoperă sursele și locul noi, corelarea `monitoring_blind`, `present_only` și lanțul jurnalului de custodie. `test_watch.py` simulează GFW, adsb.lol și NOAA: fără rețea.
 - `watch.py`: pagina Watch pe server: validarea parametrilor, clientul GFW (căutare, evenimente), `adsb/adsb.py` importat prin `sys.path`, seriile cutiei de teren, cache-ul.
 - `web/watch.html`, `web/watch.css`, `web/watch.js`: pagina Watch (aceleași variabile și componente din `style.css`).
+- `story.py`, `web/story.html`, `web/story.css`, `web/story.js`: pagina `/story` (textele poveștilor în EN și RO, graficele SVG fără bibliotecă).
+- `custody.py`: jurnalul de custodie cu lanț de hash-uri.
 - `run.sh`: pornirea, cu crearea mediului la nevoie.
 - `mock/`: date de probă (motivele valide au și `details.reason_en`). `mock/adsb.jsonl`: o citire `ok` și una `warning` cu Kp 5,67 (furtună), făcute din `contracts/samples/adsb.jsonl`.
 - `docs/screenshots/`: iconițele hărții: `html-drill-map-icons-ro.png`, `watch-point-live-icons-1440x900-ro.png` (date reale, 28.11.2026 10:24 UTC). Caracterizarea ADS-B: `html-drill-adsb-characterization-1440x900.png` (EN) și `-ro.png` (panoul sursei), `html-drill-map-icons-ro.png` (harta cu cercul zonei). `html-drill-adsb-details-1440x900.png` (panoul ADS-B, cu „In plain words” deasupra detaliilor), `html-drill-incident-plain-1440x900-ro.png` (incidentul GNSS cu 4 surse, în română), `html-mock-adsb-natural-1440x900-ro.png` (ADS-B `warning` cu Kp 5,67: cauză posibil naturală); `html-drill-1920x1080.png` și `html-drill-full-1440.png` sunt refăcute cu ADS-B și butoanele NIS2. Celelalte `html-*` sunt pagina nouă: drill la sfârșitul exercițiului (1920×1080, 1440×900, 390×844, pagina întreagă, EN și RO), panoul de detalii al unei surse și al incidentului, mock (EN și RO) și live. `watch-*` sunt pagina Watch: nava MSC GRETA III pe date reale GFW (EN, RO, 390×844), portul Constanța cu rază de 150 NM pe ADS-B live și în drill, cutia de teren în drill (1920×1080 EN, 1440×900 RO).
+- `docs/screenshots/story-*`: pagina `/story`, pașii 1–4 pentru ambele cazuri la 1920×1080 (EN), plus `story-wind-step3-1440x900-ro.png` și `story-cargo-step4-1440x900-ro.png`. `html-wind-1440x900.png` și `html-cargo-1440x900.png`: pagina principală în modurile poveștilor (cu eticheta piesei pe fiecare sursă). `watch-site-cargo-1440x900.png`: containerul pe Watch.
 - `PRODUCT.md`, `.impeccable/`: contextul de design (machetele celor trei direcții, direcția aleasă).

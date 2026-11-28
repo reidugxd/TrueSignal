@@ -34,9 +34,12 @@ import pandas as pd
 from events import SEVERITY, SITES, SOURCES, load_events
 from i18n import LANGS, T, event_reason, norm_lang, tr
 from plan import load_plans_for, plan_file_for, plan_key
+import custody
+import story as story_mod
 import watch
 from verdict import (CORRELATION_WINDOW_MIN, EVIDENCE_KEYS, LIMITS, LIMITS_RO, SITE_INFO, STALE_DEFAULT_MIN,
-                     correlate, natural_cause, sheet_markdown, site_verdict, source_reason, verdict_sheet, worst)
+                     correlate, natural_cause, sheet_markdown, site_verdict, source_reason, verdict_sheet,
+                     visible_sites, worst)
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -56,6 +59,8 @@ finally:
 # docs/plain-language.json: „In plain words” pentru manageri, pe sursa si stare (texte din repo, nu din evenimente)
 PLAIN_FILE = REPO / "docs" / "plain-language.json"
 PLAIN_FIELDS = ("what_happened", "why_it_matters", "first_action")
+# variante pe aceeasi sursa: verificarea de timp a senzorului GNSS (galileo cu details.check = "time")
+PLAIN_VARIANTS = {"galileo_time"}
 _plain_cache: dict = {"mtime": None, "data": {}}
 
 
@@ -80,7 +85,7 @@ def load_plain(lang: str) -> dict:
     raw = _plain_cache["data"] if isinstance(_plain_cache["data"], dict) else {}
     out: dict = {"sources": {}, "correlations": {}}
     for src, by_status in (raw.get("sources") or {}).items():
-        if src not in SOURCES or not isinstance(by_status, dict):
+        if (src not in SOURCES and src not in PLAIN_VARIANTS) or not isinstance(by_status, dict):
             continue
         entries = {st: e for st in ("ok", "warning", "alert", "unknown") if (e := _plain_entry(by_status.get(st), lang))}
         if entries:
@@ -93,7 +98,10 @@ def load_plain(lang: str) -> dict:
             out["correlations"][kind] = e
     return out
 WEB = HERE / "web"
-MODES = {"live": REPO / "data" / "events", "drill": REPO / "data" / "events-drill", "mock": HERE / "mock"}
+MODES = {"live": REPO / "data" / "events", "drill": REPO / "data" / "events-drill", "mock": HERE / "mock",
+         "wind": REPO / "data" / "events-wind", "cargo": REPO / "data" / "events-cargo"}
+# povestile use case-urilor (drill/run_stories.sh): ceas fix, doar locurile si sursele care au evenimente
+STORY_MODES = {"wind", "cargo"}
 DEFAULT_MODE = os.environ.get("TRUESIGNAL_SOURCE", "live") if os.environ.get("TRUESIGNAL_SOURCE") in MODES else "live"
 MAX_EVENTS = 2000  # cele mai noi; pagina nu are nevoie de tot istoricul live
 
@@ -158,7 +166,7 @@ def _event(ev: dict, lang: str, plans: dict) -> dict:
 def load(mode: str):
     """(evenimente, linii ignorate, fisiere, acum, limite de vechime)."""
     now = datetime.now(timezone.utc)
-    if mode in ("mock", "drill"):  # ore fixe: „acum” e ultimul eveniment (ceasul demo / al exercitiului)
+    if mode in ("mock", "drill") or mode in STORY_MODES:  # ore fixe: „acum” e ultimul eveniment (ceasul demo / al exercitiului)
         res = load_events(MODES[mode])
         if not res.events.empty:
             now = res.events["time"].max().to_pydatetime()
@@ -173,10 +181,12 @@ def build_state(mode: str, lang: str, window: float) -> dict:
     res, now, stale = load(mode)
     df = res.events
     plans = load_plans_for(lang)
-    verdicts = {s: site_verdict(df, s, now, stale) for s in SITES}
+    story = mode in STORY_MODES
+    shown = visible_sites(df, only_with_events=story)
+    verdicts = {s: site_verdict(df, s, now, stale, present_only=story) for s in shown}
 
     sites = []
-    for s in SITES:
+    for s in shown:
         v, info = verdicts[s], SITE_INFO[s]
         rows = []
         for src, sv in v["sources"].items():
@@ -193,11 +203,12 @@ def build_state(mode: str, lang: str, window: float) -> dict:
                 "characterization": adsb_characterization(df, s, top["event"], now, lang)
                 if top and src == "adsb" else None,
             })
-        sites.append({"id": s, "lat": info["lat"], "lon": info["lon"], "status": v["status"], "live": v["live"],
-                      "total": v["total"], "sources": rows})
+        lat, lon = mobile_position(df, s) if info.get("mobile") else (info["lat"], info["lon"])
+        sites.append({"id": s, "lat": lat, "lon": lon, "status": v["status"], "live": v["live"],
+                      "total": v["total"], "sources": rows, "mobile": bool(info.get("mobile"))})
 
     corrs = []
-    for s in SITES:
+    for s in shown:
         for c in correlate(df, s, now, window, stale):
             corrs.append({
                 "type": c["type"], "site": s, "confidence": c["confidence"], "window_min": c["window_min"],
@@ -277,7 +288,7 @@ def build_state(mode: str, lang: str, window: float) -> dict:
     events = [_event(ev, lang, plans) for ev in reversed(recent.to_dict("records"))]
     return clean({
         "mode": mode, "lang": norm_lang(lang), "now": now, "generated": datetime.now(timezone.utc),
-        "clock": {"live": "wall", "drill": "drill", "mock": "demo"}[mode],
+        "clock": _clock(mode), "story": mode if story else None,
         "events_dir": str(MODES[mode].relative_to(REPO)), "dir_exists": MODES[mode].is_dir(),
         "n_events": len(df), "n_files": len(res.files), "events_truncated": max(len(df) - MAX_EVENTS, 0),
         "overall": worst(v["status"] for v in verdicts.values()),
@@ -294,8 +305,8 @@ def build_state(mode: str, lang: str, window: float) -> dict:
 
 def build_sheet(mode: str, lang: str, site: str, fmt: str) -> tuple[str, str, str]:
     res, now, stale = load(mode)
-    v = site_verdict(res.events, site, now, stale)
-    clock = tr(lang, f"clock_{ {'live': 'wall', 'drill': 'drill', 'mock': 'demo'}[mode] }_sheet")
+    v = site_verdict(res.events, site, now, stale, present_only=mode in STORY_MODES)
+    clock = tr(lang, f"clock_{_clock(mode)}_sheet")
     sheet = verdict_sheet(v, now, clock, str(MODES[mode].relative_to(REPO)), load_plans_for(lang), lang=lang)
     name = f"verdict-{site}-{now:%Y%m%dT%H%M%SZ}-{norm_lang(lang)}"
     if fmt == "json":
@@ -309,7 +320,7 @@ def build_report_file(mode: str, lang: str, site: str, stage: str, fmt: str) -> 
     Nu folosim nis2.from_dashboard(): ar importa a doua oara server.py (aici ruleaza ca __main__)."""
     lang = norm_lang(lang)
     res, now, stale = load(mode)
-    v = site_verdict(res.events, site, now, stale)
+    v = site_verdict(res.events, site, now, stale, present_only=mode in STORY_MODES)
     plans = load_plans_for(lang)
     sheet = verdict_sheet(v, now, tr(lang, f"clock_{_clock(mode)}_sheet"), str(MODES[mode].relative_to(REPO)), plans,
                           lang=lang)
@@ -323,7 +334,25 @@ def build_report_file(mode: str, lang: str, site: str, stage: str, fmt: str) -> 
 
 
 def _clock(mode: str) -> str:
-    return {"live": "wall", "drill": "drill", "mock": "demo"}[mode]
+    return {"live": "wall", "drill": "drill", "mock": "demo"}.get(mode, "drill")
+
+
+def mobile_position(df: pd.DataFrame, site: str) -> tuple[float, float]:
+    """Locul mobil (containerul): ultima pozitie de incredere (evenimentul `cargo`), altfel punctul de plecare."""
+    if not df.empty:
+        sub = df[(df["site"] == site) & (df["source"] == "cargo") & df["lat"].notna()]
+        if not sub.empty:
+            return float(sub.iloc[-1]["lat"]), float(sub.iloc[-1]["lon"])
+    return SITE_INFO[site]["lat"], SITE_INFO[site]["lon"]
+
+
+def build_custody(mode: str, lang: str, site: str, fmt: str) -> tuple[str, str, str]:
+    res, now, _ = load(mode)
+    log = custody.build_log(res.events, site, now, lang)
+    name = f"custody-{site}-{now:%Y%m%dT%H%M%SZ}-{norm_lang(lang)}"
+    if fmt == "json":
+        return json.dumps(clean(log), ensure_ascii=False, indent=1), "application/json", name + ".json"
+    return custody.to_markdown(log), "text/markdown", name + ".md"
 
 
 def build_watch(kind: str, mode: str, lang: str, q: dict) -> dict:
@@ -332,10 +361,12 @@ def build_watch(kind: str, mode: str, lang: str, q: dict) -> dict:
     df = res.events
     plans = load_plans_for(lang)
     ev_fn = partial(_event, lang=lang, plans=plans)
+    story = mode in STORY_MODES
+    shown = visible_sites(df, only_with_events=story)
     if kind == "meta":
-        verdicts = {s: site_verdict(df, s, now, stale)["status"] for s in SITES}
-        out = {"sites": [{"id": s, "lat": SITE_INFO[s]["lat"], "lon": SITE_INFO[s]["lon"], "status": verdicts[s]}
-                         for s in SITES],
+        verdicts = {s: site_verdict(df, s, now, stale, present_only=story)["status"] for s in shown}
+        out = {"sites": [{"id": s, "lat": SITE_INFO[s]["lat"], "lon": SITE_INFO[s]["lon"], "status": verdicts[s],
+                          "mobile": bool(SITE_INFO[s].get("mobile"))} for s in shown],
                "overall": worst(verdicts.values()), "t": T[norm_lang(lang)], "radius_max": watch.MAX_RADIUS_NM,
                "radius_default": watch.DEFAULT_RADIUS_NM, "days": watch.DAYS, "near_nm": watch.NEAR_NM,
                "adsb_stub": watch.ADSB_STUB}
@@ -350,13 +381,15 @@ def build_watch(kind: str, mode: str, lang: str, q: dict) -> dict:
         site = q.get("site")
         if site not in SITES:
             raise watch.BadParam("site")
-        v = site_verdict(df, site, now, stale)
+        v = site_verdict(df, site, now, stale, present_only=story)
         out = watch.build_site(df, site, now, v, ev_fn)
         for src, sv in v["sources"].items():
             if src in out["sources"]:
                 out["sources"][src]["reason"] = source_reason(sv, lang)
-        out["stale_min"] = {k: stale[k] for k in ("kineis", "cams")}
-        out["lat"], out["lon"] = SITE_INFO[site]["lat"], SITE_INFO[site]["lon"]
+        out["stale_min"] = {k: stale[k] for k in ("kineis", "cams", "cargo")}
+        out["lat"], out["lon"] = (mobile_position(df, site) if SITE_INFO[site].get("mobile")
+                                  else (SITE_INFO[site]["lat"], SITE_INFO[site]["lon"]))
+        out["mobile"] = bool(SITE_INFO[site].get("mobile"))
     else:
         raise watch.BadParam("kind")
     out.update({"mode": mode, "lang": norm_lang(lang), "now": now, "generated": datetime.now(timezone.utc),
@@ -390,6 +423,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.path = "/favicon.svg"
         if url.path == "/watch":
             self.path = "/watch.html" + (f"?{url.query}" if url.query else "")
+        if url.path == "/story":
+            self.path = "/story.html" + (f"?{url.query}" if url.query else "")
         if not url.path.startswith("/api/"):
             return super().do_GET()
         q = {k: v[-1] for k, v in parse_qs(url.query).items()}
@@ -410,6 +445,10 @@ class Handler(SimpleHTTPRequestHandler):
                 body, ctype, name = json.dumps(data, ensure_ascii=False), "application/json", None
             elif url.path == "/api/sheet" and q.get("site") in SITES:
                 body, ctype, name = build_sheet(mode, lang, q["site"], q.get("fmt", "md"))
+            elif url.path == "/api/story" and q.get("case") in story_mod.CASES:
+                body, ctype, name = json.dumps(clean(story_mod.build_story(REPO, q["case"], lang)), ensure_ascii=False), "application/json", None
+            elif url.path == "/api/custody" and q.get("site") in SITES and SITE_INFO[q["site"]].get("mobile"):
+                body, ctype, name = build_custody(mode, lang, q["site"], q.get("fmt", "md"))
             elif url.path == "/api/report" and q.get("site") in SITES and q.get("stage") in REPORT_STAGES:
                 body, ctype, name = build_report_file(mode, lang, q["site"], q["stage"], q.get("fmt", "md"))
             else:

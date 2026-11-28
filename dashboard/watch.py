@@ -652,12 +652,18 @@ def build_site(df, site: str, now: datetime, verdict: dict, event_fn) -> dict:
     """Seriile kineis si cams ale locului (evenimentele locului si cele globale, ca la verdict)."""
     rows = []
     if df is not None and not df.empty:
-        m = df[df["source"].isin(["kineis", "cams"]) & (df["site"].isna() | (df["site"] == site))]
+        m = df[df["source"].isin(["kineis", "cams", "cargo"]) & (df["site"].isna() | (df["site"] == site))]
         rows = m.to_dict("records")
-    kineis, cams, rejected = [], [], []
+    kineis, cams, rejected, cargo = [], [], [], []
     for ev in rows:
         d = ev["details"] or {}
         e = event_fn(ev)
+        if ev["source"] == "cargo":  # containerul (loc mobil): verificarea marfii pe fiecare mesaj semnat
+            cargo.append({"time": e["time"], "status": ev["status"], "temperature": _f(d.get("temperature")),
+                          "door": d.get("door"), "light": _f(d.get("light")), "position_check": d.get("position_check"),
+                          "custody": d.get("custody"), "simulated": e["simulated"], "reason": e["reason"],
+                          "file": e["file"], "line": e["line"], "lat": _f(ev["lat"]), "lon": _f(ev["lon"])})
+            continue
         if ev["source"] == "kineis":
             k = {"time": e["time"], "status": ev["status"], "verified": d.get("verified"), "light": _f(d.get("light")),
                  "temperature": _f(d.get("temperature")), "humidity": _f(d.get("humidity")),
@@ -684,6 +690,6 @@ def build_site(df, site: str, now: datetime, verdict: dict, event_fn) -> dict:
             "last_time": last["time"] if last else None,
             "last_counter": ok[-1]["counter"] if ok else None}
     src = {s: {"status": v["status"], "since": v["since"], "reason": None}
-           for s, v in verdict["sources"].items() if s in ("kineis", "cams")}
-    return {"kind": "site", "site": site, "kineis": kineis, "cams": cams, "rejected": rejected[::-1], "hmac": hmac,
+           for s, v in verdict["sources"].items() if s in ("kineis", "cams", "cargo")}
+    return {"kind": "site", "site": site, "kineis": kineis, "cams": cams, "cargo": cargo, "rejected": rejected[::-1], "hmac": hmac,
             "sources": src, "status": verdict["status"], "errors": [], "notes": []}
