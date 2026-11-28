@@ -54,7 +54,7 @@ Convertorul ABCL de pe platformă pune toți cei 23 de octeți în valoarea `raw
 ```text
 ATT_DEVICE_ID=...   # din adresa paginii dispozitivului: .../device/<ID>
 ATT_TOKEN=...       # DEVICE SETTINGS > Authentication > Device Token
-ATT_API_URL=...     # opțional; implicit https://api.allthingstalk.io
+ATT_API_URL=https://verhaert.allthingstalk.io   # spațiul Verhaert; adresa implicită api.allthingstalk.io dă 403
 ```
 
 ```bash
@@ -62,7 +62,7 @@ python3 bridge/decoder.py att --site dobrogea-wind          # rulează continuu
 python3 bridge/decoder.py att --once --site dobrogea-wind   # o singură citire
 ```
 
-Ora evenimentului e ora la care platforma a primit mesajul. Nu e semnată, deci evenimentul are `time_unsigned: true`. Netestat încă pe platforma reală: adresa API pentru spațiul Verhaert poate fi alta decât `api.allthingstalk.io`.
+Ora evenimentului e ora la care platforma a primit mesajul. Nu e semnată, deci evenimentul are `time_unsigned: true`. Verificat pe platforma reală (28.11, fără mesaje încă): tokenul de dispozitiv și adresa `verhaert.allthingstalk.io` merg, iar dispozitivul are toate valorile, inclusiv `raw` (String). Netestat: un mesaj real venit prin satelit.
 
 ## Starea și cheia
 

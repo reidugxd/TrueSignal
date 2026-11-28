@@ -8,7 +8,7 @@ mesaj citit de mai multe ori să nu apară ca „repetat”.
 Configurare în .env (secrete, nu în git sau chat):
   ATT_DEVICE_ID=...   ID-ul dispozitivului „TrueSignal Field Box” (din adresa paginii lui)
   ATT_TOKEN=...       Device Token: DEVICE SETTINGS > Authentication
-  ATT_API_URL=...     opțional; implicit https://api.allthingstalk.io
+  ATT_API_URL=...     pentru Verhaert: https://verhaert.allthingstalk.io (implicit api.allthingstalk.io dă 403)
 API: GET {ATT_API_URL}/device/{id}/assets, antet Authorization: Bearer <token>
 (docs.allthingstalk.com/developers/api/get-started/).
 """
@@ -115,6 +115,9 @@ def poll(handle, seen: SeenAt, interval: float = 20, once: bool = False, fetch=N
                 handle(got[0], got[1])
                 seen.mark(got[1])
                 count += 1
+            elif once:
+                print("Legătura cu platforma merge; niciun mesaj nou." if got else
+                      "Legătura cu platforma merge; valoarea raw nu are încă niciun mesaj.", flush=True)
         except AttError as exc:
             if not failed or once:
                 print(f"ATENȚIE: {exc}", flush=True)
