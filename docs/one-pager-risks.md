@@ -1,6 +1,6 @@
 # What can go wrong and what TrueSignal tells you
 
-TrueSignal watches two sites on the Romanian Black Sea coast (a terminal in Constanța port and a wind farm in Dobrogea).
+TrueSignal watches sites on the Romanian Black Sea coast (a wind farm in Dobrogea, a terminal in Constanța) and cargo ships leaving it.
 It checks EU space data and field data, and gives each site one colour: **green** (checked, fine), **yellow** (doubtful),
 **red** (check failed), **grey** (cannot check). **Grey is never shown as green.** The decision stays with people.
 
@@ -8,8 +8,9 @@ It checks EU space data and field data, and gives each site one colour: **green*
 its fix "safe within 100 m" ([MARAD](https://www.maritime.dot.gov/msci/2017-006-global-gps-disruption)). This month, EASA
 ranks the Bucharest flight region 6th for GNSS jamming and spoofing over the last 7 days
 ([EASA](https://www.easa.europa.eu/en/domains/air-operations/global-navigation-satellite-system-outages-and-alterations), data of 25.11.2026).
-In 2022, 5,800 wind turbines lost remote monitoring after an attack on a satellite network
-([Viasat](https://www.viasat.com/perspectives/corporate/2022/ka-sat-network-cyber-attack-overview/)).
+In 2022, about 5,800 wind turbines in Germany lost remote maintenance after a cyberattack on a satellite network
+([BSI](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Publikationen/Lageberichte/Lagebericht2022.pdf?__blob=publicationFile&v=8);
+[Viasat](https://www.viasat.com/perspectives/corporate/2022/ka-sat-network-cyber-attack-overview/) confirmed the attack).
 
 | What happens | What can go wrong | What TrueSignal tells you |
 | --- | --- | --- |

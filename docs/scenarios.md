@@ -520,7 +520,7 @@ aceeași jumătate de oră, la același loc, e altceva. E ca mai mulți martori 
 - Un **banner de incident**: „Interferență GNSS probabilă la [loc]” sau „Posibilă compromitere pe teren la [loc]”.
 - **Încredere medie** la două surse, **ridicată** la trei. Banner-ul arată sursele, de când e degradată fiecare și planul.
 - Două tipuri azi:
-  - **interferență GNSS**: Galileo, EGNOS și navele fără AIS (avioanele, propuse);
+  - **interferență GNSS**: Galileo, EGNOS, navele fără AIS și avioanele (ADS-B);
   - **compromitere pe teren**: mesaj din teren respins și senzor neplauzibil la același loc.
 
 **Ce face în primele 15 minute** ([plan: interferență GNSS](response-plan.md); la teren, [plan: Kineis](response-plan.md))
@@ -533,10 +533,10 @@ aceeași jumătate de oră, la același loc, e altceva. E ca mai mulți martori 
 centrul de comandă trece pe proceduri de mediu contestat, în loc să trateze trei alarme mici separat.
 
 **Pentru specialiști.** `correlate` în `dashboard/verdict.py`, `CORRELATION_RULES`: `gnss_interference` (galileo, egnos,
-maritime; `maritime` intră ca sursă întârziată, cu ultima trecere degradată) și `field_compromise` (kineis, cams).
+maritime, adsb; `maritime` intră ca sursă întârziată, cu ultima trecere degradată) și `field_compromise` (kineis, cams).
 Fereastră implicită 30 de minute; ≥ 2 surse = `medium`, ≥ 3 = `high`. Verdictul locului nu se schimbă, banner-ul se
 adaugă. Exercițiul verifică `gnss_interference` la Constanța cu încredere `high` (`drill/README.md`, pasul 4b).
-Propunere: `adsb` în `gnss_interference` (`adsb/README.md`, nota de integrare).
+`adsb` e deja în regulă (`verdict.py`, `CORRELATION_RULES`; la fel în `jamming-faq.md`).
 
 ---
 
