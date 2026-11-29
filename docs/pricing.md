@@ -246,5 +246,5 @@ This matches business-design §5.4, which gives ≈ 19–20 sites at €1,000.
 - a Romanian professional indemnity premium
 
 Related docs:
-- docs/business-design.md
-- docs/licensing.md
+- [`business-design.md`](business-design.md)
+- [`licensing.md`](licensing.md)
