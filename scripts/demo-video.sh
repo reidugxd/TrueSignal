@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TrueSignal demo video: ~2 minute de produs, fara mana pe mouse, ca sa poti vorbi peste inregistrare.
+# TrueSignal demo video: ~1:20 de produs, fara mana pe mouse, ca sa poti vorbi peste inregistrare.
 #
 #   ./scripts/demo-video.sh            numaratoare 5 s, apoi scenele intr-o fereastra noua de Chrome
 #   ./scripts/demo-video.sh --dry-run  doar afiseaza scenele, URL-urile si duratele
@@ -14,16 +14,16 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 PORT="${TRUESIGNAL_PORT:-8501}"
 BASE="http://127.0.0.1:$PORT"
-STEP=8   # secunde pe pas in povesti (4 pasi)
+STEP=5   # secunde pe pas in povesti (4 pasi)
 
 # scena|secunde|cale
 SCENES=(
-  "Sites, drill (simulated): map, timeline, alerts|14|/?mode=drill&lang=en"
-  "3D globe: replay of the 28 Nov field test (real Kineis orbits)|14|/?mode=drill&lang=en&v=globe#globe=replay,full"
+  "Sites, drill (simulated): map, timeline, alerts|10|/?mode=drill&lang=en"
+  "3D globe: replay of the 28 Nov field test (real Kineis orbits)|10|/?mode=drill&lang=en&v=globe#globe=replay,full"
   "Story 1: wind farm night (simulated), 4 steps|$((4 * STEP + 1))|/story?case=wind&lang=en&autoplay=$STEP"
   "Story 2: grain cargo at sea (simulated), 4 steps|$((4 * STEP + 1))|/story?case=cargo&lang=en&autoplay=$STEP"
-  "Sites, live: real public data (Galileo OSNMA, ADS-B, Copernicus)|16|/?mode=live&lang=en"
-  "3D globe, live satellites|12|/?mode=live&lang=en&v=globe#globe=live,full"
+  "Sites, live: real public data (Galileo OSNMA, ADS-B, Copernicus)|12|/?mode=live&lang=en"
+  "3D globe, live satellites|8|/?mode=live&lang=en&v=globe#globe=live,full"
 )
 
 total=0; for s in "${SCENES[@]}"; do IFS='|' read -r _ d _ <<<"$s"; total=$((total + d)); done
