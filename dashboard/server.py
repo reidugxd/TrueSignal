@@ -333,7 +333,12 @@ def build_state(mode: str, lang: str, window: float) -> dict:
     # fara detalii: ~1,7 MB la fiecare 5 s in live, aproape toate din detaliile galileo/adsb. Ultimul eveniment al
     # fiecarei surse (sites[].sources[].event) le are; un alt eveniment le cere din /api/event cand se deschide.
     recent = df.iloc[-MAX_EVENTS:] if not df.empty else df
-    events = [_event(ev, lang, plans, details=False, now=now) for ev in reversed(recent.to_dict("records"))]
+    # Galileo si ADS-B umplu singure cele MAX_EVENTS: o sursa rara (GFW, CAMS) ar disparea din cronologie.
+    # Ultimul ei eveniment merge mereu, ca banda ei sa ramana (cu „ultimul eveniment acum ...”).
+    older = df.iloc[:-MAX_EVENTS] if len(df) > MAX_EVENTS else df.iloc[:0]
+    last = older.groupby("source").tail(1)
+    recent = pd.concat([last[~last["source"].isin(recent["source"])], recent]).sort_values("time", kind="stable")
+    events =[_event(ev, lang, plans, details=False, now=now) for ev in reversed(recent.to_dict("records"))]
     deciding = [v for v in verdicts.values() if v["status"] == worst(x["status"] for x in verdicts.values())]
     return clean({
         "mode": mode, "lang": norm_lang(lang), "now": now, "generated": datetime.now(timezone.utc),
