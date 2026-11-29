@@ -3,7 +3,7 @@
 Saturday, 28 November 2026. The Verhaert "Business Design Playbook" for CASSINI hackathons (6 steps), applied to TrueSignal.
 Condensed English version of [`business-design.md`](business-design.md), which has the full tables and sources.
 
-**How to read the numbers.** A number with a link comes from that source (most are in [`strategy.md`](strategy.md) and
+**How to read the numbers.** A number with a link comes from that source (most are in strategy.md (notă internă) and
 [`research/market.md`](research/market.md)). **[assumption]** is our estimate, with its reasoning. **[working parameter]** is an internal
 value used only to make the model run; the team replaces it. **[team score]** is our own rating, before any customer interview.
 
@@ -16,7 +16,7 @@ value used only to make the model run; the team replaces it. **[team score]** is
 | 3. Problem | The highest-scoring problems are linked: "I don't know whether my site is being jammed right now" and "I must prove to NIS2 auditors what I checked and when". **Focus, on a mentor's advice: one attack vector, GNSS jamming.** Time spoofing appears as a second threat, seen by the same piece (OSNMA); signal replay comes after. |
 | 4. Product | **Repositioned (28 Nov, evening):** the product is a **network of GNSS sensors at customers' sites**: a receiver with Galileo OSNMA authentication and interference monitoring, plus the Kineis field box where there is no network or as a second path. Our analysis layer sits on top. The customer learns in under a minute [target] that *their* GNSS is jammed or spoofed, which systems are affected and what to do, with the NIS2 report and evidence attached. **Public data** (ADS-B, OSNMA via galmon, Copernicus, GFW) is the free tier, the regional context and today's proof of concept. The sensors **do not exist yet**. |
 | 5. Business | **One product, two revenue lines:** a monthly subscription per site (energy) and a fee per voyage (cargo, paid by the cargo owner or grain trader); plus a free tier on public data and integration. 37/70 on the 7 questions. The 3-year forecast reaches 14 sites, 60 voyages and about €180,000 a year in 2029; break-even is about 19–20 paid sites [assumption]. |
-| 6. Pitch | **The pitch to use: [`pitch.md`](pitch.md)** (3 minutes, 6 slides, owned by `reidu`): hook the BSI 2022 case; the wind farm, then grain stolen at sea ship to ship; demo: the `/story` page on simulated data (`?case=wind`, `?case=cargo`, four steps each). [`pitch-proposal.md`](pitch-proposal.md) is the long version, kept for Q&A. |
+| 6. Pitch | **The pitch to use: pitch.md (notă internă)** (3 minutes, 6 slides, owned by `reidu`): hook the BSI 2022 case; the wind farm, then grain stolen at sea ship to ship; demo: the `/story` page on simulated data (`?case=wind`, `?case=cargo`, four steps each). pitch-proposal.md (notă internă) is the long version, kept for Q&A. |
 | Proposals | **For the team to approve** (review of 28 Nov, evening): use case 2 reframed, the insurance channel, a phased scaling plan with a funding ask, validation by Sunday: [Proposals](#proposals-for-the-team-to-approve-review-of-28-nov-evening). |
 | Gaps | Small team. No customer interviews yet. The sensor is not built. The price is a calculation value. GFW and galmon need an agreement or a replacement ([`licensing.md`](licensing.md)). |
 
@@ -302,9 +302,9 @@ meeting → pilot conversion. This forecast is more cautious than the strategy's
 
 ## Step 6: Pitch
 
-See [`pitch-proposal.md`](pitch-proposal.md): 10 slides, 5 Ps, story spine, CAST, demo placement, likely jury questions, rehearsal plan.
+See pitch-proposal.md (notă internă): 10 slides, 5 Ps, story spine, CAST, demo placement, likely jury questions, rehearsal plan.
 Pitch length is not stated in the 12th-edition Participant Playbook or in the EUSPA Rules of Contest, so we assume 5 minutes plus
-questions. Submission checklist and TAIKAI texts: [`taikai-submission.md`](taikai-submission.md).
+questions. Submission checklist and TAIKAI texts: taikai-submission.md (notă internă).
 
 ### Official award criteria (EUSPA Rules of Contest, § 4.5; formally for editions 7–10, to confirm for the 12th)
 
@@ -324,7 +324,7 @@ questions. Submission checklist and TAIKAI texts: [`taikai-submission.md`](taika
   global maritime advisory, 14 May 2020, [PDF](https://ofac.treasury.gov/system/files/126/05142020_global_advisory_v1.pdf), **to verify**).
   "Theft in progress" becomes the second benefit. New Q&A, "Who installs the box?": "The cargo owner, not the crew; the independent
   surveyor seals it on the hatch cover at loading. A removed or covered box goes silent or reports light, and silence is itself an alarm."
-  Scored in [`research/use-case-options.md`](research/use-case-options.md), option (i): 21/30 as theft, 23/30 reframed.
+  Scored in research/use-case-options.md (notă internă), option (i): 21/30 as theft, 23/30 reframed.
 - **P2. The right insurance channel.** NorthStandard is a P&I club (shipowner liability) and PntGuard is backup positioning (ship safety);
   cargo losses are paid first by cargo underwriters. Proposed slide-5 line: "Marine insurers already pay members to adopt jamming
   detection: NorthStandard, 15% off, since September 2026. After a pilot, we'll offer the same loss-prevention discount model to cargo
@@ -341,7 +341,7 @@ questions. Submission checklist and TAIKAI texts: [`taikai-submission.md`](taika
 
   **The ask:** "~€340k to reach break-even by 2030: accelerator, DIANA and first revenue" (cumulative losses 2027–2029: €335.6k
   [assumption]; all funding **not won**). Show cost next to revenue on the financials slide.
-- **P4. Validation by Sunday 13:30:** 3–5 short conversations with mentors or industry people using [`validation-kit.md`](validation-kit.md)
+- **P4. Validation by Sunday 13:30:** 3–5 short conversations with mentors or industry people using validation-kit.md (notă internă)
   (cards 1 and 3), plus the price reaction at €500/€1,000/€2,000 and "which use case would you buy?"; one quote each; the result as
   "This weekend we spoke with N people; X said …" in `pitch.md` (`reidu`'s call) and the TAIKAI summary. Fewer than 3: say "we start
   interviews in December", never an invented number. The patent/Masters search is done as a web search (above).
@@ -349,7 +349,7 @@ questions. Submission checklist and TAIKAI texts: [`taikai-submission.md`](taika
 ## Honest gaps
 
 - 2 people instead of 3–5; no CBO.
-- No customer interviews yet: personas, scores and prices are assumptions. Validation starts today ([`validation-kit.md`](validation-kit.md)).
+- No customer interviews yet: personas, scores and prices are assumptions. Validation starts today (validation-kit.md (notă internă)).
 - **The sensor (the product) is not built.** Today the engine runs only on public data; OSNMA on galmon or a recording. Never imply we have sensors.
 - "Under a minute" is a target, not a measurement.
 - We don't see the jamming type, bands other than L1/E1, or the source location: that needs the ground sensor (roadmap).

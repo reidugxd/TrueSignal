@@ -1,6 +1,6 @@
 # Response and recovery plan
 
-English version of [response-plan.md](response-plan.md), which is the reference text. Started from [strategy.md](strategy.md), section 8. For each alert type: who is notified, what is done in the first 15 minutes, how to recover and what evidence to keep.
+English version of [response-plan.md](response-plan.md), which is the reference text. Started from strategy.md (notă internă), section 8. For each alert type: who is notified, what is done in the first 15 minutes, how to recover and what evidence to keep.
 
 **Status:** proposal for a pilot, not yet validated with an operator. The roles are generic: the operator replaces them with its own people and numbers. TrueSignal gives the verdict and the evidence; the decision stays with a human.
 

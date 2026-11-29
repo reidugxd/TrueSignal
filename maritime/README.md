@@ -62,7 +62,7 @@ susține o alertă.
 **Pragul (de ce nu „o navă fără AIS = warning”).** Într-o radă sunt mereu câteva detecții SAR fără AIS potrivit:
 nave de stat, remorchere, nave mici, potriviri ratate de GFW. Pe trecerile reale din tabelul de mai jos, 4 din 6
 aveau câte o navă fără AIS din 24–31, deci portul ar fi fost galben aproape mereu (și 7 zile după fiecare trecere).
-Cu pragul, doar trecerea din 24.11 (3 din 27, 11 %) rămâne `warning`. Diferență față de HANDOFF §3 („o navă fără AIS
+Cu pragul, doar trecerea din 24.11 (3 din 27, 11 %) rămâne `warning`. Diferență față de `contracts/README.md` („o navă fără AIS
 dă `warning`, nu `alert`”): plafonul (niciodată `alert`) rămâne; o singură navă fără AIS dă acum `ok` cu nota.
 
 **Erori tranzitorii.** Un `unknown` fără trecere (rețea, 429/5xx, fără token, nicio detecție în interval) nu se mai

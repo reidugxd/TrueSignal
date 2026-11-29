@@ -2,7 +2,7 @@
 
     .venv/bin/python monitor.py --ems sim/normal.ems --out sim/egnos_normal.jsonl --replace
 
-Un eveniment pe fereastră (implicit 60 s din timpul mesajelor), după contract (HANDOFF §3):
+Un eveniment pe fereastră (implicit 60 s din timpul mesajelor), după contract (`contracts/README.md`):
   alert    MT0 („Don't use”) de la un GEO evaluat, sau UDREI 15 („Do Not Use”) pe un satelit GPS relevant
   warning  un satelit relevant „Not Monitored” (UDREI 14, sau lipsă din mască), UDREI vechi/lipsă,
            sub `--min-usable` sateliți utilizabili, sau prea multe mesaje cu CRC greșit

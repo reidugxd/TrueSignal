@@ -8,7 +8,7 @@ Built at **CASSINI Hackathon #12, Bucharest (27–29 November 2026), Challenge #
 
 ## The problem
 
-Energy and port infrastructure takes position and time from GNSS: substation clocks, vessel positions, timestamps on telemetry. Near the war in Ukraine, GNSS jamming over the Black Sea is routine. Windward attributes 30% of the jamming it observed worldwide in Q3 2026 to this region. A jammed or spoofed receiver usually does not warn anyone. If the site's monitoring link also goes down, the operator sees nothing at all. In February 2022, a cyberattack on the KA-SAT satellite network cut remote access to about 5,800 wind turbines in Germany (BSI). Sources are in [`docs/pitch.md`](docs/pitch.md).
+Energy and port infrastructure takes position and time from GNSS: substation clocks, vessel positions, timestamps on telemetry. Near the war in Ukraine, GNSS jamming over the Black Sea is routine. Windward attributes 30% of the jamming it observed worldwide in Q3 2026 to this region. A jammed or spoofed receiver usually does not warn anyone. If the site's monitoring link also goes down, the operator sees nothing at all. In February 2022, a cyberattack on the KA-SAT satellite network cut remote access to about 5,800 wind turbines in Germany (BSI). Sources are in [`docs/research/incidents.md`](docs/research/incidents.md).
 
 ## How it works
 

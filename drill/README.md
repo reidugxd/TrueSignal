@@ -108,7 +108,7 @@ Mesajele cutiei se construiesc în formatul real v1 (`bridge/ts_payload.py`) și
 
 Schimbată pe 28.11 seara, la cererea utilizatorului: furt de la navă la navă, nu marfă frigorifică stricată (pentru atacul acela n-am găsit niciun caz documentat). Cutia stă pe capacul magaziei 3 a unui vrachier cu 30.000 t de grâu [exemplu] și trimite la fiecare trecere Kineis (:08, :23, :38, :53).
 
-**Furtul probabil** (`cargo_check.py`, `details.theft_probable`) cere toate trei semnele din contract (HANDOFF §3): trapa deschisă pe mare, bruiaj GNSS la cutie și AIS oprit sau falsificat. Trapa deschisă pe mare cu un singur alt semn rămâne `alert` („deschisă în afara unei opriri planificate”), dar nu „furt probabil”: bruiajul e des în Marea Neagră, iar o deschidere legitimă (aerisire, fumigație) în timpul lui nu e furt.
+**Furtul probabil** (`cargo_check.py`, `details.theft_probable`) cere toate trei semnele din contract (`contracts/README.md`): trapa deschisă pe mare, bruiaj GNSS la cutie și AIS oprit sau falsificat. Trapa deschisă pe mare cu un singur alt semn rămâne `alert` („deschisă în afara unei opriri planificate”), dar nu „furt probabil”: bruiajul e des în Marea Neagră, iar o deschidere legitimă (aerisire, fumigație) în timpul lui nu e furt.
 
 **Cum se vede trapa noaptea [ipoteză, senzor v2].** Trapa se deschide la 23:40, pe întuneric: un senzor de lumină sub capac ar vedea deschiderea doar cu reflectoarele de punte aprinse. În poveste, câmpul `light` din formatul v1 ține locul unui **contact magnetic (reed) pe capacul trapei** (0–3 închis, 95–140 deschis, prag 40), scris și în `details.stands_for` al fiecărui mesaj. Kitul de azi nu are acest senzor; pe scenă se spune „contact pe trapă, senzor v2”.
 

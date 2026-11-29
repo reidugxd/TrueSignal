@@ -172,7 +172,7 @@ def _verify_trace_signature(tr: dict) -> tuple[bool, str, dict, str]:
 
 
 # Locurile monitorizate (copie din dashboard/verdict.py SITE_INFO; nu importam dashboard/). Evenimentul primeste
-# `site` doar daca amprenta produsului acopera terminalul din port; altfel e global (HANDOFF §3).
+# `site` doar daca amprenta produsului acopera terminalul din port; altfel e global (`contracts/README.md`).
 SITE_FOOTPRINT = ("constanta-terminal", 44.155, 28.640)
 
 
@@ -218,7 +218,7 @@ def _verify(zip_path: Path, safe: str) -> dict:
     lat = lon = None
     details: dict = {"product": safe, "file": zip_path.name}
     if ".tampered." in zip_path.name:
-        # copie facuta de `tamper` (atac pus in scena): datele sunt simulate (HANDOFF §3)
+        # copie facuta de `tamper` (atac pus in scena): datele sunt simulate (`contracts/README.md`)
         details["simulated"] = True
     # fiecare motiv e o pereche (romana, engleza): reason si details.reason_en
     problems: list[tuple[str, str]] = []   # -> alert

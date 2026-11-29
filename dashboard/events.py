@@ -1,4 +1,4 @@
-"""Citirea si validarea evenimentelor din contract (HANDOFF §3, contracts/README.md)."""
+"""Citirea si validarea evenimentelor din contract (`contracts/README.md`, contracts/README.md)."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def iso_utc(t) -> str | None:
 
 def known_by(df: pd.DataFrame, now) -> pd.DataFrame:
     """Fara dovezile publicate dupa `now` (`details.available_at`, de exemplu o trecere Sentinel-1 pe care GFW o
-    publica dupa 3-5 zile): pana atunci nu intra in verdict si nici in corelare (HANDOFF §3)."""
+    publica dupa 3-5 zile): pana atunci nu intra in verdict si nici in corelare (`contracts/README.md`)."""
     if df.empty:
         return df
     iso = iso_utc(now)

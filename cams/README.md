@@ -3,7 +3,7 @@
 Compară lumina măsurată de senzorul de teren (evenimentele `kineis`) cu radiația solară dată de
 Copernicus CAMS pentru același loc și moment. Un senzor întunecat în plină zi înseamnă senzor
 acoperit, mutat sau date false la sursă. Scrie câte un eveniment `cams` pentru fiecare mesaj
-`kineis` în `data/events/cams.jsonl`, după contract (HANDOFF, secțiunea 3).
+`kineis` în `data/events/cams.jsonl`, după contract (`contracts/README.md`).
 
 ## Pornire
 
@@ -28,7 +28,7 @@ Opțiuni: `--input F [F ...]`, `--out F`, `--reference auto|cams|local`.
 `details.reason_en` are același motiv ca `reason`, în engleză, construit din aceleași valori (pentru dashboard-ul în engleză); `reason` rămâne în română.
 
 **`site`:** fiecare eveniment `cams` primește `site` din evenimentul `kineis` verificat (de exemplu `dobrogea-wind`).
-Fără el, evenimentul ar fi global (HANDOFF §3) și o alertă CAMS de la parcul eolian ar colora și terminalul din port.
+Fără el, evenimentul ar fi global (`contracts/README.md`) și o alertă CAMS de la parcul eolian ar colora și terminalul din port.
 Evenimentele `kineis` fără `site` (decodorul fără `DEVICE_SITE`) dau evenimente `cams` tot fără `site`.
 
 **Referința în timp real e pvlib, nu CAMS.** CAMS are date cel mult până ieri, deci pentru mesajele de azi

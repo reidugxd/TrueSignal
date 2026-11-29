@@ -67,7 +67,7 @@ class CargoCheckTest(unittest.TestCase):
         self.assertTrue(out[-1]["details"]["theft_probable"])
 
     def test_hatch_and_jamming_without_ais_anomaly_is_not_theft(self):
-        # contractul (HANDOFF §3) cere toate trei: trapă + bruiaj + AIS oprit sau fals
+        # contractul (`contracts/README.md`) cere toate trei: trapă + bruiaj + AIS oprit sau fals
         msgs = [msg(0), msg(15, jam=220, cn0=9, fix=False), msg(30, light=120, jam=220, cn0=9, fix=False)]
         for ais in (None, ais_at(*range(0, 35, 5))):
             out = run(msgs, ais=ais)

@@ -4,12 +4,12 @@ Sâmbătă, 28 noiembrie 2026. Aplicăm „Business Design Playbook”-ul Verhae
 TrueSignal. Fiecare tabel din playbook are aici varianta lui completată.
 
 **Cum citești cifrele**
-- O cifră cu link vine din sursă. Majoritatea sunt deja în [`strategy.md`](strategy.md) și [`research/market.md`](research/market.md).
+- O cifră cu link vine din sursă. Majoritatea sunt deja în strategy.md (notă internă) și [`research/market.md`](research/market.md).
 - **[ipoteză]**: presupunerea sau calculul nostru, cu raționamentul lui. Nu e fapt.
 - **[ipoteză de lucru]**: un parametru intern (de exemplu costul unui om) pus doar ca să meargă calculul. Echipa îl înlocuiește cu cifra ei.
-- **[scor al echipei]**: o notă dată de noi, fără interviuri. Se revizuiește după [`validation-kit.md`](validation-kit.md).
+- **[scor al echipei]**: o notă dată de noi, fără interviuri. Se revizuiește după validation-kit.md (notă internă).
 
-Versiunea în engleză, condensată: [`business-design.en.md`](business-design.en.md). Propunerea de pitch: [`pitch-proposal.md`](pitch-proposal.md).
+Versiunea în engleză, condensată: [`business-design.en.md`](business-design.en.md). Propunerea de pitch: pitch-proposal.md (notă internă).
 
 ## 0. Pe scurt
 
@@ -20,7 +20,7 @@ Versiunea în engleză, condensată: [`business-design.en.md`](business-design.e
 | 3. Problema | Scorul cel mai mare îl au două probleme legate: „nu știu dacă locul meu e bruiat acum” și „trebuie să dovedesc la NIS2 ce am verificat și când”. **Focusul, la sfatul unui mentor: un singur vector de atac, bruiajul GNSS.** Falsificarea timpului apare ca a doua amenințare, văzută de aceeași piesă (OSNMA); retransmiterea (replay) vine după. |
 | 4. Produsul | **Repoziționat (28.11, seara):** produsul e o **rețea de senzori GNSS la locurile clienților**: un receptor cu autentificare Galileo OSNMA și monitorizare de interferență, plus cutia de teren Kineis unde nu e rețea sau ca a doua cale. Peste ele, stratul nostru de analiză. Clientul află în sub un minut [țintă] că GNSS-ul de la el e bruiat sau falsificat, ce sisteme îi sunt afectate și ce face, cu raportul NIS2 și dovezile atașate. **Datele publice** (ADS-B, OSNMA prin galmon, Copernicus, GFW) sunt nivelul gratuit, contextul regional și dovada de concept de azi. Senzorii **nu există încă**. |
 | 5. Business | **Un produs, două linii de venit:** abonament lunar pe loc (energie) și plată pe voiaj (marfă, plătită de proprietarul sau comerciantul mărfii); plus nivel gratuit pe date publice și integrare. Scor 37/70 la cele 7 întrebări (costurile de schimbare și protecția cresc prin senzori și efectul de rețea; încasarea și costurile scad). Prognoza pe 3 ani ajunge la 14 locuri, 60 de voiaje și circa 180.000 € pe an în 2029; pragul de rentabilitate e la circa 19–20 de locuri plătite [ipoteză]. |
-| 6. Pitch | **Pitch-ul de folosit: [`pitch.md`](pitch.md)** (3 minute, 6 slide-uri, al lui `reidu`): cârligul e cazul BSI din 2022; parcul eolian, apoi grâul furat pe mare de la navă la navă; demo-ul e pagina `/story`, pe date simulate (`?case=wind` și `?case=cargo`, câte 4 pași). [`pitch-proposal.md`](pitch-proposal.md) e varianta lungă, păstrată pentru Q&A. |
+| 6. Pitch | **Pitch-ul de folosit: pitch.md (notă internă)** (3 minute, 6 slide-uri, al lui `reidu`): cârligul e cazul BSI din 2022; parcul eolian, apoi grâul furat pe mare de la navă la navă; demo-ul e pagina `/story`, pe date simulate (`?case=wind` și `?case=cargo`, câte 4 pași). pitch-proposal.md (notă internă) e varianta lungă, păstrată pentru Q&A. |
 | Propuneri | **De aprobat de echipă** (review-ul din 28.11, seara): reîncadrarea use case-ului 2, canalul de asigurare, planul de scalare cu cererea de finanțare, validarea până duminică: [secțiunea PROPUNERI](#propuneri-de-aprobat-de-echipă-review-ul-din-2811-seara). |
 | Goluri | Echipa e mică. Nu am vorbit încă cu niciun client. Senzorul nu e construit. Prețul e o valoare de calcul, nu un preț validat. Licențele: GFW și galmon cer acord sau înlocuire ([`licensing.md`](licensing.md)). |
 
@@ -61,7 +61,7 @@ Mentorilor le cerem doar păreri tehnice, nu parteneriate.
 ### 1.3 Obiectivele echipei (playbook, p. 7)
 
 1. Duminică, 29 noiembrie, 15:00: predare completă pe TAIKAI, cu demo-ul care rulează cap-coadă.
-2. Azi: cel puțin 5 conversații de validare cu mentori și oameni din industrie ([`validation-kit.md`](validation-kit.md)).
+2. Azi: cel puțin 5 conversații de validare cu mentori și oameni din industrie (validation-kit.md (notă internă)).
 3. Decembrie 2026: 10 interviuri cu operatori din port și energie, cu cel puțin 2 propuneri de pilot.
 4. Ianuarie 2027: aplicarea la seria de primăvară a CASSINI Business Accelerator, care cere tracțiune ([CASSINI Accelerator](https://www.cassini.eu/accelerator/)).
 5. Primul semestru din 2027: un pilot pe un terminal și unul pe un parc eolian, cu receptor GNSS cu OSNMA pe loc.
@@ -116,12 +116,12 @@ deoparte: nu schimbă decizia de cumpărare.
 | Alte aplicații folosite | receptoare OSNMA, VTS, radar |
 | Ce ar cere [ipoteză] | instalare locală, fără cloud; export în format deschis (de exemplu CAP 1.2); integrare cu receptoarele lor; mai târziu PRS |
 
-**Cine ce face la client** (din [strategy.md](strategy.md), secțiunea 2): cumpărătorul e responsabilul NIS2 sau CISO, utilizatorul e
+**Cine ce face la client** (din strategy.md (notă internă), secțiunea 2): cumpărătorul e responsabilul NIS2 sau CISO, utilizatorul e
 dispecerul, susținătorul e directorul de operațiuni al locului izolat.
 
 ### 2.2 Alegerea segmentului (playbook, p. 11)
 
-Note de la 1 (slab) la 5 (bun) [scor al echipei]. Numărul de locuri e intervalul din [strategy.md](strategy.md), secțiunea 6, el
+Note de la 1 (slab) la 5 (bun) [scor al echipei]. Numărul de locuri e intervalul din strategy.md (notă internă), secțiunea 6, el
 însuși ipoteză.
 
 | Criteriu | S1: energie (parcuri eoliene și fotovoltaice, stații; offshore mai târziu) | S2: furtul de marfă pe mare, de la navă la navă (plătește proprietarul sau comerciantul mărfii; asigurătorul de marfă e canalul; navlositorul influențează; autoritățile ca utilizatori) | S3: terminale portuare (Constanța, Dunărea): locul unde se întâlnesc | S4: apărare și uz dublu |
@@ -158,7 +158,7 @@ de marfă e canalul. Prețul: pe voiaj (5.4).
 3. Cum își fac azi jurnalul NIS2 și rapoartele de incident.
 4. Ce date GNSS folosesc efectiv: macarale, AIS, timp pentru rețea.
 5. Ce buget de securitate OT există și pe ce perioadă se planifică.
-6. Primele 5 interviuri, cu [`validation-kit.md`](validation-kit.md).
+6. Primele 5 interviuri, cu validation-kit.md (notă internă).
 
 ---
 
@@ -194,7 +194,7 @@ acoperă același motor, iar două dintre ele sunt scenarii Challenge #1 (monito
 
 | Ce cere playbook-ul | Ce am găsit | Unde |
 | --- | --- | --- |
-| Problema există | Windward T3 2026; EASA pune FIR București printre primele 6 regiuni cu bruiaj și spoofing (25.11.2026); interferența „aproape săptămânal” (gen. Vlad); circa 15 nave lovite în largul României și Bulgariei în 6 săptămâni (noiembrie 2026) | [strategy.md](strategy.md), secțiunea 1; [incidents.md](research/incidents.md) |
+| Problema există | Windward T3 2026; EASA pune FIR București printre primele 6 regiuni cu bruiaj și spoofing (25.11.2026); interferența „aproape săptămânal” (gen. Vlad); circa 15 nave lovite în largul României și Bulgariei în 6 săptămâni (noiembrie 2026) | strategy.md (notă internă), secțiunea 1; [incidents.md](research/incidents.md) |
 | Cineva cumpără deja | Poliția de Frontieră cere OSNMA în nave noi | [EUSPA](https://www.euspa.europa.eu/newsroom-events/news/eu-patrol-vessels-adopt-galileo-osnma-secure-positioning) |
 | **Asigurătorii plătesc deja** | NorthStandard dă membrilor, din 23.09.2026, 15% reducere la PntGuard, un produs de detecție a bruiajului și falsificării, în programul de prevenire a daunelor | [Maritime Executive](https://maritime-executive.com/corporate/northstandard-partners-with-pntguard-to-help-members-combat-gnss-jamming-and-spoofing) [citit; comunicat al companiei] |
 | **Costul riscului în Marea Neagră** | din 16.09.2026, piața de la Londra listează toată Marea Neagră ca zonă de risc de război; primele adaugă „sute de mii de dolari” pe un voiaj de 7 zile; pe 23.10.2026, nava Khoryv s-a scufundat la circa 13 mile marine de Constanța (cauza: neconfirmată independent) | [gCaptain/Reuters](https://gcaptain.com/londons-marine-insurers-widen-black-sea-high-risk-zone-as-shipping-attacks-surge/), [Insurance Business](https://www.insurancebusinessmag.com/uk/news/marine/its-worse-than-the-second-world-war--but-not-everywhere-596604.aspx) [citite] |
@@ -367,7 +367,7 @@ la sol pe loc (receptorul cu OSNMA de 1.195 € e un candidat, dacă expune indi
 
 ### 4.5 Validarea (playbook, p. 21)
 
-Test cards și scriptul de interviu: [`validation-kit.md`](validation-kit.md). Storyboard-ul are deja un echivalent rulabil: exercițiul
+Test cards și scriptul de interviu: validation-kit.md (notă internă). Storyboard-ul are deja un echivalent rulabil: exercițiul
 de criză (`drill/run_drill.sh`), în 8 pași.
 
 ---
@@ -376,7 +376,7 @@ de criză (`drill/run_drill.sh`), în 8 pași.
 
 ### 5.1 Modelul de venit („outsmart model”, playbook, p. 25)
 
-Modelul e decis în [strategy.md](strategy.md), secțiunea 6. Inspirația din alte industrii:
+Modelul e decis în strategy.md (notă internă), secțiunea 6. Inspirația din alte industrii:
 
 | Element | Ce vindem | Model inspirat de | De ce se potrivește |
 | --- | --- | --- | --- |
@@ -410,7 +410,7 @@ Scala 0–10 [scor al echipei].
 
 | Când | Etapă | Ce facem | Metrica de trecere |
 | --- | --- | --- | --- |
-| 28–29.11.2026 | Hackathon | demo, pitch, primele conversații de validare | cel puțin 5 conversații notate ([`validation-kit.md`](validation-kit.md)) |
+| 28–29.11.2026 | Hackathon | demo, pitch, primele conversații de validare | cel puțin 5 conversații notate (validation-kit.md (notă internă)) |
 | Dec. 2026 | Descoperire | 10 interviuri cu CISO și operațiuni în port și energie; lista APM a operatorilor; acces la Techcelerator „Defender” dacă luăm premiul local ([cassini.eu](https://www.cassini.eu/hackathons/romania)) | 2 operatori care vor un pilot |
 | Ian. 2027 | Finanțare | aplicarea la seria de primăvară a CASSINI Business Accelerator (voucher de 75.000 €, cere tracțiune) | aplicație depusă, cu interviurile și scrisorile de interes |
 | T1–T2 2027 | Pilot | un parc eolian sau fotovoltaic (și, dacă se poate, un terminal), 3–6 luni; senzor și cutie Kineis pe loc; conturi și găzduire | alertele reale, ce s-a făcut după ele, dovezi pentru audit |
@@ -439,7 +439,7 @@ Partener, nu client: **NorthStandard** (după primul pilot de marfă). Rezervă:
 dacă revine o variantă cu containere (nu în pitch). **Bugetele lor nu sunt publice**; nu le estimăm.
 
 **Tracțiunea azi: zero clienți, zero interviuri.** Prima tracțiune posibilă e de azi: conversațiile notate în
-[`validation-kit.md`](validation-kit.md).
+validation-kit.md (notă internă).
 
 ### 5.4 Prognoza pe 3 ani [ipoteză]
 
@@ -447,10 +447,10 @@ dacă revine o variantă cu containere (nu în pitch). **Bugetele lor nu sunt pu
 
 | # | Ipoteza | Valoarea | Sursa sau raționamentul |
 | --- | --- | --- | --- |
-| I1 | Prețul abonamentului pe loc | 1.000 € pe lună | valoarea de calcul din mijloc, din [strategy.md](strategy.md), secțiunea 6; sensibilitate la 500 și 2.000 € |
-| I2 | Durata pilotului | 3–6 luni, gratuit sau finanțat | [strategy.md](strategy.md), secțiunea 6 |
+| I1 | Prețul abonamentului pe loc | 1.000 € pe lună | valoarea de calcul din mijloc, din strategy.md (notă internă), secțiunea 6; sensibilitate la 500 și 2.000 € |
+| I2 | Durata pilotului | 3–6 luni, gratuit sau finanțat | strategy.md (notă internă), secțiunea 6 |
 | I3 | Conversia pilot → client plătitor | 50% | pilotul se face doar cu un operator care a confirmat problema în interviu. Neconfirmat |
-| I4 | Conversia întâlnire → pilot | 20% | ciclu lung de achiziție la operatorii mari ([strategy.md](strategy.md), „Riscuri”). Neconfirmat |
+| I4 | Conversia întâlnire → pilot | 20% | ciclu lung de achiziție la operatorii mari (strategy.md (notă internă), „Riscuri”). Neconfirmat |
 | I5 | Locuri pe client | 1,5 în medie | un operator de terminal are de obicei un loc; un operator de energie poate avea mai multe parcuri. Neconfirmat |
 | I6 | Senzorul (și cutia Kineis, unde trebuie) | vândut la cost; nu aduce marjă în prognoză | ca să nu umflăm venitul. Costul cunoscut: un kit de receptor cu OSNMA, cel puțin 1.195 € ([Septentrio](https://shop.septentrio.com/en/shop/mosaic-t-gnss-timing-module-receiver-development-kit-gnss-antenna)); un receptor cu monitorizare de interferență și spectru poate costa mai mult [neverificat]; Kineis e plătit, fără preț public |
 | I7 | Clienții care pleacă | 0 în primii 3 ani | contractele sunt anuale, iar baza e mică. Optimist |
@@ -505,25 +505,25 @@ Formula, ca echipa să schimbe cifrele: `venit = locuri_medii × preț × 12`; `
 
 ## Pasul 6: Pitch
 
-Pe scurt aici; totul e în [`pitch-proposal.md`](pitch-proposal.md).
+Pe scurt aici; totul e în pitch-proposal.md (notă internă).
 
 | Instrument din playbook | Aplicarea |
 | --- | --- |
 | Cei 5 P | **Problem:** dispecerul nu știe dacă poziția, imaginea și senzorul sunt adevărate. **Promise:** un verdict pe loc și ce faci după. **Proof:** demo-ul live, sursele reale, conversațiile de azi. **Profit:** abonament pe loc, piață de început de circa 100 de locuri. **Passion:** doi oameni, cinci verificări construite într-un weekend. |
 | 10/20/30 | 10 slide-uri; durata pitch-ului **nu e scrisă nicăieri**: nici în Participant Playbook-ul ediției a 12-a, nici în regulamentul EUSPA (verificat pe 28.11). Presupunem 5 minute plus întrebări; font de cel puțin 30. |
-| Structura poveștii | spine, hook, buy-in, main bones, call to action: în [`pitch-proposal.md`](pitch-proposal.md), secțiunea 1 |
+| Structura poveștii | spine, hook, buy-in, main bones, call to action: în pitch-proposal.md (notă internă), secțiunea 1 |
 | CAST | audiența: evaluatorii și stilul lor de decizie |
-| Repetițiile | planul din [`pitch-proposal.md`](pitch-proposal.md), secțiunea 7 |
+| Repetițiile | planul din pitch-proposal.md (notă internă), secțiunea 7 |
 
 ### Criteriile oficiale de jurizare și răspunsul nostru
 
 Din regulamentul EUSPA, § 4.5 (PDF-ul acoperă formal edițiile 7–10; de confirmat pentru ediția a 12-a). Trei criterii egale, 0–5 fiecare,
-maximum 15. La egalitate decide relevanța, apoi inovația. Predarea și textele pentru TAIKAI: [`taikai-submission.md`](taikai-submission.md).
+maximum 15. La egalitate decide relevanța, apoi inovația. Predarea și textele pentru TAIKAI: taikai-submission.md (notă internă).
 
 | Criteriu | Ce din acest document îi răspunde | Ce lipsește |
 | --- | --- | --- |
 | Relevanța **prototipului și a ideii de business** pentru temă și provocare | pasul 3 (problema, cu dovezi din Marea Neagră), pasul 4 (verificările, 4 din cele 5 scenarii Challenge #1), pasul 5 (modelul, piața, drumul spre piață) | scenariul „imagini Copernicus pentru pagube fizice” nu e construit; nu localizăm sursa bruiajului; legătura cu Ucraina (tema ediției) trebuie spusă explicit: Constanța e principalul port maritim pentru mărfurile ucrainene din 2022 ([trade.gov](https://www.trade.gov/country-commercial-guides/romania-port-infrastructure)) |
-| Inovația și valoarea pentru utilizatori și clienți | pasul 4 (propunerea de valoare, USP-urile, MVP) | dovada valorii de la utilizatori: zero interviuri până acum ([`validation-kit.md`](validation-kit.md)); timpul măsurat de la atac la alertă |
+| Inovația și valoarea pentru utilizatori și clienți | pasul 4 (propunerea de valoare, USP-urile, MVP) | dovada valorii de la utilizatori: zero interviuri până acum (validation-kit.md (notă internă)); timpul măsurat de la atac la alertă |
 | Calitatea echipei | pasul 1 (roluri, mentori, obiective) | 2 oameni (regulamentul nu cere un minim); numele, rolurile și bio-urile reale; coordonatorul numit pe TAIKAI |
 
 ---
@@ -546,7 +546,7 @@ restul documentului rămâne valabil.
 - **Pe scenă (pentru `reidu`):** „the same tricks used to launder grain taken from Ukraine: AIS off, ship to ship at night”.
 - **Q&A nou, „Cine montează cutia?”:** „The cargo owner, not the crew. The independent surveyor seals it on the hatch cover at loading,
   like a cargo seal. If it's removed or covered, it goes silent or reports light, and a silent box is itself an alarm.”
-- **Scor.** Rândul STS e acum în [`research/use-case-options.md`](research/use-case-options.md), fișa (i): 21/30 ca furt, 23/30 reîncadrat.
+- **Scor.** Rândul STS e acum în research/use-case-options.md (notă internă), fișa (i): 21/30 ca furt, 23/30 reîncadrat.
 
 ### P2. Canalul de asigurare, corect
 
@@ -578,7 +578,7 @@ venituri.” Raționamentul: pierderile cumulate din 5.4 sunt 102,4k + 129,2k + 
 
 | Ce | Cum | Cine | Până la |
 | --- | --- | --- | --- |
-| 3–5 conversații scurte (5–10 min) | cu mentori sau oameni din industrie de la hackathon; scriptul și cardurile din [`validation-kit.md`](validation-kit.md) (cardurile 1 și 3) | ambii | duminică 13:00 |
+| 3–5 conversații scurte (5–10 min) | cu mentori sau oameni din industrie de la hackathon; scriptul și cardurile din validation-kit.md (notă internă) (cardurile 1 și 3) | ambii | duminică 13:00 |
 | Două întrebări în plus, la fiecare | (1) reacția la treptele de preț 500 / 1.000 / 2.000 € pe lună; (2) „Which use case would you buy, the wind farm or the grain ship?” | ambii | idem |
 | Un citat de fiecare om | notat cuvânt cu cuvânt, fără nume dacă nu și-a dat acordul | cine a vorbit | idem |
 | Rezultatul în pitch și TAIKAI | „This weekend we spoke with N people; X said …” pe slide-ul 6 din `pitch.md` (decizia lui `reidu`) și în locul marcat din rezumatul TAIKAI (`taikai-submission.md`, „Business model”) | `reidu` | duminică 13:30 |
@@ -594,7 +594,7 @@ December”.
 | Gol | Ce înseamnă | Ce facem |
 | --- | --- | --- |
 | Echipa are 2 oameni, playbook-ul cere 3–5 | CMO și CBO sunt acoperiți prin cumul sau deloc | o spunem în pitch; căutăm un CBO |
-| Niciun interviu cu clienți | toate fișele, scorurile și prețurile sunt ipoteze | [`validation-kit.md`](validation-kit.md), azi |
+| Niciun interviu cu clienți | toate fișele, scorurile și prețurile sunt ipoteze | validation-kit.md (notă internă), azi |
 | **Senzorul (produsul) nu e construit** | azi motorul rulează doar pe date publice; OSNMA pe galmon sau pe o înregistrare | „Produsul e rețeaua de senzori; azi arătăm motorul” — nu pretindem că avem senzori. Primul lucru din pilot |
 | „Sub un minut” nemăsurat | e o țintă | o măsurăm în pilot |
 | ADS-B nu vede la sol | avioanele zboară pe rute și la altitudine; noaptea sunt puține; deasupra mării, la est, acoperirea e slabă | spunem „bruiajul care ajunge în spațiul aerian din jurul portului”, nu „bruiajul din port” |

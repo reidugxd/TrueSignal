@@ -344,7 +344,7 @@ def evaluate(kineis: list[dict], reference: str) -> list[dict]:
                 "lon": ev.get("lon"),
                 "details": details,
             }
-            # locul vine din evenimentul kineis; fără el, evenimentul CAMS ar fi global (HANDOFF §3) și ar intra în
+            # locul vine din evenimentul kineis; fără el, evenimentul CAMS ar fi global (`contracts/README.md`) și ar intra în
             # verdictul fiecărui loc
             if ev.get("site"):
                 res["site"] = ev["site"]

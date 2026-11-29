@@ -1,17 +1,13 @@
-Copyright (c) 2026 Ștefan Radu and Luca Maria (the TrueSignal team). All rights reserved.
+Copyright (c) 2026 Ștefan Radu and Maria Luca (the TrueSignal team). All rights reserved.
 
-This repository is made public only as a proof of work and proof of concept for
-CASSINI Hackathon #12 (Bucharest, November 2026), so that the jury, mentors and
-organisers can review it.
+This repository is private. It was started at CASSINI Hackathon #12 (Bucharest,
+November 2026) and is shared only with the people the authors invite.
 
-You may view the source code and documentation. No licence is granted to use,
+No licence is granted to use,
 copy, modify, merge, publish, distribute, sublicense, sell or otherwise
 commercialise this software or its documentation, or to create derivative works
 from it, in whole or in part, for any purpose, without prior written permission
 from the copyright holders.
-
-GitHub's Terms of Service allow users to view and fork public repositories on
-GitHub. That permission does not grant any of the rights listed above.
 
 Third-party components included in this repository (for example the files in
 dashboard/web/vendor/) and the data sources listed in docs/licensing.md remain

@@ -59,7 +59,7 @@ Problemele concrete din cod, cu fișier și linie, sunt în [`security/findings.
 - **Recomandăm:**
   1. **Înainte de predarea kitului:** se încarcă un sketch gol (sau `avrdude -e`), se generează o cheie nouă în `.env` și se notează în pitch că vechea cheie e compromisă.
   2. După hackathon: cheie per dispozitiv, derivată din cheia principală și ID-ul KIM1; biți de blocare (LB mode 3, BLB0 mode 3, cu programator ISP) sau un element securizat (de exemplu ATECC608).
-  3. Verificare independentă de loc: poziția Doppler Kineis, dacă platforma o oferă (întrebarea e deja în HANDOFF, FW).
+  3. Verificare independentă de loc: poziția Doppler Kineis, dacă platforma o oferă (întrebarea e deja în `contracts/README.md`, FW).
 - **SPARTA:** RD-0003.02 Cryptographic Keys; EX-0015 Side-Channel Attack; EXF-0002 Side-Channel Exfiltration; EX-0014.03 Sensor Data. Contramăsuri: CM0030 Crypto Key Management, CM0028 Tamper Protection, CM0037 Disable Physical Ports, CM0053 Physical Security Controls.
 - **SPACE-SHIELD:** T2009.001 Steal cryptographic keys; T2030.002 Physical compromise. Atenuări: M2058 Physical protection and isolation of root keys, M2060 (protecția cheilor și managementul lor), M2021 Physical security.
 
@@ -141,7 +141,7 @@ Problemele concrete din cod, cu fișier și linie, sunt în [`security/findings.
 ### R9. Conturi
 
 - **Conturile:** CDSE (utilizator și parolă în `.env`, autentificare de tip password grant), ADS (`CDSAPI_KEY`), platforma Verhaert/AllThingsTalk (Ground-ul echipei), GitHub (repo privat și board), Discord.
-- **Scenariu:** cine intră în contul Verhaert vede `RAW_DATA` (nu e secret), poate deconecta dispozitivul sau opri fluxul (vezi R3) și poate reinjecta mesaje vechi, pe care contorul le respinge. Nu poate falsifica mesaje fără cheie. Cine intră în GitHub vede codul și board-ul, dar nu și secretele. Instrucțiunile scrise pe board pot ajunge la agenți, iar regula 4 din `CLAUDE.md` și secțiunea 7 din HANDOFF le limitează.
+- **Scenariu:** cine intră în contul Verhaert vede `RAW_DATA` (nu e secret), poate deconecta dispozitivul sau opri fluxul (vezi R3) și poate reinjecta mesaje vechi, pe care contorul le respinge. Nu poate falsifica mesaje fără cheie. Cine intră în GitHub vede codul și board-ul, dar nu și secretele. Instrucțiunile scrise pe board pot ajunge la agenți, iar regula 4 din `CLAUDE.md` și secțiunea 7 din `contracts/README.md` le limitează.
 - **Recomandăm:** MFA pe GitHub, CDSE și Discord; parole unice; după hackathon, schimbarea parolei CDSE și revocarea cheii ADS; deconectarea dispozitivului de pe platformă (pas deja în `firmware/README.md`).
 - **SPARTA:** REC-0003.04 Valid Credentials; IA-0007 Compromise Ground System. Contramăsuri: CM0035 Protect Authenticators, CM0039 Least Privilege.
 - **SPACE-SHIELD:** T2009 Valid Credentials; T2038 Compromise Account. Atenuare: M2041 Multi-factor authentication.

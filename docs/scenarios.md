@@ -494,7 +494,7 @@ stație: poate i s-a descărcat bateria, poate s-a întâmplat ceva. TrueSignal 
 **Pentru apărare** [exemplu ilustrativ]. Un post de observare care nu mai raportează nu e „liniștit”. E necunoscut până
 la contact.
 
-**Pentru specialiști.** Contract: date lipsă înseamnă `unknown`, niciodată `ok` (HANDOFF §3). `STALE_DEFAULT_MIN` în
+**Pentru specialiști.** Contract: date lipsă înseamnă `unknown`, niciodată `ok` (`contracts/README.md`). `STALE_DEFAULT_MIN` în
 `dashboard/verdict.py`: galileo 2, kineis 15, cams 15, copernicus 1440, egnos 5, maritime 10080 minute. Ore din viitor
 respinse (`MAX_FUTURE`). Pe teren, limita kineis trebuie reglată pe trecerile reale (`docs/threat-model.md` R3).
 

@@ -1,6 +1,6 @@
 # Planul de răspuns și recuperare
 
-Pornit din [strategy.md](strategy.md), secțiunea 8. Pentru fiecare tip de alertă: cine e anunțat, ce se face în primele 15 minute, cum se revine și ce dovezi se păstrează.
+Pornit din strategy.md (notă internă), secțiunea 8. Pentru fiecare tip de alertă: cine e anunțat, ce se face în primele 15 minute, cum se revine și ce dovezi se păstrează.
 
 **Stare:** propunere pentru pilot, nevalidată cu un operator. Rolurile sunt generice: le înlocuiește operatorul cu oamenii și numerele lui. TrueSignal dă verdictul și dovada, iar decizia rămâne la om.
 

@@ -132,9 +132,6 @@ fi
 if git config user.name >/dev/null && git config user.email >/dev/null; then ok "git user.name / user.email"
 else miss "git user.name / user.email"; TODO+=("Setează git config --global user.name și user.email")
 fi
-if [ -f board.conf ] && command -v gh >/dev/null 2>&1 && ./board.sh whoami >/dev/null 2>&1; then ok "board: rol $(./board.sh whoami)"
-else miss "board.sh nu merge încă (gh, invitația la repo sau board.conf)"
-fi
 # Fluxul galmon folosit de OSNMAlib. Unele rețele Wi-Fi blochează portul.
 if nc -z -G 5 86.82.68.237 10000 >/dev/null 2>&1; then ok "flux galmon accesibil (86.82.68.237:10000)"
 else miss "flux galmon blocat de rețea; folosește hotspot sau înregistrarea din OSNMAlib"

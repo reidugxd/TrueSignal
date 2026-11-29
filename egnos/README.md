@@ -1,7 +1,7 @@
 # EGNOS: integritatea semnalului GPS augmentat (extra)
 
 Citește mesajele EGNOS de 250 de biți (format EMS), le decodează (MT0, MT1, MT2–5, MT6) și scrie câte un
-eveniment `egnos` pe minut în `data/events/egnos.jsonl`, după contract (HANDOFF, secțiunea 3).
+eveniment `egnos` pe minut în `data/events/egnos.jsonl`, după contract (`contracts/README.md`).
 
 > **Stare (27 nov 2026):** decodorul (`sbas.py`) și monitorul (`monitor.py`) sunt gata și testate. Lipsește doar
 > accesul EDAS, cerut și încă neaprobat.

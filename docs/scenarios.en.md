@@ -494,7 +494,7 @@ the radio: maybe the battery died, maybe something happened. TrueSignal then sho
 
 **For defence** [illustrative example]. An observation post that stops reporting is not "quiet". It is unknown until contact.
 
-**For specialists.** Contract: missing data means `unknown`, never `ok` (HANDOFF §3). `STALE_DEFAULT_MIN` in
+**For specialists.** Contract: missing data means `unknown`, never `ok` (`contracts/README.md`). `STALE_DEFAULT_MIN` in
 `dashboard/verdict.py`: galileo 2, kineis 15, cams 15, copernicus 1440, egnos 5, maritime 10080 minutes. Future times are
 rejected (`MAX_FUTURE`). In the field, the kineis limit must be tuned to the real passes (`docs/threat-model.md` R3).
 

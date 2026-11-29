@@ -1,7 +1,7 @@
 # GAL: autenticitate Galileo (OSNMA)
 
 Rulează [OSNMAlib](https://github.com/Algafix/OSNMA) v3.2.5 și scrie câte un eveniment pe subcadru Galileo (30 s GST)
-în `data/events/galileo.jsonl`, după contractul din `HANDOFF.md` §3.
+în `data/events/galileo.jsonl`, după contractul din `contracts/README.md`.
 
 ## Instalare (o dată)
 

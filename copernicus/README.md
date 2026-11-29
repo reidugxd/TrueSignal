@@ -1,6 +1,6 @@
 # COP: integritatea unui produs Copernicus
 
-Verifică dacă un produs Sentinel descărcat din Copernicus Data Space Ecosystem (CDSE) e identic cu ce a publicat ESA. Rezultatul e un eveniment în `data/events/copernicus.jsonl`, după contractul din `HANDOFF.md` §3.
+Verifică dacă un produs Sentinel descărcat din Copernicus Data Space Ecosystem (CDSE) e identic cu ce a publicat ESA. Rezultatul e un eveniment în `data/events/copernicus.jsonl`, după contractul din `contracts/README.md`.
 
 ## Pornire
 

@@ -20,7 +20,7 @@ Reguli (aprobate pe choice board, docs/use-cases.md; pragurile sunt ipoteze, scr
   AIS: oprit (nicio pozitie AIS in ultimele 15 min) = `warning`; pozitia AIS la peste 5 NM de pozitia autentificata a
     cutiei in acelasi moment = `alert` (AIS falsificat); dupa o contradictie, AIS ramane suspect (`warning`).
   Ruta: pozitia autentificata la peste 5 NM de ruta planificata = `warning`.
-  Furt probabil (HANDOFF §3): trapa deschisa pe mare SI bruiaj SI AIS oprit/suspect, toate trei = `alert`,
+  Furt probabil (`contracts/README.md`): trapa deschisa pe mare SI bruiaj SI AIS oprit/suspect, toate trei = `alert`,
     `details.theft_probable: true`. Trapa deschisa pe mare cu doar unul dintre ele ramane `alert` („trapa deschisa in
     afara unei opriri planificate”), fara `theft_probable`: bruiajul singur e des in Marea Neagra, iar o deschidere
     legitima (aerisire, fumigatie) in timpul lui nu e furt.
@@ -146,7 +146,7 @@ def check(kineis: list[dict], site: str, custody: list[tuple[str, str]], *, ais:
                     ais_suspect = ais_suspect or e["time"]
         ais_bad = ais_state in ("off", "contradicts") or bool(ais_suspect)
         off_nm = round(route_dist_nm(rep, route), 1) if (route and fix) else None
-        theft = opened and at_sea and jamming and ais_bad  # toate trei, ca in contract (HANDOFF §3)
+        theft = opened and at_sea and jamming and ais_bad  # toate trei, ca in contract (`contracts/README.md`)
         if theft:
             ro = f"furt probabil în curs: {ro_n} deschisă pe mare, bruiaj GNSS, AIS oprit sau falsificat"
             en = f"probable theft in progress: {en_n} open at sea, GNSS jamming, AIS off or spoofed"

@@ -95,7 +95,7 @@ continuat ([CERT Polska](https://cert.pl/en/posts/2026/01/incident-report-energy
 
 **Schimbat pe 28.11 (seara), la cererea utilizatorului:** povestea Anei nu mai e marfa frigorifică stricată (pentru un astfel de atac
 n-am găsit niciun caz documentat), ci **furtul de marfă de la navă la navă**, cu AIS oprit sau falsificat și cu bruiaj GNSS. Am păstrat
-portul și navele. Comparația opțiunilor e în [research/use-case-options.md](research/use-case-options.md).
+portul și navele. Comparația opțiunilor e în research/use-case-options.md (notă internă).
 
 **Personajul [exemplu]:** Ana, responsabilă de logistică la un comerciant care exportă grâu din Constanța pe un vrachier navlosit.
 

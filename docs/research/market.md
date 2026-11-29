@@ -69,7 +69,7 @@ Research făcut vineri, 27 noiembrie 2026, pentru business case, relevanță și
 | Neptun Deep, rezerve | idem | circa 100 mld. m³ recuperabile | [doar în căutare] ([Offshore Technology](https://www.offshore-technology.com/newsletters/omv-fid-neptun-deep)) |
 | Midia Gas Development (Ana, Doina) | Black Sea Oil & Gas | platforma Ana nelocuită, circa 70 m adâncime; 5 sonde; conductă de 126 km până la Corbu; circa 1 mld. m³/an, cam 12% din necesarul României (date 2023) | [doar în căutare] ([Offshore Magazine](https://offshore-mag.com/production/article/14301446/first-maintenance-program-completed-at-black-sea-midia-gas-facilities), [OGJ](https://www.ogj.com/exploration-development/article/14210838/black-sea-oil-gas-installs-topsides-for-ana-drilling-campaign)). Verificat doar: investiție 400 mil. USD, rezerve 320 bcf ([Offshore Technology](https://www.offshore-technology.com/projects/midia-gas-development-project-black-sea/)) |
 
-- Strategia noastră citează deja drona navală distrusă lângă Neptun Alpha în august 2026 ([strategy.md](../strategy.md), secțiunea 1).
+- Strategia noastră citează deja drona navală distrusă lângă Neptun Alpha în august 2026 (strategy.md (notă internă), secțiunea 1).
 - Platformele OMV Petrom din apele de mică adâncime (perimetrul Istria) n-au fost cercetate aici. Numărul lor e de aflat.
 
 ### 1.4 Eolian și solar în Dobrogea
@@ -214,7 +214,7 @@ Nu spunem „conformitate NIS2”. Spunem „dovezi pentru audit și ciorne pent
 1. Nimeni din tabel nu combină GNSS, proveniența imaginilor Copernicus și telemetria de teren într-un verdict **pe loc**.
 2. IMCA recomandă exact asta: verificare încrucișată cu surse independente, fiindcă mai multe receptoare GNSS nu sunt redundanță reală.
 3. Receptoarele (Septentrio, u-blox) și senzorii (GPSPatron) sunt surse pe care le integrăm.
-4. Prețurile publice lipsesc aproape peste tot. Piața se vinde prin oferte. Asta confirmă ciclul lung de achiziție din [strategy.md](../strategy.md), secțiunea 6.
+4. Prețurile publice lipsesc aproape peste tot. Piața se vinde prin oferte. Asta confirmă ciclul lung de achiziție din strategy.md (notă internă), secțiunea 6.
 
 ## 5. Dimensiunea pieței și prețuri
 
@@ -252,7 +252,7 @@ Nu am găsit niciun preț public de abonament pe loc pentru monitorizarea GNSS.
 | Aterizarea cablului GECO, după 2032 | 1 | Constanța Sud | GECO |
 | **Total** | **66–141** | | |
 
-**Prețul pe loc:** nu există un reper public. Folosim trei valori de calcul, **nu prețuri**: 500, 1.000 și 2.000 € pe lună. De validat în interviurile din [strategy.md](../strategy.md), secțiunea 6.
+**Prețul pe loc:** nu există un reper public. Folosim trei valori de calcul, **nu prețuri**: 500, 1.000 și 2.000 € pe lună. De validat în interviurile din strategy.md (notă internă), secțiunea 6.
 
 | Scenariu | Locuri | Preț de calcul | Venit anual din abonamente |
 | --- | --- | --- | --- |
