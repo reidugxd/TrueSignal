@@ -37,6 +37,20 @@ async function load() {
   const n = parseInt(location.hash.slice(1), 10);
   ui.step = Number.isFinite(n) ? Math.min(Math.max(n - 1, 0), (D.steps?.length || 1) - 1) : Math.min(ui.step, (D.steps?.length || 1) - 1);
   render();
+  autoplay();
+}
+// hands-free demo video (scripts/demo-video.sh): ?autoplay=8 advances one step every 8 s and stops on the last;
+// &next=/path (same site only) opens that page after the last step. Without ?autoplay nothing changes.
+const AUTO = Math.max(Number(params.get('autoplay')) || 0, 0) * 1000;
+const NEXT = /^\/(?![\/\\])/.test(params.get('next') || '') ? params.get('next') : '';
+let autoT = null;
+function autoplay() {
+  if (!AUTO || autoT || !D?.ready) return;
+  autoT = setInterval(() => {
+    if (ui.step < D.steps.length - 1) return go(ui.step + 1);
+    clearInterval(autoT);
+    if (NEXT) location.href = NEXT;
+  }, AUTO);
 }
 function showError(e) {
   let el = $('#st-error');
