@@ -20,7 +20,7 @@ Built at **CASSINI Hackathon #12**, Bucharest, 27–29 November 2026 · **Challe
 
 <br>
 
-<img src="docs/media/dashboard-drill.png" alt="TrueSignal dashboard at the end of the crisis drill" width="900">
+<img src="docs/media/dashboard-hero.png" alt="TrueSignal dashboard during the crisis drill: map, timeline of every source and the 3D satellite globe" width="900">
 
 </div>
 
@@ -66,7 +66,7 @@ Two simulated stories, the crisis drill and the live 3D satellite view, in 83 se
   </tr>
   <tr>
     <td width="50%"><img src="docs/media/watch-field-box.png" alt="Watch page for the field box: signature, counter and plausibility checks"><br><sub><b>Field box page.</b> Valid and rejected messages, the counter and a plausibility check against Copernicus CAMS.</sub></td>
-    <td width="50%"><img src="docs/media/dashboard-sites.png" alt="Sites page during the crisis drill"><br><sub><b>Sites during the crisis drill.</b> One lane per source on the timeline, a map with aircraft showing degraded GNSS.</sub></td>
+    <td width="50%"><img src="docs/media/dashboard-drill.png" alt="Verdict per site at the end of the crisis drill"><br><sub><b>One verdict per site.</b> Correlated incidents, the evidence behind each alert and the NIS2 report drafts.</sub></td>
   </tr>
 </table>
 
