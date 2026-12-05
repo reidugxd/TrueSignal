@@ -1,5 +1,7 @@
 # TrueSignal
 
+> **Not open source. All rights reserved.** Public as a proof of concept only: no permission to use, copy, modify or distribute (see [`LICENSE`](LICENSE)).
+
 TrueSignal is an integrity monitor for critical sites on the Romanian Black Sea coast: a wind farm in Dobrogea, a terminal in the port of Constanța and cargo ships leaving it. It tells the operator when satellite navigation (GPS/GNSS) at the site is jammed or faked. It also keeps a signed record that does not depend on the site's own network. Each site gets one verdict (`ok`, `warning`, `alert` or `unknown`) plus a response plan and a draft NIS2 incident report. Missing data is always `unknown`, never `ok`.
 
 Built at **CASSINI Hackathon #12, Bucharest (27–29 November 2026), Challenge #1: Cybersecurity for space-based strategic enablers.**
@@ -107,7 +109,7 @@ Details and sources are in [`docs/licensing.md`](docs/licensing.md) (not legal a
 - Vendored in `dashboard/web/vendor/`: globe.gl and three.js (MIT; the bundle includes h3-js, Apache-2.0), satellite.js (MIT). Earth texture: **NASA** Blue Marble Next Generation (public domain, credit NASA). See `dashboard/web/vendor/README.md`.
 - Not included and fetched by setup scripts: OSNMAlib (EUPL-1.2) and the organisers' Kinéis Arduino library.
 
-TrueSignal's own code: **all rights reserved**, published as a proof of concept; see [`LICENSE`](LICENSE). Third-party components keep their own licences.
+**This is not open-source software.** TrueSignal's own code is **all rights reserved**: you may read it, but you may not use, copy, modify or distribute it without written permission. It is published only as a proof of concept; see [`LICENSE`](LICENSE). Third-party components keep their own licences.
 
 ## Team
 

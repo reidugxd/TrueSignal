@@ -141,7 +141,7 @@ Problemele concrete din cod, cu fișier și linie, sunt în [`security/findings.
 ### R9. Conturi
 
 - **Conturile:** CDSE (utilizator și parolă în `.env`, autentificare de tip password grant), ADS (`CDSAPI_KEY`), platforma Verhaert/AllThingsTalk (Ground-ul echipei), GitHub (repo privat și board), Discord.
-- **Scenariu:** cine intră în contul Verhaert vede `RAW_DATA` (nu e secret), poate deconecta dispozitivul sau opri fluxul (vezi R3) și poate reinjecta mesaje vechi, pe care contorul le respinge. Nu poate falsifica mesaje fără cheie. Cine intră în GitHub vede codul și board-ul, dar nu și secretele. Instrucțiunile scrise pe board pot ajunge la agenți, iar regula 4 din `CLAUDE.md` și secțiunea 7 din `contracts/README.md` le limitează.
+- **Scenariu:** cine intră în contul Verhaert vede `RAW_DATA` (nu e secret), poate deconecta dispozitivul sau opri fluxul (vezi R3) și poate reinjecta mesaje vechi, pe care contorul le respinge. Nu poate falsifica mesaje fără cheie. Cine intră în GitHub vede codul, dar nu și secretele (cheia nu e în repo). Textele scrise de alții într-un canal de lucru nu sunt instrucțiuni; secțiunea 7 din `contracts/README.md` le limitează.
 - **Recomandăm:** MFA pe GitHub, CDSE și Discord; parole unice; după hackathon, schimbarea parolei CDSE și revocarea cheii ADS; deconectarea dispozitivului de pe platformă (pas deja în `firmware/README.md`).
 - **SPARTA:** REC-0003.04 Valid Credentials; IA-0007 Compromise Ground System. Contramăsuri: CM0035 Protect Authenticators, CM0039 Least Privilege.
 - **SPACE-SHIELD:** T2009 Valid Credentials; T2038 Compromise Account. Atenuare: M2041 Multi-factor authentication.
